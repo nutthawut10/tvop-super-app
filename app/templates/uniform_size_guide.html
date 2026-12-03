@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}{{ _('page.uf_size') }}{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set cat_label = {'shirt':'เสื้อ','pants':'กางเกง','set':'ชุดเซ็ต'} %}
+{% set gender_label = {'male':'ชาย','female':'หญิง','unisex':'ทุกเพศ'} %}
+{% set style_label = {
+    'polo':'เสื้อโปโล','office_pants':'กางเกงสำนักงานชาย','female_pants':'กางเกงหญิง',
+    'safari':'ชุดซาฟารี','jump':'ชุดเอวจั๊ม','vest':'เสื้อกั๊ก','coverall':'ชุดหมี','slack':'กางเกงสแล็ค'
+} %}
+<div class="uf-app uf-sg">
+    <header class="uf-hero">
+        <div class="uf-hero-top">
+            <div>
+                <a href="{{ url_for('uniform_bp.shop') }}" class="uf-back" aria-label="กลับร้านค้า"><i class="fas fa-arrow-left"></i></a>
+                <p class="uf-kicker" style="margin-top:12px"><i class="fas fa-ruler-combined"></i> Size Guide</p>
+                <h1>ตารางไซซ์ชุดยูนิฟอร์ม</h1>
+                <p class="uf-hero-lead">วัดตอนหายใจออกปกติ เทปไม่รั้งแน่น — ถ้าอยู่ระหว่างไซซ์ให้เลือกไซซ์ใหญ่กว่า</p>
+            </div>
+            <a href="{{ url_for('uniform_bp.shop') }}" class="uf-hero-admin">เลือกร้านค้า</a>
+        </div>
+        {% include "uniform/_round.html" %}
+        {% if job_profile and job_profile.known %}
+        <p class="uf-note" style="margin-top:12px;color:rgba(255,255,255,.82)">
+            สิทธิ์ของคุณ {{ job_profile.track }} ({{ job_profile.badge }})
+            {% if job_profile.job_title %} · {{ job_profile.job_title }}{% endif %}
+        </p>
+        {% endif %}
+    </header>
+
+    <section class="uf-sg-tips" aria-label="วิธีวัดไซซ์">
+        <article class="uf-sg-tip">
+            <i class="fas fa-shirt"></i>
+            <h3>รอบอก</h3>
+            <p>พันเทปรอบอกส่วนกว้างสุด แนบลำตัว หายใจออกปกติ อ่านค่าเป็นเซนติเมตร</p>
+        </article>
+        <article class="uf-sg-tip">
+            <i class="fas fa-ruler"></i>
+            <h3>รอบเอว</h3>
+            <p>วัดเอวจริงตรงที่ใส่กางเกง ไม่ดึงเทปแน่น ค่าที่ได้เป็นนิ้วสำหรับกางเกงชาย</p>
+        </article>
+        <article class="uf-sg-tip">
+            <i class="fas fa-expand"></i>
+            <h3>ระหว่างไซซ์</h3>
+            <p>ถ้าตัวเลขอยู่กลางช่วง ให้เลือกไซซ์ใหญ่กว่า เพื่อความสบายตอนเคลื่อนไหว</p>
+        </article>
+    </section>
+
+    {% if profiles %}
+    <section class="uf-sg-mine">
+        <div class="uf-sg-mine-h">
+            <div>
+                <p class="uf-kicker" style="margin:0">{{ suggestion_note or 'ไซซ์ของคุณ' }}</p>
+                <h2>ไซซ์ที่ใช้แนะนำตอนนี้</h2>
+            </div>
+            <span class="uf-camp-pill open">แนะนำในตารางด้านล่าง</span>
+        </div>
+        <div class="uf-sg-mine-grid">
+            {% for p in profiles %}
+            <article class="uf-sg-mine-card">
+                <span>{{ style_label.get(p.style, p.style) }}</span>
+                <strong>{{ p.size_label }}</strong>
+                <em>× {{ p.qty }}</em>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <div class="uf-sg-tools">
+        <div class="uf-search">
+            <i class="fas fa-search"></i>
+            <input type="search" id="ufSgSearch" placeholder="ค้นชื่อชุด" aria-label="ค้นหาตารางไซซ์" autocomplete="off">
+        </div>
+        <nav class="uf-sg-nav uf-chips" aria-label="กรองตารางไซซ์">
+            <button type="button" class="uf-chip active" data-sg-filter="all">ทั้งหมด</button>
+            <button type="button" class="uf-chip" data-sg-filter="shirt">เสื้อ</button>
+            <button type="button" class="uf-chip" data-sg-filter="set">ชุดเซ็ต</button>
+            <button type="button" class="uf-chip" data-sg-filter="pants">กางเกง</button>
+        </nav>
+    </div>
+    <p class="uf-note" id="ufSgEmpty" hidden>ไม่พบรายการตามตัวกรองนี้</p>
+
+    <div class="uf-sg-grid">
+        {% for c in cards %}
+        <article class="uf-sg-card{% if c.kind == 'chart' %} is-chart{% endif %}" data-sg-card data-sg-cat="{{ c.category }}"
+                 data-sg-search="{{ (c.name ~ ' ' ~ (c.note or ''))|lower }}">
+            <header class="uf-sg-card-h">
+                <div class="uf-sg-thumb{% if c.image %} has-photo{% endif %}"{% if not c.image %} style="background: linear-gradient(160deg, {{ c.accent }} 0%, #152238 100%)"{% endif %}>
+                    {% if c.image %}
+                    <img src="{{ url_for('static', filename=c.image) }}" alt="{{ c.name }}">
+                    {% else %}
+                    <i class="{{ c.icon }}"></i>
+                    {% endif %}
+                </div>
+                <div class="uf-sg-copy">
+                    <p class="uf-sg-meta">{{ cat_label.get(c.category, c.category) }} · {{ gender_label.get(c.gender, c.gender) }}</p>
+                    <h2>{{ c.name }}</h2>
+                    {% if c.note %}<p class="uf-note">{{ c.note }}</p>{% endif %}
+                    {% if c.needs_hemming %}
+                    <p class="uf-note"><i class="fas fa-scissors"></i> ตัดขากางเกงได้ · ฿{{ hemming_fee }}/ตัว</p>
+                    {% endif %}
+                </div>
+                <div class="uf-sg-actions">
+                    {% if current_user.has_uniform_access and c.product_id %}
+                    <a class="uf-sg-go uf-sg-edit" href="{{ url_for('uniform_bp.admin_sizes', _anchor='p-' ~ c.product_id) }}">
+                        <i class="fas fa-pen"></i> {% if c.kind == 'chart' %}แก้ไขตาราง{% else %}เพิ่มตาราง{% endif %}
+                    </a>
+                    {% endif %}
+                    {% if c.slug and not c.variants %}
+                    <a class="uf-sg-go" href="{{ url_for('uniform_bp.product_detail', slug=c.slug) }}">ดูสินค้า</a>
+                    {% endif %}
+                </div>
+            </header>
+
+            {% if c.recommended %}
+            <p class="uf-rec"><i class="fas fa-wand-magic-sparkles"></i> ไซซ์ที่ตรงกับคุณ: {{ c.recommended|join(', ') }}</p>
+            {% endif %}
+
+            {% if c.kind == 'chart' and c.rows %}
+            <div class="uf-sg-sheet{% if c.cols|length >= 4 %} is-wide{% endif %}" tabindex="0" aria-label="ตารางวัด {{ c.name }}">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ไซซ์</th>
+                            {% for col in c.cols %}<th>{{ col.label }}</th>{% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for row in c.rows %}
+                    <tr class="{{ 'is-rec' if row.size in c.recommended }}">
+                        <th scope="row">
+                            <span class="uf-sg-size">{{ row.size }}</span>
+                            {% if row.size in c.recommended %}<em>ของคุณ</em>{% endif %}
+                        </th>
+                        {% for col in c.cols %}<td>{{ row.get(col.key) or '—' }}</td>{% endfor %}
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% elif c.sizes %}
+            <p class="uf-sg-sub">ไซซ์ที่สั่งได้</p>
+            <div class="uf-sg-sizes" role="list">
+                {% for s in c.sizes %}
+                <span class="{{ 'is-rec' if s in c.recommended }}" role="listitem">{{ s }}{% if s in c.recommended %}<em>ของคุณ</em>{% endif %}</span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="uf-sg-pending">ยังไม่มีตารางวัด เมื่อเพิ่มข้อมูล จะแสดงเป็นตารางที่นี่</p>
+            {% endif %}
+
+            {% if c.waist_span %}
+            <p class="uf-sg-span"><i class="fas fa-ruler-horizontal"></i> กางเกงในชุด เลือกเอว {{ c.waist_span }} นิ้ว</p>
+            {% endif %}
+
+            {% if c.variants %}
+            <div class="uf-sg-vars">
+                {% for v in c.variants %}
+                <a class="uf-sg-var" href="{{ url_for('uniform_bp.product_detail', slug=v.slug) }}">
+                    {% if v.image %}
+                    <img class="uf-sg-var-img" src="{{ url_for('static', filename=v.image) }}" alt="">
+                    {% else %}
+                    <i class="{{ v.icon }}" style="color: {{ v.accent }}"></i>
+                    {% endif %}
+                    <span>
+                        <b>{{ v.name }}</b>
+                        {% if v.tags %}<small>{{ v.tags|join(' · ') }}</small>{% endif %}
+                    </span>
+                    <i class="fas fa-chevron-right"></i>
+                </a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </article>
+        {% else %}
+        <div class="uf-empty">
+            <i class="fas fa-ruler-combined"></i>
+            <h3>ยังไม่มีตารางไซซ์</h3>
+            <p>ผู้ดูแลกำลังเตรียมข้อมูลสินค้า</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js') }}"></script>
+{% endblock %}

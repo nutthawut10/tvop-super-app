@@ -1,0 +1,152 @@
+/* ============================================
+   Digital Receipt — Clean Bank-App Style
+   Inspired by KBank / SCB mobile receipts
+   ============================================ */
+
+/* --- Modal Content --- */
+.rcpt-content {
+    border: none !important;
+    border-radius: 24px !important;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+/* --- Top Section (Checkmark + Title) --- */
+.rcpt-top {
+    text-align: center;
+    padding: 36px 24px 20px;
+    background: #fff;
+}
+
+.rcpt-icon-circle {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: #22c55e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    animation: rcptPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.rcpt-icon-circle i {
+    font-size: 32px;
+    color: #fff;
+}
+
+@keyframes rcptPop {
+    0% {
+        transform: scale(0);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
+.rcpt-title {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #111827;
+    margin-bottom: 2px;
+}
+
+.rcpt-sub {
+    font-size: 0.85rem;
+    color: #9ca3af;
+    font-weight: 400;
+}
+
+/* --- Item Highlight --- */
+.rcpt-item-section {
+    text-align: center;
+    padding: 16px 24px 20px;
+    background: #fff;
+}
+
+.rcpt-item-label {
+    display: block;
+    font-size: 0.75rem;
+    color: #9ca3af;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+}
+
+.rcpt-item-value {
+    display: block;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #22c55e;
+}
+
+/* --- Separator --- */
+.rcpt-separator {
+    height: 1px;
+    background: #f3f4f6;
+    margin: 0 24px;
+}
+
+/* --- Detail Rows --- */
+.rcpt-rows {
+    padding: 8px 24px 4px;
+    background: #fff;
+}
+
+.rcpt-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 0;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+.rcpt-row:last-child {
+    border-bottom: none;
+}
+
+.rcpt-label {
+    font-size: 0.85rem;
+    color: #9ca3af;
+    font-weight: 400;
+}
+
+.rcpt-value {
+    font-size: 0.9rem;
+    color: #1f2937;
+    font-weight: 600;
+    text-align: right;
+    max-width: 60%;
+    word-break: break-word;
+}
+
+/* --- Button --- */
+.rcpt-btn-wrap {
+    padding: 12px 24px 28px;
+    background: #fff;
+}
+
+.rcpt-ok-btn {
+    width: 100%;
+    padding: 14px;
+    font-size: 1rem;
+    font-weight: 600;
+    border-radius: 14px;
+    background: #22c55e;
+    color: #fff;
+    border: none;
+    transition: background 0.2s;
+}
+
+.rcpt-ok-btn:hover,
+.rcpt-ok-btn:focus {
+    background: #16a34a;
+    color: #fff;
+}
+
+.rcpt-ok-btn:active {
+    background: #15803d;
+    transform: scale(0.98);
+}

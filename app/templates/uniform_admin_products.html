@@ -1,0 +1,616 @@
+{% extends "base.html" %}
+{% block title %}สินค้าชุดยูนิฟอร์ม{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set cat_label = {'shirt':'เสื้อ','pants':'กางเกง','set':'ชุดเซ็ต'} %}
+{% set gender_label = {'male':'ชาย','female':'หญิง','unisex':'ทุกเพศ'} %}
+{% set group_label = {'all':'ทุกสายงาน','office_jl5':'สำนักงาน / JL5+','factory_jl1_4':'โรงงาน JL1–4','plant':'ฝ่ายผลิต / โรงงาน'} %}
+{% set slot_label = {'shirt':'ตัวเลือกเสื้อในรูปแบบ','pants':'ตัวเลือกกางเกงในรูปแบบ'} %}
+<div class="uf-app uf-admin-page">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin</p>
+            <h1>แคตตาล็อกสินค้า</h1>
+            <p class="uf-note" style="margin-top:4px">เปิดขาย แก้รูป กำหนดไซซ์ หรือลบได้จากการ์ดใบนั้น สินค้าที่ตั้งเป็นตัวเลือกเสื้อหรือกางเกงจะไปโผล่ในรูปแบบชุดและตะกร้า</p>
+        </div>
+        <div class="uf-ap-head-actions">
+            <button type="button" class="uf-btn uf-btn-primary uf-ap-inline" id="ufApAdd"><i class="fas fa-plus"></i> เพิ่มสินค้า</button>
+        <div class="uf-admin-head-stats">
+            <div><b>{{ products|length }}</b><span>ทั้งหมด</span></div>
+            <div><b>{{ active_count }}</b><span>เปิดขาย</span></div>
+            <div><b>{{ inactive_count }}</b><span>ปิดอยู่</span></div>
+        </div>
+        </div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+
+    <div class="uf-toolbar uf-ap-toolbar">
+        <div class="uf-search">
+            <i class="fas fa-search"></i>
+            <input type="search" id="ufApSearch" placeholder="ค้นหาชื่อ SKU หรือคำอธิบาย" aria-label="ค้นหาสินค้า" autocomplete="off">
+        </div>
+        <div class="uf-chips" id="ufApFilters" role="tablist" aria-label="กรองสินค้า">
+            <button type="button" class="uf-chip active" data-ap-filter="all">ทั้งหมด</button>
+            <button type="button" class="uf-chip" data-ap-filter="shirt">เสื้อ</button>
+            <button type="button" class="uf-chip" data-ap-filter="pants">กางเกง</button>
+            <button type="button" class="uf-chip" data-ap-filter="set">ชุดเซ็ต</button>
+            <button type="button" class="uf-chip" data-ap-filter="active">เปิดขาย</button>
+            <button type="button" class="uf-chip" data-ap-filter="off">ปิดอยู่</button>
+        </div>
+    </div>
+
+    <details class="uf-ap-create" id="ufApCreate" {% if open_create or not products %}open{% endif %}>
+        <summary><i class="fas fa-plus"></i> เพิ่มสินค้าใหม่</summary>
+        <form class="uf-ap-form" method="post" action="{{ url_for('uniform_bp.admin_product_create') }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="uf-ap-specs">
+                <label>ชื่อสินค้า
+                    <input class="uf-input" name="name" maxlength="120" required placeholder="เช่น เสื้อโปโลชาย">
+                </label>
+                <label>รหัส SKU
+                    <input class="uf-input" name="sku" maxlength="40" required placeholder="UF-POLO-M" autocapitalize="characters">
+                </label>
+                <label>ประเภท
+                    <select class="uf-input" name="category" data-uf-cat>
+                        <option value="shirt">เสื้อ</option>
+                        <option value="pants">กางเกง</option>
+                        <option value="set">ชุดเซ็ต</option>
+                    </select>
+                </label>
+                <label>เพศ
+                    <select class="uf-input" name="gender">
+                        <option value="unisex">ทุกเพศ</option>
+                        <option value="male">ชาย</option>
+                        <option value="female">หญิง</option>
+                    </select>
+                </label>
+                <label>ใช้ในรูปแบบชุด
+                    <select class="uf-input" name="option_group">
+                        <option value="">ไม่ใช้ในตัวเลือก</option>
+                        <option value="shirt">เสื้อ — สลับในรูปแบบและตะกร้า</option>
+                        <option value="pants">กางเกง — สลับในรูปแบบและตะกร้า</option>
+                    </select>
+                </label>
+                <label>สายงานที่ซื้อได้
+                    <select class="uf-input" name="eligible_group">
+                        <option value="all">ทุกสายงาน</option>
+                        <option value="office_jl5">สำนักงาน / JL5+</option>
+                        <option value="factory_jl1_4">โรงงาน JL1–4</option>
+                        <option value="plant">ฝ่ายผลิต / โรงงาน</option>
+                    </select>
+                </label>
+                <label>แบบไซซ์
+                    <select class="uf-input" name="size_mode">
+                        <option value="single">ตัวอักษร S–2XL</option>
+                        <option value="waist">เอวเป็นนิ้ว</option>
+                        <option value="female">ไซซ์หญิง</option>
+                        <option value="set">ชุด S–2XL</option>
+                    </select>
+                </label>
+                <label>สไตล์
+                    <input class="uf-input" name="style" maxlength="40" placeholder="polo, slack, safari" required>
+                </label>
+                <label>นับโควต้า
+                    <select class="uf-input" name="counts_as" data-uf-counts>
+                        <option value="shirt">เสื้อ</option>
+                        <option value="pants">กางเกง</option>
+                        <option value="both">เสื้อและกางเกง</option>
+                    </select>
+                </label>
+                <label>หน่วยเสื้อ
+                    <input class="uf-input" type="number" name="shirt_units" min="0" max="20" value="1" data-uf-shirt>
+                </label>
+                <label>หน่วยกางเกง
+                    <input class="uf-input" type="number" name="pants_units" min="0" max="20" value="0" data-uf-pants>
+                </label>
+                <label>ผ้า
+                    <select class="uf-input" name="fabric">
+                        <option value="">ไม่ระบุ</option>
+                        <option value="thick">หนา</option>
+                        <option value="thin">บาง</option>
+                    </select>
+                </label>
+                <label>จีบ
+                    <select class="uf-input" name="pleat">
+                        <option value="">ไม่ระบุ</option>
+                        <option value="pleated">มีจีบ</option>
+                        <option value="none">ไม่จีบ</option>
+                    </select>
+                </label>
+                <label>กระดุม
+                    <select class="uf-input" name="button_count">
+                        <option value="">ไม่ระบุ</option>
+                        <option value="1">1 เม็ด</option>
+                        <option value="2">2 เม็ด</option>
+                    </select>
+                </label>
+            </div>
+            <div class="uf-ap-two" style="margin-top:8px">
+                <label>คำอธิบาย
+                    <input class="uf-input" name="description" maxlength="800" placeholder="ข้อความสั้นในหน้าร้าน">
+                </label>
+                <label>รูปสินค้า
+                    <input class="uf-input" type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif">
+                </label>
+            </div>
+            <p class="uf-note">สินค้าใหม่เริ่มแบบปิดขาย และได้ไซซ์เริ่มต้นตามแบบไซซ์ เปิดสวิตช์เมื่อพร้อมขาย</p>
+            <button class="uf-btn uf-btn-primary uf-ap-inline" type="submit"><i class="fas fa-plus"></i> บันทึกสินค้าใหม่</button>
+        </form>
+    </details>
+
+    <p class="uf-note" id="ufApEmpty" hidden>ไม่พบสินค้าตามคำค้นหรือตัวกรอง</p>
+
+    <div class="uf-ap-list">
+        {% for p in products %}
+        {% set avail = p.variants|selectattr('is_available')|list %}
+        <article class="uf-ap-card{% if not p.is_active %} is-off{% endif %}" id="p-{{ p.id }}"
+                 data-cat="{{ p.category }}"
+                 data-active="{{ '1' if p.is_active else '0' }}"
+                 data-search="{{ (p.name ~ ' ' ~ p.sku ~ ' ' ~ (p.description or '') ~ ' ' ~ (p.fabric_info or ''))|lower }}">
+            <div class="uf-ap-row">
+                <div class="uf-ap-thumb">
+                    {% set photo = uniform_image(p) %}
+                    {% if photo %}
+                    <img src="{{ url_for('static', filename=photo) }}" alt="{{ p.name }}">
+                    {% else %}
+                    <i class="{{ p.icon or 'fas fa-shirt' }}"></i>
+                    {% endif %}
+                </div>
+                <div class="uf-ap-meta">
+                    <div class="uf-ap-sku">{{ p.sku }}</div>
+                    <h2 class="uf-ap-name">{{ p.name }}</h2>
+                    <div class="uf-tags">
+                        <span class="uf-tag">{{ cat_label.get(p.category, p.category) }}</span>
+                        <span class="uf-tag">{{ gender_label.get(p.gender, p.gender) }}</span>
+                        <span class="uf-tag">{{ group_label.get(p.eligible_group, p.eligible_group) }}</span>
+                        {% if slot_label.get(p.option_group) %}<span class="uf-tag uf-tag-gold">{{ slot_label.get(p.option_group) }}</span>{% endif %}
+                        {% if p.shirt_units %}<span class="uf-tag">เสื้อ ×{{ p.shirt_units }}</span>{% endif %}
+                        {% if p.pants_units %}<span class="uf-tag">กางเกง ×{{ p.pants_units }}</span>{% endif %}
+                        {% if p.is_featured %}<span class="uf-tag uf-tag-gold">แนะนำ</span>{% endif %}
+                        {% if p.needs_hemming %}<span class="uf-tag">ตัดขาได้</span>{% endif %}
+                        {% if order_counts.get(p.id) %}<span class="uf-tag">คำสั่งซื้อ {{ order_counts.get(p.id) }}</span>{% endif %}
+                    </div>
+                    <div class="uf-ap-sizes">
+                        {% for v in avail[:8] %}
+                        <span>{{ v.size_label }}</span>
+                        {% endfor %}
+                        {% if avail|length > 8 %}<span>+{{ avail|length - 8 }}</span>{% endif %}
+                        {% if not avail %}<span>ยังไม่มีไซซ์</span>{% endif %}
+                    </div>
+                </div>
+                <div class="uf-ap-aside">
+                    <button type="button" class="uf-switch {{ 'on' if p.is_active }}" role="switch"
+                            aria-checked="{{ 'true' if p.is_active else 'false' }}"
+                            data-uf-toggle="is_active" data-id="{{ p.id }}" data-name="{{ p.name }}"
+                            aria-label="{{ 'ปิดการขาย' if p.is_active else 'เปิดขาย' }} {{ p.name }}">
+                        <span></span>
+                    </button>
+                    <span class="uf-ap-switch-label">{{ 'เปิดขาย' if p.is_active else 'ปิดอยู่' }}</span>
+                    <a class="uf-ap-preview" href="{{ url_for('uniform_bp.product_detail', slug=p.slug) }}" target="_blank" rel="noopener">หน้าร้าน</a>
+                    <form method="post" action="{{ url_for('uniform_bp.admin_product_delete', product_id=p.id) }}" data-uf-confirm="ลบ {{ p.name }}? สินค้าจะหายจากร้าน ตะกร้า และชุดสำเร็จรูป ประวัติคำสั่งซื้อยังเก็บชื่อไว้">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="uf-ap-delete" aria-label="ลบ {{ p.name }}"><i class="fas fa-trash"></i></button>
+                    </form>
+                </div>
+            </div>
+
+            {% set chart = charts.get(p.id) %}
+            <div class="uf-ap-tools">
+            <details class="uf-ap-edit" id="sizes-{{ p.id }}">
+                <summary>ขนาดที่ขาย · {{ p.variants|length }} <i class="fas fa-chevron-down"></i></summary>
+                <template>
+                <div class="uf-ap-chart">
+                    <p>
+                        {% if chart.count %}
+                        ตารางไซซ์ · {{ chart.count }} ไซซ์
+                        {% else %}
+                        ยังไม่มีตารางไซซ์
+                        {% endif %}
+                    </p>
+                    <a class="uf-btn uf-btn-ghost uf-size-go" href="{{ url_for('uniform_bp.admin_sizes', _anchor='p-' ~ p.id) }}">
+                        <i class="fas fa-pen"></i> แก้ไขที่ตารางไซซ์
+                    </a>
+                </div>
+                <form id="sz-{{ p.id }}" method="post" action="{{ url_for('uniform_bp.admin_product_sizes', product_id=p.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                </form>
+                <div class="uf-size-list">
+                    {% for v in p.variants %}
+                    {% set measure = chart.by_size.get(v.size_label|trim|lower) %}
+                    <div class="uf-size-line">
+                        <input form="sz-{{ p.id }}" type="hidden" name="variant_id" value="{{ v.id }}">
+                        <input form="sz-{{ p.id }}" class="uf-input" name="size_label" value="{{ v.size_label }}" maxlength="40" required aria-label="ชื่อขนาด {{ v.size_label }}">
+                        <div class="uf-size-measures">
+                            {% set shown = namespace(n=0) %}
+                            {% if measure %}
+                            {% for col in chart.cols %}
+                            {% if measure.get(col.key) %}
+                            {% set shown.n = shown.n + 1 %}
+                            <span title="{{ col.label }}"><b>{{ col.short }}</b> {{ measure.get(col.key) }}</span>
+                            {% endif %}
+                            {% endfor %}
+                            {% endif %}
+                            {% if measure and shown.n == 0 %}
+                            <span class="is-miss">ยังไม่กรอกค่าวัด</span>
+                            {% elif not measure %}
+                            <span class="is-miss">{% if chart.count %}ไม่มีไซซ์นี้ในตาราง{% else %}ยังไม่มีตารางไซซ์{% endif %}</span>
+                            {% endif %}
+                        </div>
+                        <label class="uf-check"><input form="sz-{{ p.id }}" type="checkbox" name="available" value="{{ v.id }}" {{ 'checked' if v.is_available }}> เปิดขาย</label>
+                        <form method="post" action="{{ url_for('uniform_bp.admin_product_sizes', product_id=p.id) }}" data-uf-confirm="ลบขนาด {{ v.size_label }} ของ {{ p.name }}?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="variant_id" value="{{ v.id }}">
+                            <button type="submit" class="uf-btn uf-btn-ghost uf-size-go" aria-label="ลบขนาด {{ v.size_label }}">ลบ</button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <p class="uf-note">ยังไม่มีขนาด ให้เพิ่มด้านล่าง</p>
+                    {% endfor %}
+                </div>
+                <div class="uf-size-add">
+                    <input form="sz-{{ p.id }}" class="uf-input" name="new_size" maxlength="40" placeholder="เพิ่มขนาด เช่น M หรือ 32" aria-label="ขนาดใหม่ของ {{ p.name }}">
+                    <button form="sz-{{ p.id }}" class="uf-btn uf-btn-primary uf-size-go" type="submit" name="action" value="add"><i class="fas fa-plus"></i> เพิ่ม</button>
+                    {% if p.variants %}
+                    <button form="sz-{{ p.id }}" class="uf-btn uf-btn-ghost uf-size-go" type="submit">บันทึกขนาด</button>
+                    {% endif %}
+                </div>
+                </template>
+            </details>
+
+            <details class="uf-ap-edit">
+                <summary>แก้ไขรายละเอียด <i class="fas fa-chevron-down"></i></summary>
+                <template>
+                <form class="uf-ap-form" method="post" action="{{ url_for('uniform_bp.admin_product_save', product_id=p.id) }}" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="uf-ap-form-grid">
+                        <label class="uf-ap-drop" data-ap-drop>
+                            <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="อัปโหลดรูปสินค้า">
+                            <div class="uf-ap-drop-preview" style="background: linear-gradient(160deg, {{ p.accent_color or '#1e3a5f' }} 0%, #152238 100%)">
+                                {% set photo = uniform_image(p) %}
+                                {% if photo %}
+                                <img src="{{ url_for('static', filename=photo) }}" alt="">
+                                {% else %}
+                                <i class="{{ p.icon or 'fas fa-shirt' }}"></i>
+                                {% endif %}
+                            </div>
+                            <span>คลิกหรือวางรูป · PNG JPG WEBP · ไม่เกิน 5 MB</span>
+                            {% if stored_image_missing(p) %}<span class="uf-note">ไฟล์รูปที่บันทึกไว้หายจากเซิร์ฟเวอร์ ตอนนี้ใช้รูปตัวอย่างแทน อัปโหลดใหม่เพื่อเปลี่ยน</span>{% endif %}
+                        </label>
+                        <div class="uf-ap-fields">
+                            <div class="uf-ap-specs">
+                                <label>ชื่อสินค้า
+                                    <input class="uf-input" name="name" value="{{ p.name }}" maxlength="120" required>
+                                </label>
+                                <label>รหัส SKU
+                                    <input class="uf-input" name="sku" value="{{ p.sku }}" maxlength="40" required>
+                                </label>
+                                <label>ประเภท
+                                    <select class="uf-input" name="category">
+                                        <option value="shirt" {{ 'selected' if p.category == 'shirt' }}>เสื้อ</option>
+                                        <option value="pants" {{ 'selected' if p.category == 'pants' }}>กางเกง</option>
+                                        <option value="set" {{ 'selected' if p.category == 'set' }}>ชุดเซ็ต</option>
+                                    </select>
+                                </label>
+                                <label>เพศ
+                                    <select class="uf-input" name="gender">
+                                        <option value="unisex" {{ 'selected' if p.gender == 'unisex' }}>ทุกเพศ</option>
+                                        <option value="male" {{ 'selected' if p.gender == 'male' }}>ชาย</option>
+                                        <option value="female" {{ 'selected' if p.gender == 'female' }}>หญิง</option>
+                                    </select>
+                                </label>
+                                <label>ใช้ในรูปแบบชุด
+                                    <select class="uf-input" name="option_group">
+                                        <option value="" {{ 'selected' if not p.option_group }}>ไม่ใช้ในตัวเลือก</option>
+                                        <option value="shirt" {{ 'selected' if p.option_group == 'shirt' }}>เสื้อ — สลับในรูปแบบและตะกร้า</option>
+                                        <option value="pants" {{ 'selected' if p.option_group == 'pants' }}>กางเกง — สลับในรูปแบบและตะกร้า</option>
+                                    </select>
+                                </label>
+                                <label>สายงาน
+                                    <select class="uf-input" name="eligible_group">
+                                        <option value="all" {{ 'selected' if p.eligible_group == 'all' }}>ทุกสายงาน</option>
+                                        <option value="office_jl5" {{ 'selected' if p.eligible_group == 'office_jl5' }}>สำนักงาน / JL5+</option>
+                                        <option value="factory_jl1_4" {{ 'selected' if p.eligible_group == 'factory_jl1_4' }}>โรงงาน JL1–4</option>
+                                        <option value="plant" {{ 'selected' if p.eligible_group == 'plant' }}>ฝ่ายผลิต / โรงงาน</option>
+                                    </select>
+                                </label>
+                                <label>แบบไซซ์
+                                    <select class="uf-input" name="size_mode">
+                                        <option value="single" {{ 'selected' if p.size_mode == 'single' }}>ตัวอักษร</option>
+                                        <option value="waist" {{ 'selected' if p.size_mode == 'waist' }}>เอวเป็นนิ้ว</option>
+                                        <option value="female" {{ 'selected' if p.size_mode == 'female' }}>ไซซ์หญิง</option>
+                                        <option value="set" {{ 'selected' if p.size_mode == 'set' }}>ชุด</option>
+                                    </select>
+                                </label>
+                                <label>สไตล์
+                                    <input class="uf-input" name="style" value="{{ p.style }}" maxlength="40" required>
+                                </label>
+                                <label>นับโควต้า
+                                    <select class="uf-input" name="counts_as">
+                                        <option value="shirt" {{ 'selected' if p.counts_as == 'shirt' }}>เสื้อ</option>
+                                        <option value="pants" {{ 'selected' if p.counts_as == 'pants' }}>กางเกง</option>
+                                        <option value="both" {{ 'selected' if p.counts_as == 'both' }}>เสื้อและกางเกง</option>
+                                    </select>
+                                </label>
+                                <label>หน่วยเสื้อ
+                                    <input class="uf-input" type="number" name="shirt_units" min="0" max="20" value="{{ p.shirt_units }}">
+                                </label>
+                                <label>หน่วยกางเกง
+                                    <input class="uf-input" type="number" name="pants_units" min="0" max="20" value="{{ p.pants_units }}">
+                                </label>
+                                <label>ลำดับแสดง
+                                    <input class="uf-input" type="number" name="sort_order" min="0" max="9999" value="{{ p.sort_order or 0 }}">
+                                </label>
+                                <label>ผ้า
+                                    <select class="uf-input" name="fabric">
+                                        <option value="" {{ 'selected' if not p.fabric }}>ไม่ระบุ</option>
+                                        <option value="thick" {{ 'selected' if p.fabric == 'thick' }}>หนา</option>
+                                        <option value="thin" {{ 'selected' if p.fabric == 'thin' }}>บาง</option>
+                                    </select>
+                                </label>
+                                <label>จีบ
+                                    <select class="uf-input" name="pleat">
+                                        <option value="" {{ 'selected' if not p.pleat }}>ไม่ระบุ</option>
+                                        <option value="pleated" {{ 'selected' if p.pleat == 'pleated' }}>มีจีบ</option>
+                                        <option value="none" {{ 'selected' if p.pleat == 'none' }}>ไม่จีบ</option>
+                                    </select>
+                                </label>
+                                <label>กระดุม
+                                    <select class="uf-input" name="button_count">
+                                        <option value="" {{ 'selected' if not p.button_count }}>ไม่ระบุ</option>
+                                        <option value="1" {{ 'selected' if p.button_count == 1 }}>1 เม็ด</option>
+                                        <option value="2" {{ 'selected' if p.button_count == 2 }}>2 เม็ด</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <label>คำอธิบาย
+                                <textarea class="uf-input" name="description" rows="3" maxlength="800" placeholder="รายละเอียดที่พนักงานจะเห็น">{{ p.description or '' }}</textarea>
+                            </label>
+                            <div class="uf-ap-two">
+                                <label>เนื้อผ้า / วัสดุ
+                                    <input class="uf-input" name="fabric_info" value="{{ p.fabric_info or '' }}" maxlength="200" placeholder="เช่น ผ้าโปโลปักโลโก้">
+                                </label>
+                                <label>วิธีดูแล
+                                    <input class="uf-input" name="care_notes" value="{{ p.care_notes or '' }}" maxlength="300" placeholder="เช่น ซักเครื่อง 40°C">
+                                </label>
+                            </div>
+                            {% if p.category == 'set' or p.size_mode == 'set' %}
+                            <div class="uf-ap-cuts">
+                                <input type="hidden" name="cuts_present" value="1">
+                                <span>แบบชุดที่พนักงานเลือกได้</span>
+                                {% for code, label in cuts_for(p) %}
+                                <div class="uf-ap-cut-row">
+                                    <input type="hidden" name="cut_code" value="{{ code }}">
+                                    <input class="uf-input" name="cut_label" value="{{ label }}" maxlength="80" aria-label="ชื่อแบบชุด">
+                                </div>
+                                {% endfor %}
+                                <div class="uf-ap-cut-row">
+                                    <input type="hidden" name="cut_code" value="">
+                                    <input class="uf-input" name="cut_label" value="" maxlength="80" placeholder="เพิ่มแบบชุด" aria-label="เพิ่มแบบชุด">
+                                </div>
+                                <p class="uf-note">แก้ชื่อแล้วกดบันทึกสินค้า ช่องว่างใช้เพิ่มแบบใหม่ ลบชื่อออกแล้วบันทึกถ้าไม่ต้องการแบบนั้น</p>
+                            </div>
+                            {% endif %}
+                            <div class="uf-ap-flags">
+                                <label class="uf-check"><input type="checkbox" name="is_active" value="1" {{ 'checked' if p.is_active }}> เปิดขาย</label>
+                                <label class="uf-check"><input type="checkbox" name="is_featured" value="1" {{ 'checked' if p.is_featured }}> ป้ายแนะนำ</label>
+                                <label class="uf-check"><input type="checkbox" name="needs_hemming" value="1" {{ 'checked' if p.needs_hemming }}> ตัดขาได้</label>
+                            </div>
+                            <button class="uf-btn uf-btn-primary uf-ap-inline" type="submit">
+                                <i class="fas fa-check"></i> บันทึกสินค้า
+                            </button>
+                        </div>
+                    </div>
+                </form>
+                </template>
+            </details>
+            </div>
+        </article>
+        {% else %}
+        <div class="uf-empty">
+            <i class="fas fa-shirt"></i>
+            <h3>ยังไม่มีสินค้า</h3>
+            <p>ไปที่หน้า “นำเข้า Excel” แล้วสร้างแคตตาล็อกเริ่มต้น</p>
+            <a class="uf-btn uf-btn-primary" style="max-width:260px;margin:12px auto 0" href="{{ url_for('uniform_bp.admin_import') }}">ไปหน้านำเข้า</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js', v='modal2') }}"></script>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var search = document.getElementById('ufApSearch');
+    var empty = document.getElementById('ufApEmpty');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.uf-ap-card'));
+    var filter = 'all';
+
+    function applyFilter() {
+        var q = (search && search.value || '').trim().toLowerCase();
+        var shown = 0;
+        cards.forEach(function (card) {
+            var cat = card.getAttribute('data-cat');
+            var on = card.getAttribute('data-active') === '1';
+            var hay = card.getAttribute('data-search') || '';
+            var ok = true;
+            if (filter === 'shirt' || filter === 'pants' || filter === 'set') ok = cat === filter;
+            if (filter === 'active') ok = on;
+            if (filter === 'off') ok = !on;
+            if (q && hay.indexOf(q) === -1) ok = false;
+            card.hidden = !ok;
+            if (ok) shown += 1;
+        });
+        if (empty) empty.hidden = shown > 0;
+    }
+
+    var createPanel = document.getElementById('ufApCreate');
+    var addBtn = document.getElementById('ufApAdd');
+    if (addBtn && createPanel) {
+        addBtn.addEventListener('click', function () {
+            createPanel.open = true;
+            createPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            var nameInput = createPanel.querySelector('[name="name"]');
+            if (nameInput) nameInput.focus();
+        });
+    }
+    var catSelect = createPanel && createPanel.querySelector('[data-uf-cat]');
+    if (catSelect) {
+        catSelect.addEventListener('change', function () {
+            var counts = createPanel.querySelector('[data-uf-counts]');
+            var shirt = createPanel.querySelector('[data-uf-shirt]');
+            var pants = createPanel.querySelector('[data-uf-pants]');
+            var mode = createPanel.querySelector('[name="size_mode"]');
+            if (catSelect.value === 'pants') {
+                if (counts) counts.value = 'pants';
+                if (shirt) shirt.value = '0';
+                if (pants) pants.value = '1';
+                if (mode) mode.value = 'waist';
+            } else if (catSelect.value === 'set') {
+                if (counts) counts.value = 'both';
+                if (shirt) shirt.value = '1';
+                if (pants) pants.value = '1';
+                if (mode) mode.value = 'set';
+            } else {
+                if (counts) counts.value = 'shirt';
+                if (shirt) shirt.value = '1';
+                if (pants) pants.value = '0';
+                if (mode && mode.value === 'set') mode.value = 'single';
+            }
+        });
+    }
+
+    if (search) search.addEventListener('input', applyFilter);
+    document.querySelectorAll('[data-ap-filter]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            filter = btn.getAttribute('data-ap-filter');
+            document.querySelectorAll('[data-ap-filter]').forEach(function (b) {
+                b.classList.toggle('active', b === btn);
+            });
+            applyFilter();
+        });
+    });
+
+    function bindDrops(root) {
+        (root || document).querySelectorAll('[data-ap-drop]').forEach(function (drop) {
+            if (drop.getAttribute('data-bound') === '1') return;
+            drop.setAttribute('data-bound', '1');
+            var input = drop.querySelector('input[type=file]');
+            var preview = drop.querySelector('.uf-ap-drop-preview');
+            var lastUrl = null;
+            function show(file) {
+                if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
+                if (lastUrl) { try { URL.revokeObjectURL(lastUrl); } catch (err) { /* ignore */ } }
+                var url = URL.createObjectURL(file);
+                lastUrl = url;
+                var img = preview.querySelector('img');
+                if (!img) {
+                    preview.innerHTML = '';
+                    img = document.createElement('img');
+                    preview.appendChild(img);
+                }
+                img.src = url;
+            }
+            if (input) input.addEventListener('change', function () {
+                if (input.files && input.files[0]) show(input.files[0]);
+            });
+            drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+            drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+            drop.addEventListener('drop', function (e) {
+                e.preventDefault();
+                drop.classList.remove('over');
+                var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+                if (!file || !input) return;
+                var dt = new DataTransfer();
+                dt.items.add(file);
+                input.files = dt.files;
+                show(file);
+            });
+        });
+    }
+    bindDrops(document);
+
+    document.querySelectorAll('.uf-ap-tools details').forEach(function (box) {
+        box.addEventListener('toggle', function () {
+            if (!box.open) return;
+            var tpl = box.querySelector('template');
+            if (!tpl || tpl.getAttribute('data-ready') === '1') return;
+            tpl.setAttribute('data-ready', '1');
+            box.appendChild(tpl.content);
+            bindDrops(box);
+        });
+    });
+
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form || !form.classList || !form.classList.contains('uf-ap-form')) return;
+        if (form.getAttribute('data-busy') === '1') { e.preventDefault(); return; }
+        form.setAttribute('data-busy', '1');
+        var submit = e.submitter || form.querySelector('button[type=submit]');
+        if (submit) submit.disabled = true;
+    }, true);
+
+    function csrf() {
+        var m = document.querySelector('meta[name="csrf-token"]');
+        return m ? m.content : '';
+    }
+    document.querySelectorAll('[data-uf-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var id = btn.getAttribute('data-id');
+            var field = btn.getAttribute('data-uf-toggle');
+            var prefix = window.UF_PREFIX || '/uniform';
+            btn.disabled = true;
+            fetch(prefix + '/admin/products/' + id + '/toggle', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrf(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ field: field })
+            }).then(function (r) { return r.json(); }).then(function (data) {
+                btn.disabled = false;
+                if (!data.success) {
+                    if (window.ufToast) window.ufToast(data.message || 'ไม่สำเร็จ', true);
+                    return;
+                }
+                btn.classList.toggle('on', data.value);
+                btn.setAttribute('aria-checked', data.value ? 'true' : 'false');
+                btn.setAttribute('aria-label', (data.value ? 'ปิดการขาย ' : 'เปิดขาย ') + (btn.getAttribute('data-name') || ''));
+                var card = btn.closest('.uf-ap-card');
+                if (card && field === 'is_active') {
+                    card.classList.toggle('is-off', !data.value);
+                    card.setAttribute('data-active', data.value ? '1' : '0');
+                    var lab = card.querySelector('.uf-ap-switch-label');
+                    if (lab) lab.textContent = data.value ? 'เปิดขาย' : 'ปิดอยู่';
+                    var box = card.querySelector('input[name="is_active"]');
+                    if (box) box.checked = data.value;
+                    applyFilter();
+                }
+            }).catch(function () {
+                btn.disabled = false;
+                if (window.ufToast) window.ufToast('เครือข่ายมีปัญหา', true);
+            });
+        });
+    });
+
+    if (location.hash) {
+        var target = document.querySelector(location.hash);
+        if (target) {
+            var det = target.querySelector('details');
+            if (det) det.open = true;
+            target.classList.add('uf-ap-flash');
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+})();
+</script>
+{% endblock %}

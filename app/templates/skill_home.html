@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+{% block title %}{{ _('page.skill_home') }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app">
+    {% include 'skill/_empty_import.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+    {% if dash %}
+    {% include 'skill/_unmatched.html' %}
+    {% set e = dash.employee %}
+    {% set s = dash.summary %}
+    {% set p = dash.promotion %}
+    {% set b = brief %}
+    <section class="sk-hero sk-hero-dash">
+        <div class="sk-hero-copy">
+            <p>Individual Competency Dashboard</p>
+            <h1>{{ e.live_name }}</h1>
+            <p>รอบ {{ cycle.name }} · {{ cycle.status_label }}{% if can_edit_view and not (my_employee and view_employee and my_employee.id == view_employee.id) %} · <a href="{{ url_for('skill_bp.admin_person', emp_id=view_employee.id, **qs) if is_skill_admin else url_for('skill_bp.person_view', emp_id=view_employee.id, **qs) }}" style="color:inherit">แก้ผล/ให้คะแนน</a>{% endif %}</p>
+            <div class="sk-hero-meta">
+                <span class="sk-chip">รหัส {{ e.employee_code }}</span>
+                <span class="sk-chip">{{ e.live_position or '—' }}</span>
+                <span class="sk-chip">{{ e.live_department or '—' }}</span>
+                <span class="sk-chip">{{ e.live_jl or '—' }}{% if e.track %} / {{ e.track }}{% endif %}</span>
+                {% if e.line_name %}<span class="sk-chip">สายงาน {{ e.line_name }}</span>{% endif %}
+                {% if dash.jd and dash.jd.reports_to %}<span class="sk-chip">ขึ้นตรงต่อ {{ dash.jd.reports_to }}</span>{% endif %}
+                {% if p and p.talent_indicator %}<span class="sk-chip">Talent {{ p.talent_indicator }}</span>{% endif %}
+                {% if e.jd_code %}
+                <a class="sk-chip" href="{{ url_for('skill_bp.my_jd', **qs) }}">{{ e.jd_code }}</a>
+                {% endif %}
+            </div>
+            {% include 'skill/_excel_diff.html' %}
+        </div>
+        <div class="sk-ring-block">
+            <div class="sk-ring" style="--pct:{{ s.achievement }}" role="img" aria-label="Achievement {{ s.achievement }} เปอร์เซ็นต์">
+                <i><b>{{ s.achievement }}%</b><span>Achievement</span></i>
+            </div>
+        </div>
+        <div class="sk-hero-actions">
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.print_assessment', emp_id=e.id, **qs) }}"><i class="fas fa-print"></i> พิมพ์</a>
+            <a class="sk-btn" href="{{ url_for('skill_bp.my_idp', **qs) }}"><i class="fas fa-list-check"></i> แผน IDP{% if dash.open_idp %} {{ dash.open_idp }}{% endif %}</a>
+        </div>
+    </section>
+
+    <div class="sk-kpis sk-kpis-6">
+        <div class="sk-kpi"><b>{{ s.total }}</b><span>สมรรถนะในรอบนี้</span></div>
+        <div class="sk-kpi pass"><b>{{ s.pass }}</b><span>ผ่านมาตรฐาน</span></div>
+        <a class="sk-kpi develop" href="#skGaps"><b>{{ s.develop }}</b><span>ต้องพัฒนา (Gap)</span></a>
+        <a class="sk-kpi critical" href="#skGaps"><b>{{ s.critical }}</b><span>Critical Gap</span></a>
+        <a class="sk-kpi {% if dash.open_idp %}develop{% endif %}" href="{{ url_for('skill_bp.my_idp', **qs) }}"><b>{{ dash.open_idp }}</b><span>IDP เปิดอยู่</span></a>
+        <div class="sk-kpi pending"><b>{{ s.pending }}</b><span>รอผล</span></div>
+    </div>
+    <p class="sk-sub">ระดับที่ต้องการเฉลี่ย {{ s.avg_required }} · ประเมินได้เฉลี่ย {{ s.avg_actual }} · สูงกว่ามาตรฐาน {{ s.exceed }} รายการ{% if p %} · ความพร้อม {{ readiness_th.get(p.system_readiness, p.system_readiness) }}{% endif %}</p>
+
+    {% if b %}
+    {% set ready_tone = readiness_tone.get(b.readiness_key, 'pending') if b.readiness_key else 'pending' %}
+    <div class="sk-home-brief">
+        <article class="sk-card sk-ready {{ ready_tone }}">
+            <header class="sk-ready-head">
+                <div>
+                    <span class="sk-tone {{ ready_tone }}">ความพร้อม</span>
+                    <h2>{% if p %}{{ readiness_th.get(p.system_readiness, p.system_readiness) }}{% else %}ยังไม่มีสถานะความพร้อม{% endif %}</h2>
+                </div>
+                <a class="sk-btn-lite" href="{{ url_for('skill_bp.my_promotion', **qs) }}">ดูรายละเอียด</a>
+            </header>
+            <p class="sk-ready-why">{{ b.explain.why }}</p>
+            <div class="sk-ready-next">
+                <span>ขั้นตอนถัดไป</span>
+                <b>{{ b.explain.next }}</b>
+            </div>
+            <p class="sk-ready-note">{{ b.recommend }}</p>
+            {% if p and (p.target_position or p.role_tenure_years is not none) %}
+            <div class="sk-ready-meta">
+                {% if p.role_tenure_years is not none %}
+                <span><i class="fas fa-clock"></i> อยู่ในตำแหน่ง {{ '%.1f'|format(p.role_tenure_years or 0) }} ปี</span>
+                {% endif %}
+                {% if p.target_position %}
+                <span><i class="fas fa-flag"></i> เป้าหมาย {{ p.target_position }} {{ p.target_jl or '' }}</span>
+                {% endif %}
+            </div>
+            {% endif %}
+        </article>
+        <div class="sk-card sk-home-next">
+            <h2>สิ่งที่ควรทำต่อในรอบนี้</h2>
+            {% if b.focus %}
+            <ul class="sk-next-list">
+                {% for g in b.focus %}
+                <li>
+                    <span class="sk-tone {{ g.tone }}">{{ g.priority_th }}</span>
+                    <div>
+                        <b>{{ g.name }}</b>
+                        <small>ขาด {{ g.gap }} ระดับ · ต้องการ {{ g.required }} ได้ {{ g.actual if g.actual is not none else '—' }}{% if g.due %} · กำหนด {{ g.due.strftime('%d/%m/%Y') }}{% endif %}</small>
+                        {% if g.action %}<small>{{ g.action }}{% if g.method %} · {{ g.method }}{% endif %}</small>{% endif %}
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="sk-sub" style="margin:0">ผ่านมาตรฐานทุกสมรรถนะในรอบนี้ — ไม่มีข้อที่ต้องเร่ง</p>
+            {% endif %}
+            <a class="sk-btn-lite" href="{{ url_for('skill_bp.my_idp', **qs) }}">เปิดแผน IDP</a>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="sk-quick">
+        <a class="sk-quick-card" href="{{ url_for('skill_bp.my_matrix', **qs) }}">
+            <i class="fas fa-th"></i>
+            <span><b>ตารางสมรรถนะ</b><span>ดูครบ {{ s.total }} ข้อ เทียบ Required / Actual</span></span>
+        </a>
+        <a class="sk-quick-card" href="{{ url_for('skill_bp.my_idp', **qs) }}">
+            <i class="fas fa-list-check"></i>
+            <span><b>แผน IDP</b><span>{% if dash.open_idp %}เปิดอยู่ {{ dash.open_idp }} รายการ{% else %}ไม่มีรายการที่ต้องทำ{% endif %}</span></span>
+        </a>
+        <a class="sk-quick-card" href="{{ url_for('skill_bp.my_jd', **qs) }}">
+            <i class="fas fa-file-lines"></i>
+            <span><b>ใบกำหนดตำแหน่ง</b><span>{{ e.jd_code or 'ดู JD ของตำแหน่งนี้' }}{% if dash.jd and dash.jd.position %} · {{ dash.jd.position }}{% endif %}</span></span>
+        </a>
+        <a class="sk-quick-card" href="{{ url_for('skill_bp.my_promotion', **qs) }}">
+            <i class="fas fa-stairs"></i>
+            <span><b>ความพร้อมเลื่อนตำแหน่ง</b><span>{% if p %}{{ readiness_th.get(p.system_readiness, p.system_readiness) }}{% else %}ยังไม่มีข้อมูลรอบนี้{% endif %}</span></span>
+        </a>
+    </div>
+
+    {% if b and (b.strengths or b.due) %}
+    <div class="sk-grid sk-home-split">
+        <div class="sk-card">
+            <h2>จุดแข็งในรอบนี้</h2>
+            {% if b.strengths %}
+            <ul class="sk-next-list">
+                {% for g in b.strengths %}
+                <li>
+                    <span class="sk-heat {{ g.tone }}">{{ g.actual if g.actual is not none else '—' }}</span>
+                    <div>
+                        <b>{{ g.name }}</b>
+                        <small>{% if g.tone == 'exceed' %}สูงกว่ามาตรฐาน{% else %}ผ่านมาตรฐาน{% endif %} · ต้องการ {{ g.required }}</small>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="sk-sub" style="margin:0">ยังไม่มีข้อที่ผ่านมาตรฐานในรอบนี้</p>
+            {% endif %}
+        </div>
+        <div class="sk-card">
+            <h2>แผนที่ใกล้กำหนด</h2>
+            {% if b.due %}
+            <ul class="sk-next-list">
+                {% for g in b.due %}
+                <li>
+                    <span class="sk-tone {{ g.tone }}">{{ g.due.strftime('%d/%m') }}</span>
+                    <div>
+                        <b>{{ g.name }}</b>
+                        <small>{{ g.action or 'มีกำหนดในแผน IDP' }}</small>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="sk-sub" style="margin:0">ยังไม่มีวันที่กำหนดเสร็จในแผน IDP ของรอบนี้</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="sk-grid">
+        <div class="sk-card">
+            <h2>เปรียบเทียบ Required vs Actual</h2>
+            <script type="application/json" id="skChartData">{{ dash.chart|tojson }}</script>
+            <div class="sk-chart-wrap"><canvas id="skChart"></canvas></div>
+        </div>
+        <div class="sk-card">
+            <h2>ผลรายกลุ่มสมรรถนะ</h2>
+            <div class="sk-bars">
+                {% for cat, row in s.by_category.items() %}
+                {% if row.total %}
+                <div class="sk-bar-row">
+                    <span>{{ cat }}</span>
+                    <div class="sk-bar"><i style="width:{{ row.pct }}%"></i></div>
+                    <b>{{ row.pass }}/{{ row.total }}</b>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="sk-card" id="skGaps" style="margin-top:12px">
+        <h2>รายการที่ต้องพัฒนา และแผน IDP</h2>
+        {% if not dash.gaps %}
+        <p class="sk-sub">ผ่านมาตรฐานทุกสมรรถนะในรอบนี้</p>
+        {% else %}
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead>
+                <tr><th>สมรรถนะ</th><th>Gap</th><th>Req</th><th>Act</th><th>แผนพัฒนา</th><th>วิธี</th><th>กำหนดเสร็จ</th></tr>
+            </thead>
+            <tbody>
+                {% for g in dash.gaps %}
+                <tr>
+                    <td>{{ g.name }}<br><span class="sk-tone {{ g.tone }}">{{ g.priority_th }}</span></td>
+                    <td>{{ g.gap }}</td>
+                    <td>{{ g.required }}</td>
+                    <td>{{ g.actual if g.actual is not none else '—' }}</td>
+                    <td>{{ g.action or '—' }}</td>
+                    <td>{{ g.method or '—' }}</td>
+                    <td>{{ g.due.strftime('%d/%m/%Y') if g.due else '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% endif %}
+        <p class="sk-sub" style="margin-top:12px">เขียว = ผ่าน · ส้ม = ต้องพัฒนา (Gap 1) · แดง = วิกฤต (Gap ≥ 2) · เหลือง = รอผล</p>
+    </div>
+
+    {% if history and history.points %}
+    <div class="sk-grid" style="margin-top:12px">
+        <div class="sk-card">
+            <h2>แนวโน้ม Achievement รายรอบ</h2>
+            <p class="sk-sub">เทียบ % ผ่านมาตรฐานในแต่ละรอบประเมิน</p>
+            <script type="application/json" id="skHistoryCharts">{{ history.chart|tojson }}</script>
+            <div class="sk-chart-wrap"><canvas id="skHistoryAch"></canvas></div>
+        </div>
+        <div class="sk-card">
+            <h2>ผ่าน / Gap / Critical รายรอบ</h2>
+            <p class="sk-sub">จำนวนสมรรถนะในแต่ละสถานะ</p>
+            <div class="sk-chart-wrap"><canvas id="skHistoryMix"></canvas></div>
+        </div>
+    </div>
+    <div class="sk-card" style="margin-top:12px">
+        <h2>ตารางเทียบรอบ</h2>
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead>
+                <tr>
+                    <th>รอบ</th><th>Achievement</th><th>ผ่าน</th><th>Gap</th><th>Critical</th><th>Actual เฉลี่ย</th><th>สถานะรอบ</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for p in history.points %}
+            <tr class="{{ 'is-open' if cycle and p.id == cycle.id else '' }}">
+                <td><a href="{{ url_for('skill_bp.home', cycle=p.id, **({'as': preview_code} if preview_code else {})) }}">{{ p.code }}</a><div class="sk-sub" style="margin:2px 0 0">{{ p.name }}</div></td>
+                <td><b>{{ p.achievement }}%</b></td>
+                <td>{{ p.pass }}</td>
+                <td>{{ p.develop }}</td>
+                <td>{{ p.critical }}</td>
+                <td>{{ p.avg_actual }}</td>
+                <td>{{ 'ปัจจุบัน' if p.is_active else 'ย้อนหลัง' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% if history.compare %}
+        <h3 style="margin:18px 0 10px">สมรรถนะรายรอบ</h3>
+        <div class="sk-table-wrap">
+        <table class="sk-table sk-compare-grid">
+            <thead>
+                <tr>
+                    <th>สมรรถนะ</th>
+                    {% for c in history.cycles %}<th>{{ c.code }}</th>{% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+            {% for row in history.compare %}
+            <tr>
+                <td>{{ row.name }}<div class="sk-sub" style="margin:2px 0 0">{{ row.category }}</div></td>
+                {% for cell in row.cells %}
+                <td>
+                    <span class="sk-heat {{ cell.tone }}">{{ cell.actual if cell.actual is not none else '—' }}</span>
+                    {% if cell.delta %}<small class="sk-delta {{ 'up' if cell.delta > 0 else 'down' }}">{{ '%+d'|format(cell.delta) }}</small>{% endif %}
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% elif report %}
+    <section class="sk-hero">
+        <div>
+            <p>Organization Competency Dashboard</p>
+            <h1>ภาพรวม Skill Matrix ทั้งองค์กร</h1>
+            <p>{{ cycle.name }} · {{ report.people }} พนักงาน · Achievement เฉลี่ย {{ report.avg_achievement }}%</p>
+        </div>
+        <a class="sk-btn" href="{{ url_for('skill_bp.admin_dashboard', **qs) }}"><i class="fas fa-shield-halved"></i> เปิดหน้าผู้ดูแล</a>
+    </section>
+    <div class="sk-empty sk-empty-soft">
+        <p>บัญชี <b>{{ current_user.employee_id }}</b> ไม่มีแถวในไฟล์ประเมิน — แสดงภาพรวมองค์กรแทน</p>
+        <form class="sk-toolbar" method="get" style="justify-content:center;margin:0">
+            {% with qs_skip='as' %}{% include 'skill/_qs_hidden.html' %}{% endwith %}
+            <input class="sk-input" name="as" placeholder="ดูเป็นรหัสพนักงาน เช่น 0949">
+            <button class="sk-btn-lite" type="submit">เปิดโปรไฟล์</button>
+        </form>
+    </div>
+    <div class="sk-kpis">
+        <div class="sk-kpi"><b>{{ report.people }}</b><span>พนักงานในระบบ</span></div>
+        <div class="sk-kpi pass"><b>{{ report.complete_people }}</b><span>มีผลครบ</span></div>
+        <div class="sk-kpi"><b>{{ report.avg_achievement }}%</b><span>Achievement เฉลี่ย</span></div>
+        <div class="sk-kpi develop"><b>{{ report.develop_items }}</b><span>ต้องพัฒนา</span></div>
+        <div class="sk-kpi critical"><b>{{ report.critical_items }}</b><span>Critical</span></div>
+    </div>
+    <div class="sk-grid">
+        <div class="sk-card">
+            <h2>ความพร้อมเลื่อนตำแหน่ง</h2>
+            <div class="sk-bars">
+                {% for x in report.readiness %}
+                <div class="sk-bar-row">
+                    <span>{{ x.label }}</span>
+                    <div class="sk-bar"><i style="width:{{ (x.count / (report.people or 1) * 100)|round }}%"></i></div>
+                    <b>{{ x.count }}</b>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="sk-card">
+            <h2>ช่องว่างรายกลุ่มสมรรถนะ</h2>
+            <div class="sk-bars">
+                {% for x in report.category_gaps %}
+                <div class="sk-bar-row">
+                    <span>{{ x.key }}</span>
+                    <div class="sk-bar"><i style="width:{{ x.pct }}%;background:linear-gradient(90deg,#d97706,#f97316)"></i></div>
+                    <b>{{ x.gaps }}</b>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    {% include 'skill/_unmatched.html' %}
+    {% endif %}
+</div>
+{% endblock %}

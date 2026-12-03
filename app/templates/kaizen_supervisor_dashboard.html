@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block title %}Kaizen — หัวหน้างาน{% endblock %}
+
+{% block body_class %} kz-supervisor-dash{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_workflow.css') }}">
+{% include "kaizen/_dialog_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set kz_title = 'คิวตรวจหัวหน้างาน' %}
+{% set kz_subtitle = 'Digital Workflow · ตรวจสอบก่อนส่ง Admin' %}
+{% set kz_actions %}
+<a href="{{ url_for('kaizen_bp.kaizen_home') }}" class="kz-btn kz-btn-outline kz-btn-sm" title="กลับหน้า Kaizen" aria-label="กลับหน้า Kaizen"><i class="fas fa-lightbulb"></i></a>
+{% if current_user.has_kaizen_team_dashboard %}
+<a href="{{ url_for('kaizen_bp.kaizen_supervisor_team') }}" class="kz-btn kz-btn-outline kz-btn-sm"><i class="fas fa-chart-line"></i> ทีม</a>
+{% endif %}
+{% if current_user.has_kaizen_access %}
+<a href="{{ url_for('kaizen_bp.kaizen_admin_dashboard') }}" class="kz-btn kz-btn-outline kz-btn-sm"><i class="fas fa-shield-halved"></i> Admin</a>
+{% endif %}
+{% endset %}
+{% include "kaizen/_header.html" %}
+
+<div class="kz-page kz-supervisor-page kz-adash-v2">
+
+    <div class="kz-adash-alert" id="supPendingBanner" {% if not pending_count %}hidden{% endif %}>
+        <div class="kz-adash-alert-body">
+            <i class="fas fa-bolt" aria-hidden="true"></i>
+            <span><strong id="supBannerPendingCount">{{ pending_count }}</strong> รายการรอตรวจ — ควรดำเนินการโดยเร็ว</span>
+        </div>
+        <button type="button" class="kz-adash-alert-btn" id="supBtnGoPending">ดูคิว</button>
+    </div>
+
+    <section class="kz-adash-hero kz-supervisor-kpis" aria-label="สรุปงาน">
+        <article class="kz-adash-kpi">
+            <span class="kz-adash-kpi-label">รอตรวจ</span>
+            <span class="kz-adash-kpi-val tone-warn" id="supStatPending">{{ pending_count }}</span>
+            <span class="kz-adash-kpi-hint">งานที่มอบหมายให้คุณ</span>
+        </article>
+        <article class="kz-adash-kpi">
+            <span class="kz-adash-kpi-label">ส่งต่อ Admin</span>
+            <span class="kz-adash-kpi-val tone-emerald" id="supStatForward">0</span>
+        </article>
+        <article class="kz-adash-kpi">
+            <span class="kz-adash-kpi-label">ส่งกลับแก้ไข</span>
+            <span class="kz-adash-kpi-val tone-blue" id="supStatReturn">0</span>
+        </article>
+        <article class="kz-adash-kpi">
+            <span class="kz-adash-kpi-label">ปฏิเสธ</span>
+            <span class="kz-adash-kpi-val tone-danger" id="supStatReject">0</span>
+        </article>
+    </section>
+
+    <section class="kz-adash-queue kz-supervisor-queue" id="supervisorQueue">
+        <header class="kz-adash-queue-head">
+            <div class="kz-adash-queue-head-top">
+                <div>
+                    <h2><i class="fas fa-user-tie"></i> งานรอตรวจสอบ</h2>
+                    <p id="supervisorListCount"></p>
+                </div>
+            </div>
+            <div class="kz-smart-filter" id="supSmartFilter">
+                <div class="kz-sf-top">
+                    <label class="kz-sf-search" for="supFilterSearch">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                        <input type="search" id="supFilterSearch" class="kz-sf-search-input"
+                               placeholder="ค้นหารหัส, ชื่อ, ผู้ส่ง, สถานที่..." autocomplete="off">
+                        <button type="button" class="kz-sf-search-clear" id="supFilterSearchClear" hidden aria-label="ล้างค้นหา">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </label>
+                    <div class="kz-sf-top-actions">
+                        <button type="button" class="kz-adash-icon-btn" id="supBtnRefresh" title="รีเฟรช" aria-label="รีเฟรชรายการ">
+                            <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="kz-sf-status" id="supStatusChips" role="group" aria-label="กรองตามสถานะ">
+                    <button type="button" class="kz-sf-chip active" data-status="pending_supervisor"><i class="fas fa-user-tie"></i> รอตรวจ</button>
+                    <button type="button" class="kz-sf-chip" data-status="pending_admin"><i class="fas fa-share"></i> ส่งต่อแล้ว</button>
+                    <button type="button" class="kz-sf-chip" data-status="pending"><i class="fas fa-undo"></i> ส่งกลับ</button>
+                    <button type="button" class="kz-sf-chip" data-status="rejected"><i class="fas fa-times"></i> ปฏิเสธ</button>
+                    <button type="button" class="kz-sf-chip" data-status="all">ทั้งหมด</button>
+                </div>
+            </div>
+        </header>
+        <div class="kz-queue-head kz-queue-head--labels" aria-hidden="true">
+            <span class="kz-queue-col-thumb"></span>
+            <span class="kz-queue-col-main">ผลงาน</span>
+            <span class="kz-queue-col-stats">ไฟล์</span>
+            <span class="kz-queue-col-actions">จัดการ</span>
+        </div>
+        <div class="kz-queue-list" id="supQueueList" role="list" aria-label="รายการรอหัวหน้าตรวจ"></div>
+        <div class="kz-pagination kz-admin-pagination" id="supPagination"></div>
+    </section>
+</div>
+
+<div class="modal fade" id="supervisorReviewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content kz-wf-modal kz-review-modal-v2">
+            <div class="modal-header kz-review-modal-head">
+                <div class="kz-review-modal-head-main">
+                    <span class="kz-review-modal-icon" aria-hidden="true"><i class="fas fa-user-check"></i></span>
+                    <div>
+                        <h5 class="modal-title">ตรวจสอบ Kaizen</h5>
+                        <p class="kz-review-modal-sub" id="supReviewSub">เลือกรายการจากคิวเพื่อตรวจสอบ</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+            </div>
+            <div class="modal-body kz-review-modal-body">
+                <input type="hidden" id="supReviewId">
+
+                <div class="kz-review-modal-stack">
+                    <section class="kz-review-card kz-review-card--wf">
+                        <header class="kz-review-card-head">
+                            <span><i class="fas fa-route"></i> Workflow</span>
+                        </header>
+                        <div id="supReviewWorkflow" class="kz-review-wf-mount"></div>
+                    </section>
+                </div>
+
+                <div class="kz-review-modal-grid kz-review-modal-grid--supervisor">
+                    <section class="kz-review-card kz-review-card--detail">
+                        <header class="kz-review-card-head">
+                            <span><i class="fas fa-file-alt"></i> รายละเอียดผลงาน</span>
+                        </header>
+                        <div id="supReviewPhotos"></div>
+                        <div id="supReviewDetail"></div>
+                    </section>
+
+                    <div class="kz-review-modal-side">
+                        <section class="kz-review-card kz-review-card--decision" id="supDecisionCard">
+                            <header class="kz-review-card-head">
+                                <span><i class="fas fa-comment-dots"></i> ความคิดเห็น &amp; การตัดสิน</span>
+                            </header>
+                            <p class="kz-sup-decision-note" id="supDecisionNote" hidden></p>
+                            <label class="visually-hidden" for="supReviewComment">ความคิดเห็นถึงผู้ส่ง</label>
+                            <textarea id="supReviewComment" class="form-control kz-input kz-review-comment" rows="3"
+                                      placeholder="ความคิดเห็นถึงผู้ส่ง (จำเป็นเมื่อปฏิเสธ / ส่งกลับ)"></textarea>
+                            <div class="kz-review-action-grid kz-review-action-grid--sup" role="radiogroup" aria-label="การตัดสิน" id="supActionGrid">
+                                <label class="kz-review-action kz-review-action--approve">
+                                    <input type="radio" name="supReviewAction" value="approve">
+                                    <span class="kz-review-action-inner">
+                                        <i class="fas fa-check-circle"></i>
+                                        <strong>อนุมัติ</strong>
+                                        <em>ส่งต่อ Admin</em>
+                                    </span>
+                                </label>
+                                <label class="kz-review-action kz-review-action--return">
+                                    <input type="radio" name="supReviewAction" value="return">
+                                    <span class="kz-review-action-inner">
+                                        <i class="fas fa-undo"></i>
+                                        <strong>ส่งกลับ</strong>
+                                        <em>ให้ผู้ส่งแก้ไข</em>
+                                    </span>
+                                </label>
+                                <label class="kz-review-action kz-review-action--reject">
+                                    <input type="radio" name="supReviewAction" value="reject">
+                                    <span class="kz-review-action-inner">
+                                        <i class="fas fa-times-circle"></i>
+                                        <strong>ปฏิเสธ</strong>
+                                        <em>จบ workflow</em>
+                                    </span>
+                                </label>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer kz-review-modal-foot">
+                <div class="kz-review-footer-spacer"></div>
+                <button type="button" class="kz-btn kz-btn-outline" data-bs-dismiss="modal">ปิด</button>
+                <button type="button" class="kz-btn kz-btn-primary" id="supBtnSaveReview">
+                    <i class="fas fa-save"></i> บันทึก
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="supervisorNotifyModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content kz-wf-notify-modal">
+            <div class="modal-body text-center">
+                <div class="kz-wf-notify-icon"><i class="fas fa-bell"></i></div>
+                <h5>มีงาน Kaizen รอตรวจ</h5>
+                <p id="supNotifyMessage">งานใหม่ถูกมอบหมายให้คุณตรวจสอบ</p>
+                <div class="kz-wf-notify-actions">
+                    <button type="button" class="kz-btn kz-btn-outline" data-bs-dismiss="modal">ดูภายหลัง</button>
+                    <button type="button" class="kz-btn kz-btn-primary" id="supNotifyOpenBtn">เปิดตรวจเลย</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="kzSupervisorData"
+     data-stats-url="{{ url_for('kaizen_bp.api_supervisor_stats') }}"
+     data-list-url="{{ url_for('kaizen_bp.api_supervisor_submissions') }}"
+     data-review-template="{{ url_for('kaizen_bp.api_supervisor_review', submission_id=0) }}"
+     data-workflow-template="{{ url_for('kaizen_bp.api_submission_workflow', submission_id=0) }}"
+     data-static-url="{{ url_for('static', filename='') }}">
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include "kaizen/_dialog_scripts.html" %}
+<script src="{{ url_for('static', filename='js/kaizen_workflow.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_supervisor.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+{% endblock %}

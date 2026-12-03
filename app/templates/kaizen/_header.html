@@ -1,0 +1,76 @@
+<div class="kz-app{% if kz_home_brand is defined and kz_home_brand %} kz-app--home-brand{% endif %}">
+    <header class="kz-topbar">
+        <div class="kz-topbar-shell{% if kz_home_brand is defined and kz_home_brand and not (kz_topbar_minimal is defined and kz_topbar_minimal) %} kz-topbar-shell--brand{% endif %}">
+            {% set kz_back_href = kz_back_url if kz_back_url is defined else url_for('kaizen_bp.kaizen_home') %}
+            <a href="{{ kz_back_href }}" class="kz-topbar-back" data-fallback="{{ kz_back_href }}"{% if kz_back_url is defined %} data-direct="1" title="กลับ Portal" aria-label="กลับ Portal"{% else %} title="ย้อนกลับ" aria-label="ย้อนกลับ"{% endif %}>
+                <i class="fas fa-chevron-left" aria-hidden="true"></i>
+                <span class="kz-topbar-back-label">ย้อนกลับ</span>
+            </a>
+
+            <div class="kz-topbar-brand">
+                {% if kz_topbar_minimal is defined and kz_topbar_minimal %}
+                <a href="{{ url_for('kaizen_bp.kaizen_home') }}" class="kz-topbar-logo-mini" title="{{ kz_app_name }}">
+                    <img src="{{ kz_app_logo_url }}" alt="">
+                </a>
+                {% else %}
+                <a href="{{ url_for('kaizen_bp.kaizen_home') }}" class="kz-brand-lockup{% if kz_home_brand is defined and kz_home_brand %} kz-brand-lockup--prominent{% endif %}" title="{{ kz_app_name }}">
+                    <span class="kz-brand-logo-wrap" aria-hidden="true">
+                        <img src="{{ kz_app_logo_url }}" alt="" class="kz-brand-logo">
+                    </span>
+                    <span class="kz-brand-copy">
+                        <span class="kz-brand-text">{{ kz_app_name }}</span>
+                        <span class="kz-brand-tagline">{{ kz_app_tagline }}</span>
+                    </span>
+                </a>
+                {% endif %}
+            </div>
+
+            <div class="kz-topbar-end">
+                <a href="{{ url_for('help_bp.help_app', app_id='kaizen') }}"
+                   class="kz-topbar-help{% if request.endpoint and request.endpoint.startswith('help_bp.') %} is-active{% endif %}"
+                   title="คู่มือการใช้งาน" aria-label="คู่มือการใช้งาน">
+                    <i class="fas fa-book-open" aria-hidden="true"></i>
+                    <span class="kz-topbar-help-label">คู่มือ</span>
+                </a>
+                <a href="{{ url_for('main.profile') }}" class="kz-top-avatar" title="โปรไฟล์" aria-label="โปรไฟล์">
+                    {% if current_user.profile_picture %}
+                    <img src="{{ url_for('static', filename=current_user.profile_picture) }}" alt="">
+                    {% else %}
+                    <span>{{ current_user.name[0] | upper }}</span>
+                    {% endif %}
+                </a>
+            </div>
+        </div>
+    </header>
+
+    {% if not (kz_hide_head is defined and kz_hide_head) %}
+    <div class="kz-head">
+        <div class="kz-head-main">
+            <h1 class="kz-head-title">{{ kz_title }}</h1>
+            {% if kz_subtitle %}<p class="kz-head-sub">{{ kz_subtitle }}</p>{% endif %}
+        </div>
+        {% if kz_actions is defined and kz_actions %}
+        <div class="kz-head-actions">{{ kz_actions | safe }}</div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% include "kaizen/_nav.html" %}
+</div>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var back = document.querySelector('.kz-topbar-back');
+    if (!back || back.dataset.bound === '1') return;
+    back.dataset.bound = '1';
+    back.addEventListener('click', function (e) {
+        if (back.getAttribute('data-direct') === '1') return;
+        e.preventDefault();
+        var fallback = back.getAttribute('data-fallback') || back.getAttribute('href') || '/';
+        if (document.referrer) {
+            history.back();
+            return;
+        }
+        window.location.href = fallback;
+    });
+})();
+</script>

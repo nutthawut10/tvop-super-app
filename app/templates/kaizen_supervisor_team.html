@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}Kaizen — Dashboard ทีม{% endblock %}
+
+{% block body_class %} kz-supervisor-team-dash{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_analytics.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_workflow.css') }}">
+{% include "kaizen/_dialog_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set kz_title = 'Dashboard ทีม' %}
+{% set kz_subtitle = 'ติดตามลูกน้อง · วิเคราะห์ · Export — JL' ~ (supervisor_jl or '7+') %}
+{% set kz_actions %}
+<a href="{{ url_for('kaizen_bp.kaizen_home') }}" class="kz-btn kz-btn-outline kz-btn-sm" title="กลับหน้า Kaizen" aria-label="กลับหน้า Kaizen"><i class="fas fa-lightbulb"></i></a>
+{% if can_review_queue %}
+<a href="{{ url_for('kaizen_bp.kaizen_supervisor_dashboard') }}" class="kz-btn kz-btn-outline kz-btn-sm"><i class="fas fa-user-check"></i> คิวตรวจ</a>
+{% endif %}
+{% if current_user.has_kaizen_access %}
+<a href="{{ url_for('kaizen_bp.kaizen_admin_dashboard') }}" class="kz-btn kz-btn-outline kz-btn-sm"><i class="fas fa-shield-halved"></i> Admin</a>
+{% endif %}
+<a href="{{ analytics_export_url }}" class="kz-btn kz-btn-primary kz-btn-sm" id="supTeamExportBtn"><i class="fas fa-file-excel"></i> Export</a>
+{% endset %}
+{% set kz_hide_head = true %}
+{% include "kaizen/_header.html" %}
+
+<div class="kz-page kz-supervisor-page kz-supervisor-team-page kz-adash-v2">
+
+    <section class="kz-team-hero" aria-label="สรุปทีม">
+        <div class="kz-team-hero-main">
+            <div>
+                <p class="kz-team-kicker"><i class="fas fa-users"></i> Supervisor Team Dashboard</p>
+                <h1>ติดตามทีมของคุณ</h1>
+                <p class="kz-team-hero-sub">
+                    ทีมแผนก = คนในแผนกเดียวกันที่ JL ต่ำกว่าคุณ (และผู้ที่ตั้งหัวหน้าเป็นคุณ)
+                    · งานมอบหมาย = งานที่เลือกคุณเป็นผู้ตรวจ
+                </p>
+            </div>
+            <div class="kz-team-scope" role="group" aria-label="ขอบเขตข้อมูล">
+                <button type="button" class="kz-team-scope-btn active" data-scope="team">
+                    <i class="fas fa-sitemap"></i> ทีมแผนก
+                </button>
+                <button type="button" class="kz-team-scope-btn" data-scope="assigned">
+                    <i class="fas fa-user-check"></i> งานที่มอบหมาย
+                </button>
+                <button type="button" class="kz-team-scope-btn" data-scope="all">
+                    <i class="fas fa-layer-group"></i> รวมทั้งหมด
+                </button>
+            </div>
+        </div>
+
+        <div class="kz-team-kpi-grid" aria-label="ตัวชี้วัดทีม">
+            <article class="kz-adash-kpi">
+                <span class="kz-adash-kpi-label">สมาชิกทีม</span>
+                <span class="kz-adash-kpi-val tone-indigo" id="teamStatSize">{{ team_count }}</span>
+                <span class="kz-adash-kpi-hint">JL ต่ำกว่า / ตั้งหัวหน้าเป็นคุณ</span>
+            </article>
+            <article class="kz-adash-kpi">
+                <span class="kz-adash-kpi-label">Participation</span>
+                <span class="kz-adash-kpi-val tone-emerald" id="teamStatParticipation">0%</span>
+                <span class="kz-adash-kpi-hint"><span id="teamStatSubmitters">0</span> คนเคยส่งงาน</span>
+            </article>
+            <article class="kz-adash-kpi">
+                <span class="kz-adash-kpi-label">ไอเดียในขอบเขต</span>
+                <span class="kz-adash-kpi-val tone-violet" id="teamStatIdeas">0</span>
+                <span class="kz-adash-kpi-hint">ตามแท็บขอบเขตด้านบน</span>
+            </article>
+            <article class="kz-adash-kpi">
+                <span class="kz-adash-kpi-label">ค้างในกระบวนการ</span>
+                <span class="kz-adash-kpi-val tone-warn" id="teamStatPending">0</span>
+                <span class="kz-adash-kpi-hint">รอหัวหน้า / Admin / ส่งกลับ</span>
+            </article>
+            <article class="kz-adash-kpi">
+                <span class="kz-adash-kpi-label">รอคุณตรวจ</span>
+                <span class="kz-adash-kpi-val tone-blue" id="teamStatMyPending">0</span>
+                <span class="kz-adash-kpi-hint">
+                    {% if can_review_queue %}
+                    <a href="{{ url_for('kaizen_bp.kaizen_supervisor_dashboard') }}">เปิดคิวตรวจ →</a>
+                    {% else %}
+                    ยังไม่มีสิทธิ์ตรวจงาน
+                    {% endif %}
+                </span>
+            </article>
+        </div>
+    </section>
+
+    <section class="kz-team-roster" id="teamRoster" aria-label="รายชื่อทีม">
+        <header class="kz-team-roster-head">
+            <div>
+                <h2><i class="fas fa-id-badge"></i> สมาชิกทีม</h2>
+                <p id="teamRosterMeta">กำลังโหลด...</p>
+            </div>
+            <label class="kz-sf-search" for="teamRosterSearch">
+                <i class="fas fa-search"></i>
+                <input type="search" id="teamRosterSearch" class="kz-sf-search-input" placeholder="ค้นหาชื่อ / รหัส / ตำแหน่ง...">
+            </label>
+        </header>
+        <div class="kz-team-roster-grid" id="teamRosterGrid" role="list"></div>
+    </section>
+
+    {% include "kaizen/_dashboard_analytics.html" %}
+</div>
+
+<div id="kzSupervisorTeamData"
+     data-team-url="{{ url_for('kaizen_bp.api_supervisor_team') }}"
+     data-analytics-url="{{ url_for('kaizen_bp.api_supervisor_analytics') }}"
+     data-export-url="{{ url_for('kaizen_bp.api_supervisor_export') }}"
+     data-static-url="{{ url_for('static', filename='') }}"
+     data-review-url="{{ url_for('kaizen_bp.kaizen_supervisor_dashboard') if can_review_queue else '' }}"
+     data-default-scope="team">
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include "kaizen/_dialog_scripts.html" %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_analytics.js') }}?v=trendw" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_supervisor_team.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+{% endblock %}

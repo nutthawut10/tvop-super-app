@@ -1,0 +1,1350 @@
+{% extends "base.html" %}
+
+{% block title %}แดชบอร์ดน้ำมันพืช — ผู้ดูแลระบบ{% endblock %}
+
+{% block head %}
+<style>
+    /* ===== Dashboard Design System ===== */
+    .oil-dashboard {
+        --accent: #6366f1;
+        --accent-light: #818cf8;
+        --accent-bg: rgba(99, 102, 241, 0.08);
+        --success: #10b981;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+        --surface: #ffffff;
+        --surface-alt: #f8fafc;
+        --text-primary: #0f172a;
+        --text-secondary: #64748b;
+        --border: #e2e8f0;
+        --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+        --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+        --radius: 16px;
+        --radius-sm: 10px;
+    }
+
+    /* Header Banner — Clean White */
+    .dashboard-banner {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.5rem 2rem;
+        position: relative;
+    }
+
+    .banner-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .banner-title i {
+        color: var(--accent);
+        margin-right: 0.5rem;
+    }
+
+    .banner-period {
+        font-size: 0.82rem;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        padding: 0.3rem 0.9rem;
+        border-radius: 50px;
+        display: inline-block;
+        color: var(--text-secondary);
+    }
+
+    .banner-actions .btn {
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 10px;
+        font-size: 0.82rem;
+        padding: 0.4rem 1rem;
+        transition: all 0.15s;
+    }
+
+    .banner-actions .btn:hover {
+        background: var(--accent-bg);
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+
+    /* Smart Filter & Sort */
+    .smart-search {
+        position: relative;
+    }
+
+    .smart-search input {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.45rem 0.9rem 0.45rem 2.3rem;
+        font-size: 0.82rem;
+        width: 220px;
+        background: var(--surface-alt);
+        transition: border-color 0.15s;
+    }
+
+    .smart-search input:focus {
+        outline: none;
+        border-color: var(--accent);
+        background: var(--surface);
+    }
+
+    .smart-search i {
+        position: absolute;
+        left: 0.8rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-secondary);
+        font-size: 0.8rem;
+    }
+
+    .sortable-th {
+        cursor: pointer;
+        user-select: none;
+        white-space: nowrap;
+    }
+
+    .sortable-th:hover {
+        color: var(--accent) !important;
+    }
+
+    .sortable-th .sort-icon {
+        font-size: 0.65rem;
+        margin-left: 4px;
+        opacity: 0.4;
+    }
+
+    .sortable-th.asc .sort-icon,
+    .sortable-th.desc .sort-icon {
+        opacity: 1;
+        color: var(--accent);
+    }
+
+    /* Stats Cards */
+    .stat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.5rem;
+        box-shadow: var(--shadow-sm);
+        height: 100%;
+    }
+
+    .stat-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.25rem;
+    }
+
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--text-primary);
+    }
+
+    .stat-label {
+        font-size: 0.82rem;
+        color: var(--text-secondary);
+        font-weight: 500;
+    }
+
+    .stat-badge {
+        font-size: 0.72rem;
+        padding: 0.2rem 0.6rem;
+        border-radius: 50px;
+        font-weight: 600;
+    }
+
+    .stat-badge.up {
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+    }
+
+    .stat-badge.down {
+        background: rgba(239, 68, 68, 0.12);
+        color: #dc2626;
+    }
+
+    .stat-badge.neutral {
+        background: rgba(100, 116, 139, 0.12);
+        color: #475569;
+    }
+
+    /* Gauge ring */
+    .gauge-ring {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        font-weight: 700;
+        position: relative;
+    }
+
+    .gauge-ring::before {
+        content: '';
+        position: absolute;
+        inset: 3px;
+        border-radius: 50%;
+        background: var(--surface);
+    }
+
+    .gauge-ring span {
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Chart Cards */
+    .chart-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .chart-card-header {
+        padding: 1.25rem 1.5rem 0.75rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .chart-card-header h6 {
+        font-weight: 600;
+        color: var(--text-primary);
+        font-size: 0.95rem;
+        margin: 0;
+    }
+
+    .chart-card-body {
+        padding: 0.5rem 1.5rem 1.5rem;
+        flex: 1;
+        min-height: 0;
+    }
+
+    .chart-card-body.chart-fill {
+        position: relative;
+        padding: 0.25rem 0.5rem 0;
+    }
+
+    .chart-card-body.chart-fill canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100% !important;
+        height: 100% !important;
+    }
+
+    .chart-card-tag {
+        font-size: 0.7rem;
+        padding: 0.2rem 0.65rem;
+        border-radius: 50px;
+        font-weight: 500;
+        background: var(--accent-bg);
+        color: var(--accent);
+    }
+
+    /* Section Headers */
+    .section-header {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .section-header h5 {
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: var(--text-primary);
+        margin: 0;
+    }
+
+    .section-header .section-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+    }
+
+    /* QR Table */
+    .qr-table-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+    }
+
+    .qr-table-card .table {
+        margin: 0;
+    }
+
+    .qr-table-card .table th {
+        background: var(--surface-alt);
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-secondary);
+        border-bottom: 1px solid var(--border);
+    }
+
+    .qr-table-card .table td {
+        font-size: 0.88rem;
+        vertical-align: middle;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .qr-badge {
+        font-size: 0.68rem;
+        padding: 0.2rem 0.55rem;
+        border-radius: 50px;
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+        font-weight: 600;
+    }
+
+    .qr-action-btn {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text-secondary);
+        transition: all 0.15s;
+        font-size: 0.78rem;
+    }
+
+    .qr-action-btn:hover {
+        background: var(--accent-bg);
+        color: var(--accent);
+        border-color: var(--accent);
+    }
+
+    .qr-action-btn.danger:hover {
+        background: rgba(239, 68, 68, 0.08);
+        color: var(--danger);
+        border-color: var(--danger);
+    }
+
+    /* Tx Table */
+    .tx-table-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+    }
+
+    .tx-table-card .table th {
+        background: var(--surface-alt);
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--text-secondary);
+    }
+
+    .tx-table-card .table td {
+        font-size: 0.88rem;
+        vertical-align: middle;
+    }
+
+    .tx-status-badge {
+        font-size: 0.72rem;
+        padding: 0.25rem 0.7rem;
+        border-radius: 50px;
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+        font-weight: 600;
+    }
+
+    .tx-user-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: #fff;
+        flex-shrink: 0;
+    }
+
+    /* Empty States */
+    .empty-state {
+        padding: 3rem 1rem;
+        text-align: center;
+        color: var(--text-secondary);
+    }
+
+    .empty-state i {
+        font-size: 2.5rem;
+        opacity: 0.3;
+        margin-bottom: 0.75rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .dashboard-banner {
+            padding: 1.25rem;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+        }
+
+        .banner-actions {
+            flex-wrap: wrap;
+            gap: 0.4rem !important;
+        }
+
+        .banner-actions .btn {
+            font-size: 0.75rem;
+            padding: 0.35rem 0.75rem;
+        }
+
+        .smart-search input {
+            width: 100%;
+        }
+    }
+
+    /* Pagination */
+    .tx-pagination {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 18px; border-top: 1px solid var(--border);
+        font-size: 0.78rem;
+    }
+    .tx-page-info { color: var(--text-secondary); font-weight: 500; }
+    .tx-page-btns { display: flex; align-items: center; gap: 4px; }
+    .tx-page-btn {
+        width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text-secondary);
+        display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: all .15s; font-size: 0.72rem;
+    }
+    .tx-page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+    .tx-page-btn:disabled { opacity: .4; cursor: default; }
+    .tx-page-num {
+        min-width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent;
+        background: transparent; color: var(--text-secondary);
+        display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: all .15s; font-size: 0.78rem; font-weight: 600;
+    }
+    .tx-page-num:hover { background: var(--accent-bg); color: var(--accent); }
+    .tx-page-num.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .tx-per-page-select {
+        padding: 4px 8px; border-radius: 6px; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text-primary);
+        font-size: 0.78rem; font-weight: 500; cursor: pointer;
+        outline: none; transition: border-color .15s;
+    }
+    .tx-per-page-select:focus { border-color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="oil-dashboard">
+
+    <!-- ===== HEADER BANNER ===== -->
+    <div class="dashboard-banner mb-4">
+        <div
+            class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+            <div>
+                <div class="banner-title mb-2">
+                    <i class="fas fa-chart-line"></i>Oil Analytics Dashboard
+                </div>
+                <div class="banner-period">
+                    <i class="fas fa-calendar-alt me-1"></i>
+                    {{ period.title if period else 'ไม่มีรอบที่เปิดใช้งาน' }}
+                </div>
+            </div>
+            <div class="d-flex gap-2 banner-actions flex-wrap">
+                <a href="{{ url_for('admin.dashboard') }}" class="btn">
+                    <i class="fas fa-arrow-left me-1"></i> กลับ
+                </a>
+                <a href="{{ url_for('admin.manage_users') }}" class="btn">
+                    <i class="fas fa-users me-1"></i> ผู้ใช้งาน
+                </a>
+                <a href="{{ url_for('admin.manage_periods') }}" class="btn">
+                    <i class="fas fa-calendar-alt me-1"></i> รอบการเบิก
+                </a>
+                <a href="{{ url_for('admin.manage_exemptions') }}" class="btn">
+                    <i class="fas fa-user-shield me-1"></i> กรณีพิเศษ
+                </a>
+                <a href="{{ url_for('admin.report_claim_status') }}" class="btn">
+                    <i class="fas fa-file-alt me-1"></i> รายงาน
+                </a>
+                <a href="{{ url_for('admin.oil_claim_history') }}" class="btn">
+                    <i class="fas fa-clock-rotate-left me-1"></i> ประวัติการเบิก
+                </a>
+                <a href="{{ url_for('admin.admin_manual_oil_pickup') }}" class="btn" style="background: var(--accent-bg); border-color: var(--accent); color: var(--accent);">
+                    <i class="fas fa-hand-holding-droplet me-1"></i> Manual Pickup
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== STATS ROW ===== -->
+    <div class="row g-3 mb-4">
+        <!-- Claimed -->
+        <div class="col-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="stat-icon" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <span class="stat-badge {{ 'up' if growth_pct >= 0 else 'down' }}">
+                        <i class="fas fa-arrow-{{ 'up' if growth_pct >= 0 else 'down' }} me-1"></i>{{ growth_pct }}%
+                    </span>
+                </div>
+                <div class="stat-value" id="statClaimed">0</div>
+                <div class="stat-label">เบิกแล้วเดือนนี้</div>
+            </div>
+        </div>
+        <!-- Pending -->
+        <div class="col-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="stat-icon" style="background: rgba(245,158,11,0.1); color: #f59e0b;">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <span class="stat-badge neutral">
+                        <i class="fas fa-users me-1"></i>{{ total_users }} คน
+                    </span>
+                </div>
+                <div class="stat-value" id="statPending">0</div>
+                <div class="stat-label">ยังไม่ได้เบิก</div>
+            </div>
+        </div>
+        <!-- Total Bottles -->
+        <div class="col-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="stat-icon" style="background: rgba(16,185,129,0.1); color: #10b981;">
+                        <i class="fas fa-wine-bottle"></i>
+                    </div>
+                    <span class="stat-badge neutral">ตลอดทั้งปี</span>
+                </div>
+                <div class="stat-value"><span id="statBottles">0</span> <small
+                        style="font-size: 0.5em; color: var(--text-secondary);">ขวด</small></div>
+                <div class="stat-label">น้ำมันแจกจ่ายสะสม</div>
+            </div>
+        </div>
+        <!-- Claim Rate -->
+        <div class="col-6 col-lg-3">
+            <div class="stat-card">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="stat-icon" style="background: rgba(168,85,247,0.1); color: #a855f7;">
+                        <i class="fas fa-percentage"></i>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="gauge-ring" id="gaugeRing"
+                        style="background: conic-gradient(#a855f7 0deg, #e2e8f0 0deg);">
+                        <span id="gaugeText">0%</span>
+                    </div>
+                    <div>
+                        <div class="stat-label"
+                            style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">อัตราการเบิก</div>
+                        <div class="stat-label">เดือนนี้</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== CHARTS ROW 1 ===== -->
+    <div class="row g-3 mb-4">
+        <!-- Monthly Trend -->
+        <div class="col-lg-8">
+            <div class="chart-card h-100" style="min-height: 340px;">
+                <div class="chart-card-header">
+                    <h6><i class="fas fa-chart-bar me-2" style="color: var(--accent);"></i>แนวโน้มการเบิกรายเดือน</h6>
+                    <span class="chart-card-tag">6 เดือนล่าสุด</span>
+                </div>
+                <div class="chart-card-body chart-fill">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <!-- Claim Status Doughnut -->
+        <div class="col-lg-4">
+            <div class="chart-card h-100">
+                <div class="chart-card-header">
+                    <h6><i class="fas fa-chart-pie me-2" style="color: #a855f7;"></i>สถานะการเบิก</h6>
+                    <span class="chart-card-tag">เดือนนี้</span>
+                </div>
+                <div class="chart-card-body d-flex align-items-center justify-content-center"
+                    style="min-height: 220px;">
+                    <canvas id="claimPieChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== CHARTS ROW 2 ===== -->
+    <div class="row g-3 mb-4">
+        <!-- Department Breakdown -->
+        <div class="col-lg-6">
+            <div class="chart-card h-100">
+                <div class="chart-card-header">
+                    <h6><i class="fas fa-building me-2" style="color: #0ea5e9;"></i>เบิกตามแผนก</h6>
+                    <span class="chart-card-tag">รอบปัจจุบัน</span>
+                </div>
+                <div class="chart-card-body">
+                    {% if dept_labels %}
+                    <canvas id="deptChart" height="200"></canvas>
+                    {% else %}
+                    <div class="empty-state">
+                        <i class="fas fa-building d-block"></i>
+                        <div>ยังไม่มีข้อมูลแผนก</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <!-- Location Distribution -->
+        <div class="col-lg-6">
+            <div class="chart-card h-100">
+                <div class="chart-card-header">
+                    <h6><i class="fas fa-map-marker-alt me-2" style="color: #f43f5e;"></i>จุดรับน้ำมัน</h6>
+                    <span class="chart-card-tag">รอบปัจจุบัน</span>
+                </div>
+                <div class="chart-card-body d-flex align-items-center justify-content-center">
+                    {% if loc_labels %}
+                    <canvas id="locChart" height="200"></canvas>
+                    {% else %}
+                    <div class="empty-state">
+                        <i class="fas fa-map-marker-alt d-block"></i>
+                        <div>ยังไม่มีข้อมูลจุดรับน้ำมัน</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== QR + RECENT TX ===== -->
+    <div class="row g-3 mb-4">
+        <!-- QR Management -->
+        <div class="col-lg-5">
+            <div class="section-header">
+                <div class="section-icon" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                    <i class="fas fa-qrcode"></i>
+                </div>
+                <h5>จัดการ QR Code</h5>
+                <button class="btn btn-sm ms-auto"
+                    style="background: var(--accent); color: #fff; border-radius: 10px; font-size: 0.82rem; padding: 0.35rem 1rem;"
+                    data-bs-toggle="modal" data-bs-target="#createQRModal">
+                    <i class="fas fa-plus me-1"></i> สร้าง
+                </button>
+            </div>
+            <div class="qr-table-card">
+                <div class="table-responsive">
+                    <table class="table text-nowrap mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3 py-2">สถานที่</th>
+                                <th class="py-2">สถานะ</th>
+                                <th class="text-end pe-3 py-2">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if qr_codes %}
+                            {% for qr in qr_codes %}
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="fw-medium">{{ qr.location }}</div>
+                                    <div class="text-muted" style="font-size: 0.72rem;">{{ qr.created_at|thaidate(True)
+                                        }}</div>
+                                </td>
+                                <td><span class="qr-badge">Active</span></td>
+                                <td class="text-end pe-3">
+                                    <div class="d-flex gap-1 justify-content-end">
+                                        <button type="button" class="qr-action-btn" data-bs-toggle="modal"
+                                            data-bs-target="#viewQRModal" data-location="{{ qr.location }}"
+                                            data-url="{{ url_for('admin.view_qr', qr_id=qr.id) }}" title="ดู">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <a href="{{ url_for('admin.download_qr', qr_id=qr.id) }}" class="qr-action-btn"
+                                            title="ดาวน์โหลด">
+                                            <i class="fas fa-download"></i>
+                                        </a>
+                                        <button class="qr-action-btn" data-bs-toggle="modal"
+                                            data-bs-target="#editQRModal{{ qr.id }}" title="แก้ไข">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <form action="{{ url_for('admin.delete_qr', qr_id=qr.id) }}" method="POST"
+                                            class="d-inline" onsubmit="return confirm('ยืนยันการลบ QR Code นี้?');">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button class="qr-action-btn danger" title="ลบ">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="3">
+                                    <div class="empty-state" style="padding: 2rem;">
+                                        <i class="fas fa-qrcode d-block"></i>
+                                        <div>ยังไม่มี QR Code</div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Transactions -->
+        <div class="col-lg-7">
+            <div class="section-header">
+                <div class="section-icon" style="background: rgba(16,185,129,0.1); color: #10b981;">
+                    <i class="fas fa-history"></i>
+                </div>
+                <h5>ธุรกรรมล่าสุด</h5>
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    <div class="smart-search">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="txSearchInput" placeholder="ค้นหาชื่อ, รหัส, สถานที่...">
+                    </div>
+                    <span class="chart-card-tag">ข้อมูลรอบปัจจุบัน</span>
+                </div>
+            </div>
+            <div class="tx-table-card">
+                <div class="table-responsive">
+                    <table class="table text-nowrap mb-0" id="txTable">
+                        <thead>
+                            <tr>
+                                <th class="ps-3 py-2 sortable-th" data-col="0" data-type="string">
+                                    พนักงาน <i class="fas fa-sort sort-icon"></i>
+                                </th>
+                                <th class="py-2 sortable-th" data-col="1" data-type="string">
+                                    แผนก <i class="fas fa-sort sort-icon"></i>
+                                </th>
+                                <th class="py-2 sortable-th" data-col="2" data-type="string">
+                                    วัน/เวลา <i class="fas fa-sort sort-icon"></i>
+                                </th>
+                                <th class="py-2 sortable-th" data-col="3" data-type="string">
+                                    สถานที่ <i class="fas fa-sort sort-icon"></i>
+                                </th>
+                                <th class="py-2">สถานะ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="txTableBody">
+                            {% if recent_tx %}
+                            {% set avatar_colors =
+                            ['#6366f1','#0ea5e9','#10b981','#f59e0b','#ef4444','#a855f7','#ec4899','#14b8a6','#f97316','#8b5cf6']
+                            %}
+                            {% for tx in recent_tx %}
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="tx-user-avatar"
+                                            style="background: {{ avatar_colors[loop.index0 % 10] }};">
+                                            {% if tx.user %}{{ tx.user.name[0] }}{% else %}?{% endif %}
+                                        </div>
+                                        <div>
+                                            {% if tx.user %}
+                                            <div class="fw-medium" style="font-size: 0.88rem;">{{ tx.user.name }}</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">{{ tx.user.employee_id
+                                                }}</div>
+                                            {% else %}
+                                            <div class="fw-medium text-danger" style="font-size: 0.88rem;">
+                                                ผู้ใช้งานถูกลบ</div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">ID: {{ tx.user_id }}
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td data-sort="{{ tx.user.department if tx.user else '' }}">
+                                    {% if tx.user and tx.user.department %}
+                                    <div class="fw-medium" style="font-size: 0.82rem;">{{ tx.user.department }}</div>
+                                    {% if tx.user.office_location %}
+                                    <div class="text-muted" style="font-size: 0.68rem;">{{ tx.user.office_location }}</div>
+                                    {% endif %}
+                                    {% else %}
+                                    <span class="text-muted" style="font-size: 0.8rem;">—</span>
+                                    {% endif %}
+                                </td>
+                                <td style="font-size: 0.85rem;" data-sort="{{ tx.timestamp.isoformat() }}">{{
+                                    tx.timestamp|thaidate(True) }}</td>
+                                <td style="font-size: 0.85rem;" data-sort="{{ tx.location_info }}">{{ tx.location_info
+                                    }}</td>
+                                <td><span class="tx-status-badge">อนุมัติแล้ว</span></td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr class="empty-row">
+                                <td colspan="5">
+                                    <div class="empty-state" style="padding: 2rem;">
+                                        <i class="fas fa-history d-block"></i>
+                                        <div>ไม่มีธุรกรรมล่าสุด</div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Pagination -->
+                <div class="tx-pagination" id="txPagination">
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="tx-page-info" style="white-space:nowrap;">แสดง</label>
+                        <select id="txPerPage" class="tx-per-page-select" onchange="txCurrentPage=1;txRenderPage()">
+                            <option value="10">10</option>
+                            <option value="20" selected>20</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                            <option value="9999">ทั้งหมด</option>
+                        </select>
+                        <span class="tx-page-info" id="txPageInfo"></span>
+                    </div>
+                    <div class="tx-page-btns">
+                        <button class="tx-page-btn" id="txPrevBtn" onclick="txChangePage(-1)" disabled>
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <span class="tx-page-nums" id="txPageNums"></span>
+                        <button class="tx-page-btn" id="txNextBtn" onclick="txChangePage(1)">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ===== MODALS ===== -->
+
+<!-- View QR Modal -->
+<div class="modal fade" id="viewQRModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: var(--radius, 16px); border: none;">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">QR Code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center pb-4">
+                <h5 id="viewQRLocation" class="mb-3 fw-bold"></h5>
+                <div class="bg-light p-3 d-inline-block rounded-3 border">
+                    <img loading="lazy" decoding="async" id="viewQRImage" src="" alt="QR Code" class="img-fluid" style="max-height: 300px;">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create QR Modal -->
+<div class="modal fade" id="createQRModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: var(--radius, 16px); border: none;">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">สร้าง QR Code ใหม่</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('admin.create_qr') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">สถานที่ / จุดรับน้ำมัน</label>
+                        <input type="text" class="form-control" name="location" placeholder="เช่น โรงอาหาร, ป้อม รปภ."
+                            required style="border-radius: 10px;">
+                        <div class="form-text">ระบบจะสร้าง QR Code สำหรับจุดรับนี้</div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"
+                        style="border-radius: 10px;">ยกเลิก</button>
+                    <button type="submit" class="btn text-white" style="background: #6366f1; border-radius: 10px;">สร้าง
+                        QR Code</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit QR Modals Loop -->
+{% if qr_codes %}
+{% for qr in qr_codes %}
+<div class="modal fade" id="editQRModal{{ qr.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: var(--radius, 16px); border: none;">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">แก้ไข QR Code</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('admin.edit_qr', qr_id=qr.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <div class="alert alert-warning"
+                        style="border-radius: 10px; border: none; background: rgba(245,158,11,0.1); color: #92400e;">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        การแก้ไขจะทำให้ QR Code เดิมใช้งานไม่ได้ และจะสร้างรูปภาพ QR Code ใหม่
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">สถานที่ / จุดรับน้ำมัน</label>
+                        <input type="text" class="form-control" name="location" value="{{ qr.location }}" required
+                            style="border-radius: 10px;">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal"
+                        style="border-radius: 10px;">ยกเลิก</button>
+                    <button type="submit" class="btn text-white"
+                        style="background: #6366f1; border-radius: 10px;">บันทึกและสร้างใหม่</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // ===== Data from Backend =====
+    const claimed = {{ claimed }};
+    const pending = {{ pending }};
+    const claimRate = {{ claim_rate }};
+    const totalBottles = {{ total_bottles_alltime }};
+
+    const trendLabels = {{ trend_labels| tojson }};
+    const trendData = {{ trend_data| tojson }};
+    const trendTotals = {{ trend_totals| tojson }};
+
+    const deptLabels = {{ dept_labels| tojson }};
+    const deptData = {{ dept_data| tojson }};
+
+    const locLabels = {{ loc_labels| tojson }};
+    const locData = {{ loc_data| tojson }};
+
+    // ===== Animated Counters =====
+    function animateCounter(el, target, suffix) {
+        let current = 0;
+        const step = Math.max(1, Math.ceil(target / 40));
+        const timer = setInterval(() => {
+            current += step;
+            if (current >= target) {
+                current = target;
+                clearInterval(timer);
+            }
+            el.textContent = current.toLocaleString() + (suffix || '');
+        }, 25);
+    }
+    animateCounter(document.getElementById('statClaimed'), claimed);
+    animateCounter(document.getElementById('statPending'), pending);
+    animateCounter(document.getElementById('statBottles'), totalBottles);
+
+    // Gauge animation
+    const gaugeRing = document.getElementById('gaugeRing');
+    const gaugeText = document.getElementById('gaugeText');
+    let currentDeg = 0;
+    const targetDeg = (claimRate / 100) * 360;
+    const gaugeTimer = setInterval(() => {
+        currentDeg += 5;
+        if (currentDeg >= targetDeg) {
+            currentDeg = targetDeg;
+            clearInterval(gaugeTimer);
+        }
+        gaugeRing.style.background = `conic-gradient(#a855f7 ${currentDeg}deg, ${(window.AppTheme && AppTheme.chartColors().pending) || '#e2e8f0'} ${currentDeg}deg)`;
+        gaugeText.textContent = Math.round((currentDeg / 360) * 100) + '%';
+    }, 15);
+
+    // ===== Chart.js Global Config =====
+    Chart.defaults.font.family = "'Prompt', sans-serif";
+    Chart.defaults.font.size = 12;
+    const chartTheme = window.AppTheme ? AppTheme.chartColors() : { text: '#64748b', grid: 'rgba(0,0,0,0.04)', pending: '#e2e8f0', pendingHover: '#cbd5e1' };
+
+    // ===== Monthly Trend Chart =====
+    new Chart(document.getElementById('trendChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: trendLabels,
+            datasets: [{
+                label: 'เบิกแล้ว',
+                data: trendData,
+                backgroundColor: 'rgba(99,102,241,0.75)',
+                borderRadius: 8,
+                borderSkipped: false,
+                barPercentage: 0.5,
+            }, {
+                label: 'พนักงานทั้งหมด',
+                data: trendTotals,
+                type: 'line',
+                borderColor: '#a855f7',
+                backgroundColor: 'rgba(168,85,247,0.1)',
+                pointBackgroundColor: '#a855f7',
+                pointRadius: 4,
+                borderWidth: 2,
+                tension: 0.4,
+                fill: true,
+            }]
+        },
+        options: AppTheme ? AppTheme.applyChartTheme({
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { left: 8, right: 16, bottom: 8, top: 0 } },
+            plugins: {
+                legend: {
+                    position: 'top',
+                    labels: { usePointStyle: true, pointStyle: 'circle', padding: 16 }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, grid: { drawBorder: false }, ticks: { padding: 6, font: { size: 11 } } },
+                x: { grid: { display: false, drawBorder: false }, ticks: { padding: 6, font: { size: 11 } } }
+            }
+        }) : {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { left: 8, right: 16, bottom: 8, top: 0 } },
+            plugins: {
+                legend: {
+                    position: 'top',
+                    labels: { usePointStyle: true, pointStyle: 'circle', padding: 16 }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false }, ticks: { padding: 6, font: { size: 11 } } },
+                x: { grid: { display: false, drawBorder: false }, ticks: { padding: 6, font: { size: 11 } } }
+            }
+        }
+    });
+
+    // ===== Claim Doughnut =====
+    new Chart(document.getElementById('claimPieChart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: ['เบิกแล้ว', 'ยังไม่เบิก'],
+            datasets: [{
+                data: [claimed, pending],
+                backgroundColor: ['#6366f1', chartTheme.pending],
+                hoverBackgroundColor: ['#4f46e5', chartTheme.pendingHover],
+                borderWidth: 0,
+                cutout: '72%',
+            }]
+        },
+        options: AppTheme ? AppTheme.applyChartTheme({
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { usePointStyle: true, pointStyle: 'circle', padding: 16 }
+                }
+            }
+        }) : {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { usePointStyle: true, pointStyle: 'circle', padding: 16 }
+                }
+            }
+        },
+        plugins: [{
+            id: 'centerText',
+            beforeDraw: function (chart) {
+                const { ctx, width, height } = chart;
+                ctx.save();
+                const text = claimed + '/' + (claimed + pending);
+                ctx.font = "bold 1rem 'Prompt', sans-serif";
+                ctx.fillStyle = chartTheme.text === '#64748b' ? '#0f172a' : '#e0e0f0';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, width / 2, height / 2 - 6);
+                ctx.font = "0.7rem 'Prompt', sans-serif";
+                ctx.fillStyle = chartTheme.text;
+                ctx.fillText('คน', width / 2, height / 2 + 14);
+                ctx.restore();
+            }
+        }]
+    });
+
+    // ===== Department Chart =====
+    if (deptLabels.length > 0) {
+        const deptColors = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#a855f7', '#ec4899', '#14b8a6'];
+        new Chart(document.getElementById('deptChart').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: deptLabels,
+                datasets: [{
+                    label: 'จำนวนเบิก',
+                    data: deptData,
+                    backgroundColor: deptLabels.map((_, i) => deptColors[i % deptColors.length] + 'cc'),
+                    borderRadius: 8,
+                    borderSkipped: false,
+                    barPercentage: 0.6,
+                }]
+            },
+            options: AppTheme ? AppTheme.applyChartTheme({
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { beginAtZero: true },
+                    y: { grid: { display: false } }
+                }
+            }) : {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)' } },
+                    y: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // ===== Location Chart =====
+    if (locLabels.length > 0) {
+        const locColors = ['#f43f5e', '#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#a855f7'];
+        new Chart(document.getElementById('locChart').getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: locLabels,
+                datasets: [{
+                    data: locData,
+                    backgroundColor: locLabels.map((_, i) => locColors[i % locColors.length]),
+                    borderWidth: 0,
+                    cutout: '60%',
+                }]
+            },
+            options: AppTheme ? AppTheme.applyChartTheme({
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { usePointStyle: true, pointStyle: 'circle', padding: 14, font: { size: 11 } }
+                    }
+                }
+            }) : {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { usePointStyle: true, pointStyle: 'circle', padding: 14, font: { size: 11 } }
+                    }
+                }
+            }
+        });
+    }
+
+    // ===== View QR Modal Script =====
+    var viewQRModal = document.getElementById('viewQRModal');
+    if (viewQRModal) {
+        viewQRModal.addEventListener('show.bs.modal', function (event) {
+            var button = event.relatedTarget;
+            var location = button.getAttribute('data-location');
+            var url = button.getAttribute('data-url');
+            viewQRModal.querySelector('#viewQRLocation').textContent = location;
+            viewQRModal.querySelector('#viewQRImage').src = url;
+        });
+    }
+
+    // ===== Smart Filter (Search) =====
+    const txSearch = document.getElementById('txSearchInput');
+    const txBody = document.getElementById('txTableBody');
+    if (txSearch && txBody) {
+        txSearch.addEventListener('input', function () {
+            const q = this.value.toLowerCase().trim();
+            const rows = txBody.querySelectorAll('tr:not(.empty-row)');
+            let visible = 0;
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                const match = !q || text.includes(q);
+                row.style.display = match ? '' : 'none';
+                if (match) visible++;
+            });
+            // Show/hide "no results" message
+            let noRes = txBody.querySelector('.no-results-row');
+            if (visible === 0 && q) {
+                if (!noRes) {
+                    noRes = document.createElement('tr');
+                    noRes.className = 'no-results-row';
+                    noRes.innerHTML = '<td colspan="5" class="text-center text-muted py-4" style="font-size:0.88rem;"><i class="fas fa-search me-2"></i>ไม่พบผลลัพธ์สำหรับ "' + q + '"</td>';
+                    txBody.appendChild(noRes);
+                }
+            } else if (noRes) {
+                noRes.remove();
+            }
+        });
+    }
+
+    // ===== Smart Sort (Sortable Columns) =====
+    document.querySelectorAll('#txTable .sortable-th').forEach(th => {
+        th.addEventListener('click', function () {
+            const table = document.getElementById('txTable');
+            const tbody = document.getElementById('txTableBody');
+            const colIdx = parseInt(this.dataset.col);
+            const rows = Array.from(tbody.querySelectorAll('tr:not(.empty-row):not(.no-results-row)'));
+
+            // Toggle direction
+            const isAsc = this.classList.contains('asc');
+
+            // Reset all headers
+            table.querySelectorAll('.sortable-th').forEach(h => {
+                h.classList.remove('asc', 'desc');
+                h.querySelector('.sort-icon').className = 'fas fa-sort sort-icon';
+            });
+
+            if (isAsc) {
+                this.classList.add('desc');
+                this.querySelector('.sort-icon').className = 'fas fa-sort-down sort-icon';
+            } else {
+                this.classList.add('asc');
+                this.querySelector('.sort-icon').className = 'fas fa-sort-up sort-icon';
+            }
+
+            const dir = isAsc ? -1 : 1;
+
+            rows.sort((a, b) => {
+                const aCell = a.cells[colIdx];
+                const bCell = b.cells[colIdx];
+                const aText = aCell?.dataset.sort || (aCell?.textContent || '').trim().toLowerCase();
+                const bText = bCell?.dataset.sort || (bCell?.textContent || '').trim().toLowerCase();
+                return aText.localeCompare(bText, 'th') * dir;
+            });
+
+            rows.forEach(row => tbody.appendChild(row));
+            txRenderPage();
+        });
+    });
+
+    // ===== Pagination =====
+    const TX_PER_PAGE = 20;
+    let txCurrentPage = 1;
+
+    function txGetPerPage() {
+        const sel = document.getElementById('txPerPage');
+        return sel ? parseInt(sel.value) : TX_PER_PAGE;
+    }
+
+    function txGetVisibleRows() {
+        const tbody = document.getElementById('txTableBody');
+        if (!tbody) return [];
+        return Array.from(tbody.querySelectorAll('tr:not(.empty-row):not(.no-results-row)')).filter(r => r.style.display !== 'none' || !document.getElementById('txSearchInput').value.trim());
+    }
+
+    function txRenderPage() {
+        const tbody = document.getElementById('txTableBody');
+        if (!tbody) return;
+        const q = (document.getElementById('txSearchInput')?.value || '').toLowerCase().trim();
+        const allRows = Array.from(tbody.querySelectorAll('tr:not(.empty-row):not(.no-results-row)'));
+        // Filter by search
+        const visibleRows = allRows.filter(r => {
+            if (!q) return true;
+            return r.textContent.toLowerCase().includes(q);
+        });
+        const total = visibleRows.length;
+        const perPage = txGetPerPage();
+        const totalPages = Math.max(1, Math.ceil(total / perPage));
+        if (txCurrentPage > totalPages) txCurrentPage = totalPages;
+        const start = (txCurrentPage - 1) * perPage;
+        const end = start + perPage;
+        // Hide all, show only current page
+        allRows.forEach(r => r.style.display = 'none');
+        visibleRows.forEach((r, i) => {
+            r.style.display = (i >= start && i < end) ? '' : 'none';
+        });
+        // Update info
+        const info = document.getElementById('txPageInfo');
+        if (info) info.textContent = total > 0 ? `แสดง ${start+1}-${Math.min(end, total)} จาก ${total} รายการ` : 'ไม่มีรายการ';
+        // Buttons
+        document.getElementById('txPrevBtn').disabled = txCurrentPage <= 1;
+        document.getElementById('txNextBtn').disabled = txCurrentPage >= totalPages;
+        // Page numbers
+        const numsEl = document.getElementById('txPageNums');
+        if (numsEl) {
+            let html = '';
+            for (let i = 1; i <= totalPages; i++) {
+                if (totalPages > 7 && Math.abs(i - txCurrentPage) > 2 && i !== 1 && i !== totalPages) {
+                    if (html.slice(-3) !== '...') html += '<span style="padding:0 2px;color:var(--text-secondary)">...</span>';
+                    continue;
+                }
+                html += `<button class="tx-page-num ${i === txCurrentPage ? 'active' : ''}" onclick="txGoPage(${i})">${i}</button>`;
+            }
+            numsEl.innerHTML = html;
+        }
+        // No results
+        let noRes = tbody.querySelector('.no-results-row');
+        if (total === 0 && q) {
+            if (!noRes) {
+                noRes = document.createElement('tr');
+                noRes.className = 'no-results-row';
+                noRes.innerHTML = '<td colspan="5" class="text-center text-muted py-4" style="font-size:0.88rem;"><i class="fas fa-search me-2"></i>ไม่พบผลลัพธ์</td>';
+                tbody.appendChild(noRes);
+            }
+            noRes.style.display = '';
+        } else if (noRes) {
+            noRes.remove();
+        }
+    }
+
+    function txChangePage(dir) {
+        txCurrentPage += dir;
+        txRenderPage();
+    }
+
+    function txGoPage(p) {
+        txCurrentPage = p;
+        txRenderPage();
+    }
+
+    // Override search to use pagination
+    (function(){
+        const txSearch = document.getElementById('txSearchInput');
+        if (txSearch) {
+            txSearch.removeEventListener('input', txSearch._handler);
+            txSearch._handler = function() {
+                txCurrentPage = 1;
+                txRenderPage();
+            };
+            txSearch.addEventListener('input', txSearch._handler);
+        }
+    })();
+
+    // Initial render
+    txRenderPage();
+</script>
+{% endblock %}

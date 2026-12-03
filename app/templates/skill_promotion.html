@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ _('page.skill_promo') }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app">
+    {% include 'skill/_empty_import.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+    {% include 'skill/_unmatched.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>Promotion Readiness</p>
+            <h1>{% if view_employee %}ความพร้อมของ {{ view_employee.live_name }}{% else %}ความพร้อมของฉัน{% endif %}</h1>
+            <p>คะแนนสะสม, ช่องว่างทักษะ และสถานะสอบเทียบ{% if view_employee %} · {{ view_employee.live_department or '—' }} · {{ view_employee.live_jl or '—' }}{% endif %}</p>
+            {% include 'skill/_excel_diff.html' %}
+        </div>
+    </section>
+    {% if not promo %}
+    {% if view_employee %}
+    <div class="sk-empty"><i class="fas fa-stairs"></i><p>ยังไม่มีข้อมูลความพร้อมเลื่อนตำแหน่งของรหัสนี้</p></div>
+    {% endif %}
+    {% else %}
+    <div class="sk-kpis">
+        <div class="sk-kpi"><b>{{ '%.2f'|format(promo.role_tenure_years or 0) }}</b><span>Role Tenure (ปี)</span></div>
+        <div class="sk-kpi"><b>{{ promo.weighted_rating or '—' }}</b><span>Weighted Rating</span></div>
+        <div class="sk-kpi"><b>{{ promo.talent_indicator or '—' }}</b><span>Talent Indicator</span></div>
+        <div class="sk-kpi critical"><b>{{ promo.critical_gaps or 0 }}</b><span>Critical Gaps</span></div>
+        <div class="sk-kpi develop"><b>{{ promo.development_gaps or 0 }}</b><span>Development Gaps</span></div>
+    </div>
+    <div class="sk-card">
+        <h2>สถานะระบบ</h2>
+        <p><span class="sk-tone {{ 'pass' if promo.system_readiness=='Ready for Calibration' else 'develop' }}">{{ readiness_th.get(promo.system_readiness, promo.system_readiness) }}</span></p>
+        <table class="sk-table sk-table-auto">
+            <tr><th>ความเชื่อมั่นคะแนน</th><td>{{ promo.rating_confidence or '—' }} ({{ promo.rating_years or 0 }} ปี)</td></tr>
+            <tr><th>Evidence Index</th><td>{{ promo.evidence_index or '—' }} / ระดับ {{ promo.evidence_level or '—' }}</td></tr>
+            <tr><th>ผลในไฟล์ครบ</th><td>{{ 'ครบ' if promo.assessment_complete else 'ยังไม่ครบ' }}</td></tr>
+            <tr><th>ตำแหน่งเป้าหมาย</th><td>{{ promo.target_position or 'ยังไม่ระบุ' }} {{ promo.target_jl or '' }}</td></tr>
+            <tr><th>ความเห็นหัวหน้า</th><td>{{ promo.manager_recommendation or 'Pending' }}</td></tr>
+            <tr><th>มติคณะกรรมการ</th><td>{{ promo.committee_decision or 'Pending' }}</td></tr>
+            <tr><th>วันที่มีผล</th><td>{{ promo.effective_date.strftime('%d/%m/%Y') if promo.effective_date else 'ยังไม่ระบุ' }}</td></tr>
+            <tr><th>ความเห็น</th><td>{{ promo.comments or '—' }}</td></tr>
+        </table>
+        {% if dash %}
+        <p class="sk-sub" style="margin-top:12px">Achievement {{ dash.summary.achievement }}% · ผ่าน {{ dash.summary.pass }}/{{ dash.summary.total }}</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

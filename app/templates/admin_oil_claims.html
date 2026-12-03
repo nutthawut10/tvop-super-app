@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}ประวัติการเบิกน้ำมัน{% endblock %}
+{% block head %}
+<style>
+.oc { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --card:#fff; --bg:#f8fafc; --accent:#6366f1; padding-bottom:2rem; }
+.oc-banner, .oc-card { background:var(--card); border:1px solid var(--line); border-radius:16px; }
+.oc-banner { padding:1.25rem 1.5rem; }
+.oc-banner h1 { margin:0; font-size:1.25rem; font-weight:700; color:var(--ink); }
+.oc-banner h1 i { color:var(--accent); margin-right:.45rem; }
+.oc-note { margin:.4rem 0 0; color:var(--muted); font-size:.84rem; }
+.oc-back { background:var(--bg); border:1px solid var(--line); color:var(--ink); border-radius:10px; font-size:.82rem; padding:.4rem .9rem; text-decoration:none; }
+.oc-back:hover { border-color:var(--accent); color:var(--accent); }
+.oc-search { display:flex; gap:.6rem; margin-top:1rem; }
+.oc-search input { flex:1; border:1px solid var(--line); border-radius:10px; padding:.65rem .9rem; background:var(--bg); }
+.oc-search input:focus { outline:none; border-color:var(--accent); background:#fff; }
+.oc-search button, .oc-del button { border:0; border-radius:10px; background:var(--accent); color:#fff; font-weight:700; padding:.6rem 1rem; }
+.oc-layout { display:grid; grid-template-columns:minmax(240px,.8fr) minmax(0,1.4fr); gap:1rem; margin-top:1rem; }
+.oc-card { padding:1rem 1.1rem; }
+.oc-user { display:flex; gap:.75rem; align-items:center; padding:.7rem 0; border-bottom:1px solid var(--line); text-decoration:none; color:inherit; }
+.oc-user:last-child { border-bottom:0; }
+.oc-user.on { background:#eef2ff; margin:0 -.4rem; padding-left:.4rem; padding-right:.4rem; border-radius:10px; }
+.oc-avatar { width:40px; height:40px; border-radius:10px; background:#6366f1; color:#fff; display:grid; place-items:center; font-weight:800; flex:none; }
+.oc-user b, .oc-profile b { display:block; color:var(--ink); }
+.oc-user span, .oc-meta { color:var(--muted); font-size:.78rem; }
+.oc-profile { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; flex-wrap:wrap; margin-bottom:.8rem; }
+.oc-facts { display:flex; gap:.45rem; flex-wrap:wrap; margin-top:.45rem; }
+.oc-facts span, .oc-pill { background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:.2rem .65rem; font-size:.75rem; color:var(--muted); }
+.oc-pill.ok { background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
+.oc-pill.wait { background:#fff7ed; color:#c2410c; border-color:#fed7aa; }
+.oc-table { width:100%; border-collapse:collapse; font-size:.86rem; }
+.oc-table th { text-align:left; color:var(--muted); font-size:.75rem; font-weight:700; padding:.45rem .4rem; border-bottom:1px solid var(--line); white-space:nowrap; }
+.oc-table td { padding:.7rem .4rem; border-bottom:1px solid var(--line); vertical-align:top; color:var(--ink); }
+.oc-table td:nth-child(2), .oc-table td:nth-child(4) { white-space:nowrap; }
+.oc-del { display:flex; gap:.4rem; align-items:center; }
+.oc-del input { width:180px; border:1px solid var(--line); border-radius:8px; padding:.35rem .5rem; font-size:.78rem; }
+.oc-del button { background:#dc2626; padding:.4rem .7rem; font-size:.78rem; }
+.oc-empty { color:var(--muted); padding:1.5rem .2rem; }
+@media (max-width:900px) {
+    .oc-layout { grid-template-columns:1fr; }
+    .oc-del { flex-wrap:wrap; }
+    .oc-del input { width:100%; }
+}
+</style>
+{% endblock %}
+{% block content %}
+<div class="oc">
+    <section class="oc-banner">
+        <div class="d-flex flex-column flex-md-row justify-content-between gap-3">
+            <div>
+                <h1><i class="fas fa-clock-rotate-left"></i>ประวัติการเบิกน้ำมัน</h1>
+                <p class="oc-note">ค้นหาจากชื่อ รหัสพนักงาน อีเมล หรือแผนก แล้วเปิดดูรายการเบิกของคนนั้น{% if can_delete %} บัญชีนี้ลบรายการที่มีปัญหาได้ เพื่อให้พนักงานเบิกเดือนนั้นใหม่{% else %} บัญชีนี้ดูประวัติได้ การลบทำได้เฉพาะรหัส admin และ 0949{% endif %}</p>
+            </div>
+            <a class="oc-back" href="{{ url_for('admin.oil_dashboard') }}"><i class="fas fa-arrow-left"></i> แดชบอร์ดน้ำมัน</a>
+        </div>
+        <form class="oc-search" method="get">
+            <input type="search" name="q" value="{{ q }}" placeholder="ค้นหาชื่อ รหัสพนักงาน อีเมล หรือแผนก" autofocus>
+            <button type="submit">ค้นหา</button>
+        </form>
+    </section>
+    <div class="oc-layout">
+        <section class="oc-card">
+            <b>ผลการค้นหา</b>
+            {% for person in matches %}
+            <a class="oc-user {{ 'on' if selected and selected.id == person.id }}" href="{{ url_for('admin.oil_claim_history', q=q, user=person.id) }}">
+                <span class="oc-avatar">{{ (person.name or '?')[:1] }}</span>
+                <span>
+                    <b>{{ person.name }}</b>
+                    <span>{{ person.employee_id }} · {{ person.department or '—' }}{% if person.thai_name %} · {{ person.thai_name }}{% endif %}</span>
+                </span>
+            </a>
+            {% else %}
+            <p class="oc-empty">{% if q %}ไม่พบผู้ใช้ที่ตรงกับคำค้น{% else %}พิมพ์คำค้นเพื่อเริ่มหาผู้ใช้{% endif %}</p>
+            {% endfor %}
+        </section>
+        <section class="oc-card">
+            {% if selected %}
+            <div class="oc-profile">
+                <div>
+                    <b>{{ selected.name }}</b>
+                    <div class="oc-facts">
+                        <span>รหัส {{ selected.employee_id }}</span>
+                        <span>{{ selected.department or 'ไม่ระบุแผนก' }}</span>
+                        {% if selected.job_title %}<span>{{ selected.job_title }}</span>{% endif %}
+                        {% if selected.office_location %}<span>{{ selected.office_location }}</span>{% endif %}
+                        {% if selected.email %}<span>{{ selected.email }}</span>{% endif %}
+                    </div>
+                </div>
+                {% if current_period %}
+                <span class="oc-pill {{ 'ok' if not claimed_this_period else 'wait' }}">
+                    {{ current_period.title }} · {{ 'ยังไม่เบิก เบิกได้' if not claimed_this_period else 'เบิกแล้ว' }}
+                </span>
+                {% endif %}
+            </div>
+            {% if history %}
+            <table class="oc-table">
+                <thead>
+                    <tr>
+                        <th>รอบ</th>
+                        <th>วันเวลา</th>
+                        <th>จุดรับ</th>
+                        <th>สถานะ</th>
+                        {% if can_delete %}<th></th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in history %}
+                    <tr>
+                        <td>
+                            <b>{{ period_titles.get(row.period_month, row.period_month) }}</b>
+                            <div class="oc-meta">{{ row.period_month }} · TX-{{ '%06d' % row.id }} · น้ำมันพืช 3 ขวด</div>
+                        </td>
+                        <td>{{ row.timestamp.strftime('%d/%m/%Y %H:%M') if row.timestamp else '—' }}</td>
+                        <td>{{ row.location_info or '—' }}</td>
+                        <td>{{ 'เบิกแล้ว' if row.status == 'approved' else row.status }}</td>
+                        {% if can_delete %}
+                        <td>
+                            <form class="oc-del" method="post" action="{{ url_for('admin.oil_claim_delete', tx_id=row.id) }}" onsubmit="return confirm('ลบประวัติเดือน {{ row.period_month }} ของ {{ selected.name }} ? พนักงานจะเบิกเดือนนี้ใหม่ได้');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="q" value="{{ q }}">
+                                <input name="reason" required minlength="4" maxlength="200" placeholder="เหตุผลที่ลบ">
+                                <button type="submit">ลบ</button>
+                            </form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="oc-empty">คนนี้ยังไม่มีประวัติการเบิก</p>
+            {% endif %}
+            {% else %}
+            <p class="oc-empty">เลือกผู้ใช้จากผลการค้นหา เพื่อดูประวัติการเบิกและข้อมูลที่มี</p>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

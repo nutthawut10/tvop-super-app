@@ -1,0 +1,145 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<header class="rc-top">
+    <div>
+        <p class="rc-kicker">{{ rc_company }} · Interviews & Evaluations</p>
+        <h1>นัดหมายและประเมินผลสัมภาษณ์</h1>
+        <p class="rc-note">จัดการตารางสัมภาษณ์ บันทึกคะแนน HR / SIIQ และติดตามข้อเสนอจ้าง</p>
+    </div>
+</header>
+<section class="rc-grid">
+    <article class="rc-card">
+        <h2><i class="fas fa-calendar-plus" style="color:var(--rc-green-2)"></i> นัดสัมภาษณ์ใหม่</h2>
+        <form class="rc-form" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>เลือกผู้สมัคร
+                <select class="rc-select" name="candidate_id" required>
+                    {% for c in candidates if c.stage not in ('hired', 'rejected') %}
+                    <option value="{{ c.id }}" {% if preselect_cand_id == c.id %}selected{% endif %}>{{ c.full_name }} · {{ c.requisition.title if c.requisition else '' }} ({{ rc_stage_label.get(c.stage, c.stage) }})</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <div class="rc-two">
+                <label>รอบการสัมภาษณ์
+                    <select class="rc-select" name="title">
+                        <option value="HR Interview">HR Interview</option>
+                        <option value="Manager Interview">Manager Interview</option>
+                        <option value="Technical Test & Interview">Technical Test & Interview</option>
+                        <option value="Final Executive Interview">Final Executive Interview</option>
+                    </select>
+                </label>
+                <label>วันและเวลา<input class="rc-input" type="datetime-local" name="starts_at" required></label>
+                <label>ผู้สัมภาษณ์<input class="rc-input" name="interviewer" placeholder="เช่น Production Manager"></label>
+                <label>สถานที่ / ลิงก์ประชุม<input class="rc-input" name="place" placeholder="ห้องประชุม A / Microsoft Teams"></label>
+            </div>
+            <button class="rc-btn rc-btn-primary" type="submit" style="justify-self:start"><i class="fas fa-calendar-check"></i> บันทึกนัดสัมภาษณ์</button>
+        </form>
+    </article>
+    <article class="rc-card">
+        <h2><i class="fas fa-file-signature" style="color:var(--rc-green-2)"></i> ข้อเสนอจ้างที่รอคำตอบ ({{ offers|length }})</h2>
+        {% for c in offers %}
+        <div class="rc-list-item">
+            <div>
+                <a href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}"><b>{{ c.full_name }}</b></a> · {{ c.requisition.title if c.requisition else '' }}
+                <div class="rc-note">เสนอ {{ rc_money(c.offer_salary or c.expected_salary) }} · หมดเขต {{ c.offer_expires.strftime('%d %b %Y') if c.offer_expires else '—' }}</div>
+            </div>
+            <div class="rc-actions">
+                <form method="post" action="{{ url_for('recruit_bp.move_stage', candidate_id=c.id) }}" style="margin:0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="stage" value="hired">
+                    <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit">ตอบรับ (Hired)</button>
+                </form>
+                <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}">โปรไฟล์</a>
+            </div>
+        </div>
+        {% else %}
+        <p class="rc-note">ไม่มีข้อเสนอที่รอคำตอบ</p>
+        {% endfor %}
+    </article>
+</section>
+
+<section class="rc-grid" style="margin-top:12px">
+    <article class="rc-card">
+        <h2><i class="fas fa-clock" style="color:var(--rc-green-2)"></i> นัดสัมภาษณ์ที่กำลังจะถึง ({{ upcoming|length }})</h2>
+        {% for row in upcoming %}
+        <div class="rc-list-item">
+            <div>
+                <a href="{{ url_for('recruit_bp.profile', candidate_id=row.candidate.id) if row.candidate else '#' }}"><b>{{ row.candidate.full_name if row.candidate else '' }}</b></a>
+                <span class="rc-pill ok" style="margin-left:4px">{{ row.title }}</span>
+                <div class="rc-note">{{ row.starts_at.strftime('%d %b %Y %H:%M') }} · ผู้สัมภาษณ์: {{ row.interviewer or 'ไม่ระบุ' }} · สถานที่: {{ row.place or '—' }}</div>
+            </div>
+            <form method="post" action="{{ url_for('recruit_bp.interview_cancel', interview_id=row.id) }}" style="margin:0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="rc-btn rc-btn-bad rc-btn-sm" type="submit">ยกเลิก</button>
+            </form>
+        </div>
+        {% else %}
+        <p class="rc-note">ไม่มีนัดในช่วงนี้</p>
+        {% endfor %}
+    </article>
+
+    <article class="rc-card" id="pending-eval">
+        <h2><i class="fas fa-clipboard-check" style="color:var(--rc-warn)"></i> ใบบันทึกคะแนนหลังสัมภาษณ์ ({{ pending|length }})</h2>
+        <p class="rc-note">JL2–JL3 เน้นฝีมือกับความปลอดภัย · JL4 เน้นแก้ปัญหาและการสื่อสาร · JL5–JL6 เน้นนำทีมกับต้นทุน ให้คะแนน 1–5 การย้ายขั้นทำโดยผู้สรรหาหลังมีใบครบ</p>
+        {% for row in pending %}
+        <form method="post" action="{{ url_for('recruit_bp.interview_card', interview_id=row.id) }}" class="rc-form" style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--rc-line)">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <a href="{{ url_for('recruit_bp.profile', candidate_id=row.candidate.id) if row.candidate else '#' }}"><b>{{ row.candidate.full_name if row.candidate else '' }}</b></a>
+                <span class="rc-note"> · {{ row.title }} · {{ row.candidate.requisition.jl if row.candidate and row.candidate.requisition else '' }} ({{ row.starts_at.strftime('%d %b %H:%M') }})</span>
+            </div>
+            <div class="rc-two">
+                <label>ฝีมือ<input class="rc-input" type="number" min="1" max="5" name="skill" value="3"></label>
+                <label>ความปลอดภัย<input class="rc-input" type="number" min="1" max="5" name="safety" value="3"></label>
+                <label>การแก้ปัญหา<input class="rc-input" type="number" min="1" max="5" name="problem" value="3"></label>
+                <label>การสื่อสาร<input class="rc-input" type="number" min="1" max="5" name="communication" value="3"></label>
+                <label>นำทีมและต้นทุน<input class="rc-input" type="number" min="1" max="5" name="leadership" value="3"></label>
+                <label>คำแนะนำ
+                    <select class="rc-select" name="recommendation">
+                        <option value="hire">แนะนำรับ</option>
+                        <option value="compare" selected>เปรียบเทียบเพิ่ม</option>
+                        <option value="pass">ไม่แนะนำ</option>
+                    </select>
+                </label>
+            </div>
+            <label>หลักฐานสั้น ๆ<input class="rc-input" name="evidence" placeholder="สิ่งที่เห็นจากการสัมภาษณ์"></label>
+            <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit" style="justify-self:start">บันทึกใบบันทึก</button>
+        </form>
+        {% else %}
+        <p class="rc-note">ไม่มีรายการค้างประเมินผล</p>
+        {% endfor %}
+        {% if rc_is_recruiter %}
+        {% for row in completed if row.cards %}
+        <form method="post" action="{{ url_for('recruit_bp.interview_apply', interview_id=row.id) }}" style="margin-top:8px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="rc-btn rc-btn-ghost rc-btn-sm" type="submit">ยืนยันย้ายขั้นตามใบของ {{ row.candidate.full_name if row.candidate else '' }}</button>
+        </form>
+        {% endfor %}
+        {% endif %}
+    </article>
+</section>
+
+{% if completed %}
+<section class="rc-card" style="margin-top:12px">
+    <h2><i class="fas fa-circle-check" style="color:var(--rc-green-2)"></i> ประวัติการประเมินผลสัมภาษณ์ล่าสุด</h2>
+    <div class="rc-table-wrap">
+        <table class="rc-table">
+            <thead><tr><th>ผู้สมัคร</th><th>ตำแหน่ง</th><th>รอบสัมภาษณ์</th><th>วันเวลา</th><th>ผู้สัมภาษณ์</th><th>คะแนน</th><th>ความเห็น</th></tr></thead>
+            <tbody>
+            {% for row in completed %}
+            <tr>
+                <td><a href="{{ url_for('recruit_bp.profile', candidate_id=row.candidate.id) if row.candidate else '#' }}">{{ row.candidate.full_name if row.candidate else '—' }}</a></td>
+                <td>{{ row.candidate.requisition.title if row.candidate and row.candidate.requisition else '—' }}</td>
+                <td>{{ row.title }}</td>
+                <td>{{ row.starts_at.strftime('%d %b %Y %H:%M') if row.starts_at else '—' }}</td>
+                <td>{{ row.interviewer or '—' }}</td>
+                <td><span class="rc-pill ok">{{ row.score }}%</span></td>
+                <td>{{ row.note or '—' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

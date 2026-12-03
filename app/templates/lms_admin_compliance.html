@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Compliance HR — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title">Compliance HR</h1>
+                <p class="lms-page-subtitle">หลักสูตรบังคับ + การมอบหมายที่มีวันครบกำหนด — ตรวจสถานะและรายการเกินกำหนด</p>
+            </div>
+            <div class="lms-page-actions">
+                <a href="{{ url_for('lms_bp.admin_compliance_export', department=selected_dept or none, overdue='1' if overdue_only else none) }}" class="lms-btn-primary">
+                    <i class="fas fa-file-csv"></i>ส่งออก CSV
+                </a>
+            </div>
+        </div>
+
+        <div class="lms-card mb-4 lms-animate-in">
+            <div class="lms-card-body" style="padding: 16px 24px;">
+                <form method="GET" action="{{ url_for('lms_bp.admin_compliance') }}" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold mb-1">แผนก</label>
+                        <select name="department" class="form-select lms-form-control">
+                            <option value="">ทุกแผนก</option>
+                            {% for d in depts %}
+                            <option value="{{ d }}" {% if selected_dept == d %}selected{% endif %}>{{ d }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check mt-4">
+                            <input class="form-check-input" type="checkbox" id="overdue" name="overdue" value="1"
+                                {% if overdue_only %}checked{% endif %}>
+                            <label class="form-check-label" for="overdue">แสดงเฉพาะที่เกินกำหนด</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="lms-btn-primary w-100" style="padding: 10px;">
+                            <i class="fas fa-filter"></i>กรอง
+                        </button>
+                    </div>
+                </form>
+                <p class="small text-muted mb-0 mt-2">
+                    <a href="{{ url_for('lms_bp.admin_compliance_export', department=selected_dept or none, overdue='1' if overdue_only else none) }}" class="text-decoration-none"><i class="fas fa-download me-1"></i>ดาวน์โหลด CSV ตามตัวกรองปัจจุบัน</a>
+                    <span class="mx-2">·</span>
+                    เกินกำหนดนับหลังวันครบกำหนด (กำหนดวันที่นั้นยังไม่นับเกิน)
+                </p>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="lms-card"><div class="lms-card-body py-3">
+                    <div class="small text-muted">รายการที่แสดง</div>
+                    <div class="fs-4 fw-bold">{{ rows|length }}</div>
+                </div></div>
+            </div>
+            <div class="col-md-4">
+                <div class="lms-card"><div class="lms-card-body py-3">
+                    <div class="small text-muted">เกินกำหนด (ในหน้านี้)</div>
+                    <div class="fs-4 fw-bold text-danger">{{ overdue_count or 0 }}</div>
+                </div></div>
+            </div>
+            <div class="col-md-4">
+                <div class="lms-card"><div class="lms-card-body py-3">
+                    <div class="small text-muted">ยังไม่ลงทะเบียน (ในหน้านี้)</div>
+                    <div class="fs-4 fw-bold text-warning">{{ not_enrolled_count or 0 }}</div>
+                </div></div>
+            </div>
+        </div>
+
+        <div class="lms-card">
+            <div class="lms-card-header">
+                <h2 class="lms-card-title">รายการ (สูงสุด 500 บรรทัด)</h2>
+                <span class="badge rounded-pill bg-secondary">{{ rows|length }} รายการ</span>
+            </div>
+            <div class="lms-card-body p-0">
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th>ผู้เรียน</th>
+                                <th>แผนก</th>
+                                <th>หลักสูตร</th>
+                                <th class="text-center">แหล่ง</th>
+                                <th class="text-center">สถานะ</th>
+                                <th>ครบกำหนด</th>
+                                <th class="text-center">เกินกำหนด</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in rows %}
+                            {% set e = row.enrollment %}
+                            {% set st = row.status or (e.status if e else 'not_enrolled') %}
+                            <tr>
+                                <td>
+                                    <strong>{{ row.user.name if row.user else '-' }}</strong>
+                                    {% if row.user %}
+                                    <a href="{{ url_for('lms_bp.admin_user_progress', user_id=row.user.id) }}" class="small d-block text-decoration-none">
+                                        <i class="fas fa-chart-line"></i> ความคืบหน้า
+                                    </a>
+                                    {% endif %}
+                                </td>
+                                <td>{{ row.user.department if row.user else '-' }}</td>
+                                <td>{{ row.course.title if row.course else '-' }}</td>
+                                <td class="text-center">
+                                    {% if row.source == 'assigned' %}<span class="badge bg-info text-dark">มอบหมาย</span>
+                                    {% else %}<span class="badge bg-primary">บังคับ</span>{% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if st == 'completed' %}<span class="badge bg-success">เรียนจบ</span>
+                                    {% elif st == 'overdue' %}<span class="badge bg-danger">เกินกำหนด</span>
+                                    {% elif st == 'not_enrolled' %}<span class="badge bg-secondary">ยังไม่ลงทะเบียน</span>
+                                    {% else %}<span class="badge bg-warning text-dark">กำลังเรียน</span>{% endif %}
+                                </td>
+                                <td>
+                                    {% if e and e.due_date %}{{ e.due_date.strftime('%d/%m/%Y') }}
+                                    {% elif st == 'not_enrolled' %}<span class="text-muted">ยังไม่มีกำหนด</span>
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if row.is_overdue %}<span class="badge bg-danger">ใช่</span>
+                                    {% else %}<span class="badge bg-secondary">ไม่</span>{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not rows %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-5">
+                                    {% if overdue_only %}
+                                    ไม่มีรายการที่เกินกำหนดตามเกณฑ์นี้<br>
+                                    <span class="small">เกินกำหนด = มอบหมาย/ลงทะเบียนที่มีวันครบกำหนด และเลยวันนั้นแล้ว (ยังเรียนไม่จบ) — ถ้ามอบหมายโดยไม่ใส่ due date จะไม่ขึ้นที่นี่</span>
+                                    {% else %}
+                                    ไม่มีข้อมูลตามตัวกรอง<br>
+                                    <span class="small">รายงานนี้รวม (1) หลักสูตรที่ตั้งเป็นบังคับ และ (2) การมอบหมายที่มีวันครบกำหนด — ไปที่เมนูมอบหมายหรือตั้งค่าหลักสูตรบังคับเพื่อเริ่มใช้งาน</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

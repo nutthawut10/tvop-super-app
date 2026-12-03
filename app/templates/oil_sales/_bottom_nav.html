@@ -1,0 +1,37 @@
+<nav class="app-module-nav app-bottom-tabbar app-module-nav--oil-sales" aria-label="{{ _('tab.os.menu') }}">
+    <a href="#" class="app-module-nav-item active" data-os-tab="shop" id="osNavShop">
+        <i class="fas fa-store"></i><span>{{ _('tab.os.shop') }}</span>
+    </a>
+    <a href="#" class="app-module-nav-item" data-os-tab="orders" id="osNavOrders">
+        <i class="fas fa-receipt"></i><span>{{ _('tab.os.orders') }}</span>
+    </a>
+    <a href="{{ url_for('main.user_dashboard') }}" class="app-module-nav-item">
+        <i class="fas fa-qrcode"></i><span>{{ _('tab.oil.claim') }}</span>
+    </a>
+    <a href="{{ url_for('main.index') }}" class="app-module-nav-item">
+        <i class="fas fa-house"></i><span>{{ _('tab.portal') }}</span>
+    </a>
+</nav>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    function syncOsNav(tab) {
+        document.querySelectorAll('.app-module-nav--oil-sales .app-module-nav-item[data-os-tab]').forEach(function (el) {
+            el.classList.toggle('active', el.getAttribute('data-os-tab') === tab);
+        });
+    }
+    document.querySelectorAll('.app-module-nav--oil-sales .app-module-nav-item[data-os-tab]').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+            e.preventDefault();
+            var tab = this.getAttribute('data-os-tab');
+            var btn = document.querySelector('.os-tab[data-tab="' + tab + '"]');
+            if (btn) btn.click();
+            syncOsNav(tab);
+        });
+    });
+    document.querySelectorAll('.os-tab').forEach(function (tabBtn) {
+        tabBtn.addEventListener('click', function () {
+            syncOsNav(this.getAttribute('data-tab'));
+        });
+    });
+})();
+</script>

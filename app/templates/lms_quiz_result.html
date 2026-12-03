@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}ผลแบบทดสอบ - {{ course.title }}{% endblock %}
+{% block content %}
+<div class="lms-hero lms-hero-compact">
+    <div class="lms-hero-content">
+        <h1 class="lms-hero-title">ผลแบบทดสอบ</h1>
+        <p class="lms-hero-subtitle lms-text-clamp-2">{{ course.title }}</p>
+        {% include "lms_user_nav.html" %}
+    </div>
+</div>
+<div class="lms-page py-4">
+    <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="cd-back"><i class="fas fa-arrow-left"></i> กลับหลักสูตร</a>
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="lms-quiz-header mb-4 text-center">
+                <h3 class="mb-1">
+                    {% if quiz.quiz_type == 'pre_test' %}
+                        {% if attempt.passed %}ผ่าน Pre-Test{% else %}ทำ Pre-Test เสร็จแล้ว{% endif %}
+                    {% elif attempt.passed %}
+                        ผ่านแบบทดสอบ
+                    {% else %}
+                        ยังไม่ผ่าน
+                    {% endif %}
+                </h3>
+                <p class="text-muted mb-0">
+                    {% if quiz.quiz_type == 'pre_test' %}Pre-Test
+                    {% elif quiz.quiz_type == 'post_test' %}Post-Test
+                    {% elif quiz.quiz_type.startswith('lesson_') %}Quiz บทเรียน
+                    {% else %}{{ quiz.quiz_type }}{% endif %}
+                    · {{ course.title }}
+                </p>
+                {% if quiz.quiz_type == 'pre_test' %}
+                <p class="text-success small mt-2 mb-0">
+                    <i class="fas fa-check-circle"></i> สามารถเข้าเรียนบทเรียนได้แล้ว
+                    {% if not attempt.passed %}(คะแนน Pre-Test ใช้วัดความรู้ตั้งต้น ไม่บล็อกการเรียน){% endif %}
+                </p>
+                {% endif %}
+            </div>
+
+            <div class="lms-stat-row mb-4">
+                <div class="lms-stat-card">
+                    <div class="lms-stat-num">{{ attempt.score_percent|int }}%</div>
+                    <small>คะแนน</small>
+                </div>
+                <div class="lms-stat-card">
+                    <div class="lms-stat-num">{{ attempt.score }}</div>
+                    <small>ตอบถูก</small>
+                </div>
+                <div class="lms-stat-card">
+                    <div class="lms-stat-num">{{ attempt.total_questions - attempt.score }}</div>
+                    <small>ตอบผิด</small>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-4 px-1">
+                <span class="text-muted">เกณฑ์ผ่าน {{ quiz.passing_score }}%</span>
+                <span class="{% if attempt.passed %}text-success{% else %}text-danger{% endif %} fw-semibold">
+                    {% if attempt.passed %}ผ่าน{% else %}ไม่ผ่าน{% endif %}
+                </span>
+            </div>
+
+            <h5 class="lms-section-title mb-3">เฉลยคำตอบ</h5>
+            {% for item in review_items %}
+            {% set q = item.question %}
+            {% set user_ans = item.user_ans %}
+            {% set is_correct = item.is_correct %}
+            {% set qtype = q.question_type or 'mc_single' %}
+            <div class="quiz-question-card mb-3" style="border-left: 3px solid {% if is_correct %}var(--lu-success){% else %}#dc2626{% endif %};">
+                <div class="p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h6 class="fw-semibold mb-0">{{ loop.index }}. {{ q.question_text }}</h6>
+                        <span class="badge {% if is_correct %}text-bg-success{% else %}text-bg-danger{% endif %}">
+                            {% if is_correct %}ถูก{% else %}ผิด{% endif %}
+                        </span>
+                    </div>
+                    <div class="row g-2 mt-2">
+                        {% if qtype == 'true_false' %}
+                        {% set opts = [('a', q.option_a or 'จริง'), ('b', q.option_b or 'เท็จ')] %}
+                        {% else %}
+                        {% set opts = [('a', q.option_a), ('b', q.option_b), ('c', q.option_c), ('d', q.option_d)] %}
+                        {% endif %}
+                        {% set user_selected = (user_ans or '').lower().split(',') %}
+                        {% for opt_key, opt_val in opts %}
+                        {% if opt_val %}
+                        {% set is_correct_opt = (qtype != 'mc_multi' and q.correct_answer|lower == opt_key) or (qtype == 'mc_multi' and opt_key in item.correct_set) %}
+                        <div class="col-md-6">
+                            <div class="p-2 px-3 rounded small {% if is_correct_opt %}border border-success{% elif opt_key in user_selected and not is_correct %}border border-danger{% else %}border{% endif %}">
+                                <strong>{{ opt_key|upper }}.</strong> {{ opt_val }}
+                                {% if qtype == 'mc_multi' and opt_key in user_selected %}<em class="text-muted"> (เลือก)</em>{% endif %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% if q.explanation and not is_correct %}
+                    <p class="text-muted small mt-2 mb-0"><strong>คำอธิบาย:</strong> {{ q.explanation }}</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="d-flex gap-2 justify-content-center mt-4 mb-4 flex-wrap">
+                {% if quiz.quiz_type == 'pre_test' %}
+                <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="lms-btn-primary"><i class="fas fa-play"></i> เริ่มเรียน</a>
+                {% else %}
+                <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="lms-btn-primary">กลับหลักสูตร</a>
+                {% endif %}
+                {% if not attempt.passed and (quiz.max_attempts == 0 or quiz.attempts|selectattr('user_id','equalto',attempt.user_id)|list|length < quiz.max_attempts) %}
+                <a href="{{ url_for('lms_bp.take_quiz', course_id=course.id, quiz_type=quiz.quiz_type) }}" class="lms-btn-outline">ทำใหม่</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% import 'skill/_forms.html' as f with context %}
+{% block title %}นำเข้าผล Skill Matrix{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set c = selected_cycle %}
+{% set st_sel = cycle_stats.get(c.id, {}) if c and c.id else {} %}
+{% set can_wipe = c and c.id and ((st_sel.assessments or 0) + (st_sel.idps or 0) + (st_sel.promotions or 0) > 0) %}
+<div class="sk-app sk-admin sk-import-page">
+    {% include 'skill/_admin_nav.html' %}
+
+    <section class="sk-hero sk-hero-dash sk-import-hero">
+        <div class="sk-hero-copy">
+            <p>Data Import</p>
+            <h1>นำเข้าผลประเมิน</h1>
+            <p>อัปโหลดไฟล์ผลรอบนี้หรือคลังตำแหน่ง ระบบเก็บลงฐานข้อมูลแล้วแสดงผลจากรอบที่เลือก — ไม่ประเมินในหน้าเว็บ</p>
+            {% if c %}
+            <div class="sk-hero-meta">
+                <span class="sk-chip">กำลังดูรอบ {{ c.name }}</span>
+                <span class="sk-chip">รหัส {{ c.code }}</span>
+                {% if c.is_active %}<span class="sk-chip">ใช้แสดงผลทั้งแอป</span>{% endif %}
+            </div>
+            {% endif %}
+        </div>
+        <div class="sk-hero-actions">
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_import_template') }}"><i class="fas fa-download"></i> ดาวน์โหลดเทมเพลต</a>
+            {% if c %}
+            <a class="sk-btn" href="{{ url_for('skill_bp.admin_import_export', cycle_id=c.id) }}"><i class="fas fa-file-export"></i> ส่งออกรอบนี้</a>
+            {% if can_wipe %}
+            <button type="button" class="sk-btn-lite sk-btn-danger" data-sk-open="skImportClear"
+                    data-sk-title="ลบผลที่นำเข้าของรอบ {{ c.code }}"
+                    data-sk-code="{{ c.code }}"
+                    data-sk-action="{{ url_for('skill_bp.admin_cycle_clear', cycle_id=c.id) }}"
+                    data-sk-sub="จะลบผลประเมิน {{ st_sel.assessments or 0 }} แถว, แผน IDP {{ st_sel.idps or 0 }} แถว, ความพร้อม {{ st_sel.promotions or 0 }} แถว ของรอบนี้ — รายชื่อพนักงานและ JD ยังอยู่">
+                <i class="fas fa-trash-can" aria-hidden="true"></i> ลบผลที่นำเข้า
+            </button>
+            {% endif %}
+            {% endif %}
+        </div>
+    </section>
+
+    <div class="sk-import-steps">
+        <article><b>1</b><div><strong>เตรียมไฟล์</strong><p>ใช้เทมเพลตด้านบน หรือไฟล์ผลองค์กร (Individual Assessment / IDP Plan / Promotion Readiness) และไฟล์คลัง JD ถ้าต้องการอัปเดตตำแหน่ง</p></div></article>
+        <article><b>2</b><div><strong>กรอกโดยไม่ย้ายหัวคอลัมน์</strong><p>รหัสพนักงานคือคีย์จับคู่ Super App แถว SAMPLE / ตัวอย่าง / DEMO ระบบข้ามให้</p></div></article>
+        <article><b>3</b><div><strong>อัปโหลดแล้วตั้งชื่อรอบ</strong><p>สร้างรอบใหม่ หรือนำเข้าทับรอบที่มีอยู่ หลังนำเข้าอ่านจากฐานข้อมูลเท่านั้น</p></div></article>
+    </div>
+
+    <div class="sk-kpis">
+        <div class="sk-kpi"><b>{{ counts.cycle_people }}</b><span>คนในรอบนี้</span></div>
+        <div class="sk-kpi"><b>{{ counts.assessments }}</b><span>รายการผล</span></div>
+        <div class="sk-kpi"><b>{{ counts.idps }}</b><span>แผน IDP</span></div>
+        <div class="sk-kpi"><b>{{ counts.promotions }}</b><span>ความพร้อม</span></div>
+        <div class="sk-kpi"><b>{{ counts.linked }}</b><span>ผูก Super App</span></div>
+    </div>
+
+    <div class="sk-grid sk-import-grid">
+        <div class="sk-card sk-import-card">
+            <h2>อัปโหลดไฟล์</h2>
+            <p class="sk-sub">เลือกได้อย่างน้อยหนึ่งไฟล์ · รองรับ .xlsx / .xlsm ไม่เกิน 25 MB</p>
+            <form class="sk-import-form" method="post" action="{{ url_for('skill_bp.admin_import_upload') }}" enctype="multipart/form-data" data-sk-import>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="sk-field">
+                    <span class="sk-field-label">ไฟล์ผลรอบนี้</span>
+                    <label class="sk-file">
+                        <input type="file" name="file" accept=".xlsx,.xlsm">
+                        <span class="sk-file-btn"><i class="fas fa-paperclip"></i> เลือกไฟล์</span>
+                        <span class="sk-file-name">ยังไม่ได้เลือกไฟล์</span>
+                    </label>
+                    <span class="sk-field-hint">เทมเพลต Assessment / IDP / Promotion หรือไฟล์ Individual Assessment</span>
+                </div>
+                <div class="sk-field">
+                    <span class="sk-field-label">ไฟล์คลังตำแหน่ง <em>ถ้ามี</em></span>
+                    <label class="sk-file">
+                        <input type="file" name="jd_file" accept=".xlsx,.xlsm">
+                        <span class="sk-file-btn"><i class="fas fa-paperclip"></i> เลือกไฟล์</span>
+                        <span class="sk-file-name">ยังไม่ได้เลือกไฟล์</span>
+                    </label>
+                    <span class="sk-field-hint">JD Database / Employee Active / Matrix / JD Code Map</span>
+                </div>
+                <fieldset class="sk-import-mode">
+                    <legend>จะเก็บเข้ารอบไหน</legend>
+                    <div class="sk-import-radios">
+                        <label class="sk-choice-card">
+                            <input type="radio" name="mode" value="new" checked>
+                            <span><b>สร้างรอบใหม่</b><small>ตั้งชื่อรอบแล้วเก็บเป็นชุดใหม่</small></span>
+                        </label>
+                        <label class="sk-choice-card">
+                            <input type="radio" name="mode" value="existing" {{ 'disabled' if not cycles else '' }}>
+                            <span><b>นำเข้าทับรอบที่มีอยู่</b><small>เลือกจากรายการรอบด้านล่าง</small></span>
+                        </label>
+                    </div>
+                    <div class="sk-import-new" data-sk-import-new>
+                        <div class="sk-import-pair">
+                            <div class="sk-field">
+                                <label for="skCycleName">ชื่อรอบ</label>
+                                <input class="sk-input" id="skCycleName" name="cycle_name" placeholder="เช่น ประเมินกลางปี 2569" value="" autocomplete="off">
+                            </div>
+                            <div class="sk-field">
+                                <label for="skCycleCode">รหัสรอบ <em>ว่างได้</em></label>
+                                <input class="sk-input" id="skCycleCode" name="cycle_code" placeholder="เช่น FY2026-H1" value="" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sk-import-existing" data-sk-import-existing>
+                        <div class="sk-field">
+                            <label for="skImportCycle">เลือกรอบ</label>
+                            <select class="sk-select" id="skImportCycle" name="cycle_id" data-sk-import-cycle>
+                                {% for row in cycles %}
+                                <option value="{{ row.id }}" data-name="{{ row.name }}" data-code="{{ row.code }}" {{ 'selected' if c and row.id==c.id else '' }}>{{ row.code }} — {{ row.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <label class="sk-choice">
+                            <input type="checkbox" name="replace" value="1"> ล้างผลเดิมของรอบนั้นแล้วใส่ชุดใหม่ทั้งก้อน
+                        </label>
+                    </div>
+                </fieldset>
+                <p class="sk-import-error" data-sk-import-error role="alert" hidden></p>
+                <button class="sk-btn" type="submit"><i class="fas fa-file-import" aria-hidden="true"></i> นำเข้าไฟล์</button>
+            </form>
+        </div>
+
+        <div class="sk-card sk-import-card">
+            <h2>รอบที่อยู่ในระบบ</h2>
+            <p class="sk-sub">คลิกเพื่อดูรายคน · ปุ่มแสดงรอบนี้จะใช้รอบนั้นทั้งแอป</p>
+            <div class="sk-cycle-list">
+                {% for row in cycles %}
+                {% set st = cycle_stats.get(row.id, {}) %}
+                <article class="sk-cycle {{ 'is-on' if c and row.id==c.id else '' }} {{ 'is-active' if row.is_active else '' }}">
+                    <a class="sk-cycle-main" href="{{ url_for('skill_bp.admin_import', cycle_id=row.id) }}">
+                        <b>{{ row.name }}</b>
+                        <small>{{ row.code }} · คน {{ st.people or 0 }} · ผล {{ st.assessments or 0 }} · IDP {{ st.idps or 0 }}{% if row.is_active %} · กำลังใช้{% endif %}</small>
+                    </a>
+                    <div class="sk-cycle-actions">
+                        {% if not row.is_active %}
+                        <form method="post" action="{{ url_for('skill_bp.admin_cycle_activate', cycle_id=row.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="sk-btn-lite" type="submit">ใช้แสดงผล</button>
+                        </form>
+                        {% endif %}
+                        {% if (st.assessments or 0) + (st.idps or 0) + (st.promotions or 0) > 0 %}
+                        <button type="button" class="sk-btn-lite sk-btn-danger" data-sk-open="skImportClear"
+                                data-sk-title="ลบผลที่นำเข้าของรอบ {{ row.code }}"
+                                data-sk-code="{{ row.code }}"
+                                data-sk-action="{{ url_for('skill_bp.admin_cycle_clear', cycle_id=row.id) }}"
+                                data-sk-sub="จะลบผลประเมิน {{ st.assessments or 0 }} แถว, แผน IDP {{ st.idps or 0 }} แถว, ความพร้อม {{ st.promotions or 0 }} แถว — รายชื่อพนักงานและ JD ยังอยู่">
+                            ลบผล
+                        </button>
+                        {% endif %}
+                        <button type="button" class="sk-btn-lite sk-btn-danger" data-sk-open="skImportDel"
+                                data-sk-title="ลบรอบ {{ row.code }} ทั้งก้อน"
+                                data-sk-code="{{ row.code }}"
+                                data-sk-action="{{ url_for('skill_bp.admin_cycle_delete', cycle_id=row.id) }}"
+                                data-sk-sub="ลบรอบพร้อมผล {{ st.assessments or 0 }} แถว, IDP {{ st.idps or 0 }}, ความพร้อม {{ st.promotions or 0 }} — กู้คืนไม่ได้">
+                            ลบรอบ
+                        </button>
+                    </div>
+                </article>
+                {% else %}
+                <p class="sk-sub">ยังไม่มีรอบ — อัปโหลดไฟล์ด้านซ้ายเพื่อสร้างรอบแรก</p>
+                {% endfor %}
+            </div>
+
+            <details class="sk-folder-import">
+                <summary>นำเข้าจากโฟลเดอร์บนเซิร์ฟเวอร์</summary>
+                <p class="sk-sub">อ่านไฟล์ใน <code>{{ folder_path }}</code></p>
+                {% if folder_files %}
+                <ul class="sk-import-files">{% for name in folder_files %}<li>{{ name }}</li>{% endfor %}</ul>
+                {% else %}
+                <p class="sk-sub">ยังไม่พบไฟล์ .xlsx ในโฟลเดอร์นี้</p>
+                {% endif %}
+                <form method="post" action="{{ url_for('skill_bp.admin_import_folder') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="sk-check"><input type="checkbox" name="replace" value="1"> ล้างผลรอบปัจจุบันแล้วใส่ชุดจากโฟลเดอร์</label>
+                    <button class="sk-btn-lite" type="submit">นำเข้าจากโฟลเดอร์</button>
+                </form>
+            </details>
+        </div>
+    </div>
+
+    {% if source_qa %}
+    <div class="sk-card" style="margin-top:12px">
+        <h2>ตรวจยอดเทียบไฟล์ต้นทางบนเซิร์ฟเวอร์</h2>
+        <p class="sk-sub">เทียบจำนวนในฐานกับไฟล์องค์กรชุดล่าสุดในโฟลเดอร์ — ชีตคู่มือ / พิมพ์ / สูตรคำนวณไม่ได้นำเข้า</p>
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead><tr><th>รายการ</th><th>ในระบบ</th><th>ในไฟล์ต้นทาง</th><th>สถานะ</th></tr></thead>
+            <tbody>
+            {% set qa_label = {
+                'jds': 'ใบกำหนดตำแหน่ง (JD)',
+                'employees': 'พนักงาน Active',
+                'assessed_people': 'คนที่มีผลประเมิน',
+                'assessments': 'แถวผลรายข้อ',
+                'promotions': 'แถวความพร้อมเลื่อนตำแหน่ง'
+            } %}
+            {% for row in source_qa.checks %}
+            <tr>
+                <td>{{ qa_label.get(row.key, row.key) }}</td>
+                <td>{{ row.have }}</td>
+                <td>{{ row.expect }}</td>
+                <td class="{{ 'sk-qa-ok' if row.ok else 'sk-qa-miss' }}">{{ 'ครบ' if row.ok else 'ยังไม่ครบ' }}</td>
+            </tr>
+            {% endfor %}
+            <tr>
+                <td>แผน IDP (เปิดอยู่ / ทั้งหมด)</td>
+                <td>{{ source_qa.have.open_idps }} / {{ source_qa.have.idps }}</td>
+                <td>ตามรายการที่มีในรอบ</td>
+                <td class="sk-qa-ok">นำเข้าแล้ว</td>
+            </tr>
+            <tr>
+                <td>แผนที่สายงาน / หน่วย</td>
+                <td>{{ source_qa.have.org_codes }}</td>
+                <td>JD Code Map</td>
+                <td class="{{ 'sk-qa-ok' if source_qa.have.org_codes else 'sk-qa-miss' }}">{{ 'มี' if source_qa.have.org_codes else 'ยังไม่มี' }}</td>
+            </tr>
+            </tbody>
+        </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="sk-card" style="margin-top:12px">
+        <h2>รายคนในรอบ {{ c.name if c else '—' }}</h2>
+        <p class="sk-sub">ชื่อ แผนก JL มาจาก Super App · แก้ผลรายคนได้ที่หน้า พนักงาน → รายคน หรือนำเข้าไฟล์ชุดใหม่ทับรอบ</p>
+        <form class="sk-toolbar sk-filter-bar" method="get">
+            {% if c %}<input type="hidden" name="cycle_id" value="{{ c.id }}">{% endif %}
+            <input class="sk-input" name="q" value="{{ q }}" placeholder="ค้นหารหัส / ชื่อ / แผนก">
+            <button class="sk-btn-lite" type="submit">ค้นหา</button>
+        </form>
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead>
+                <tr>
+                    <th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>JL</th><th>หน่วย</th><th>Track</th><th>JD</th><th>รายการผล</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for e in people %}
+            <tr>
+                <td>{{ e.employee_code }}</td>
+                <td>{{ e.live_name }}</td>
+                <td>{{ e.live_department or '—' }}</td>
+                <td>{{ e.live_jl or '—' }}</td>
+                <td>{{ e.unit_code or '—' }}</td>
+                <td>{{ e.track or '—' }}</td>
+                <td>{{ e.jd_code or '—' }}</td>
+                <td>{{ assess_n.get(e.id, 0) }}</td>
+                <td class="sk-row-actions">
+                    <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_person', emp_id=e.id, **qs) }}">ดูผล</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9">ยังไม่มีข้อมูลคนในรอบนี้ — อัปโหลดไฟล์หรือดาวน์โหลดเทมเพลตเพื่อเริ่ม</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% include 'skill/_pager.html' %}
+    </div>
+
+    {% if c and c.id %}
+    <div class="sk-card sk-danger-zone" style="margin-top:12px">
+        <div class="sk-card-head">
+            <div>
+                <h2>ลบข้อมูลที่นำเข้าจาก Excel</h2>
+                <p class="sk-sub">รอบ <b>{{ c.code }}</b> — {{ c.name }}{% if c.is_active %} · กำลังใช้แสดงผลทั้งแอป{% endif %}</p>
+            </div>
+        </div>
+        <ul class="sk-wipe-list">
+            <li>ลบ <b>{{ st_sel.assessments or 0 }}</b> แถวผลประเมิน · <b>{{ st_sel.idps or 0 }}</b> แผน IDP · <b>{{ st_sel.promotions or 0 }}</b> แถวความพร้อม</li>
+            <li>รายชื่อพนักงาน บัญชี Super App และคลัง JD <b>ไม่ถูกลบ</b> — ล้างเฉพาะผลของรอบนี้</li>
+            <li>กู้คืนได้ด้วยการนำเข้าไฟล์ชุดเดิมอีกครั้ง หรือส่งออกไว้ก่อนที่ปุ่มด้านบน</li>
+        </ul>
+        <div class="sk-hero-actions" style="margin-top:12px">
+            <button type="button" class="sk-btn-lite sk-btn-danger" {{ 'disabled' if not can_wipe else '' }}
+                    data-sk-open="skImportClear"
+                    data-sk-title="ลบผลที่นำเข้าของรอบ {{ c.code }}"
+                    data-sk-code="{{ c.code }}"
+                    data-sk-action="{{ url_for('skill_bp.admin_cycle_clear', cycle_id=c.id) }}"
+                    data-sk-sub="จะลบผลประเมิน {{ st_sel.assessments or 0 }} แถว, แผน IDP {{ st_sel.idps or 0 }} แถว, ความพร้อม {{ st_sel.promotions or 0 }} แถว ของรอบนี้ — รายชื่อพนักงานและ JD ยังอยู่">
+                <i class="fas fa-eraser" aria-hidden="true"></i> ล้างผลในรอบนี้ทั้งหมด
+            </button>
+            <button type="button" class="sk-btn-lite sk-btn-danger" data-sk-open="skImportDel"
+                    data-sk-title="ลบรอบ {{ c.code }} ทั้งก้อน"
+                    data-sk-code="{{ c.code }}"
+                    data-sk-action="{{ url_for('skill_bp.admin_cycle_delete', cycle_id=c.id) }}"
+                    data-sk-sub="ลบรอบ {{ c.name }} พร้อมผลทั้งหมด — ถ้ารอบนี้กำลังใช้ ระบบจะสลับไปรอบอื่นให้">
+                <i class="fas fa-trash-can" aria-hidden="true"></i> ลบรอบนี้ออกจากระบบ
+            </button>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% call f.modal('skImportClear', 'ลบผลที่นำเข้าจาก Excel', '#', submit='ลบผลทั้งหมด', danger=true, sub='พิมพ์รหัสรอบให้ตรงทุกตัวอักษร') %}
+    <input type="hidden" name="require_ack" value="1">
+    {{ f.confirm_code(c.code if c else '', 'พิมพ์รหัสรอบเพื่อยืนยัน') }}
+    {{ f.check('ack', 'ฉันเข้าใจว่าผลประเมิน IDP และความพร้อมของรอบนี้จะถูกลบถาวร (กู้คืนด้วยการนำเข้าไฟล์ใหม่เท่านั้น)') }}
+    <p class="sk-edit-note">รายชื่อพนักงานและคลัง JD ไม่ถูกลบ</p>
+{% endcall %}
+{% call f.modal('skImportDel', 'ลบรอบทั้งก้อน', '#', submit='ลบรอบถาวร', danger=true, sub='ลบรอบพร้อมผลที่นำเข้าทั้งหมด — กู้คืนไม่ได้') %}
+    <input type="hidden" name="require_ack" value="1">
+    {{ f.confirm_code(c.code if c else '', 'พิมพ์รหัสรอบเพื่อยืนยัน') }}
+    {{ f.check('ack', 'ฉันเข้าใจว่าจะลบรอบนี้ออกจากระบบถาวร พร้อมผลประเมิน IDP และความพร้อมทั้งหมด') }}
+{% endcall %}
+{% endblock %}

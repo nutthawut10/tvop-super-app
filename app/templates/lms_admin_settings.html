@@ -1,0 +1,854 @@
+{% extends "base.html" %}
+{% block title %}LMS Settings{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+<style>
+    .ac-section {
+        margin-bottom: 32px;
+    }
+
+    .ac-section-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 20px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--lms-border);
+    }
+
+    .ac-section-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.1rem;
+        color: #fff;
+        flex-shrink: 0;
+    }
+
+    .ac-section-title {
+        font-weight: 700;
+        font-size: 1.05rem;
+        color: var(--lms-text);
+        margin: 0;
+    }
+
+    .ac-section-desc {
+        font-size: 0.8rem;
+        color: var(--lms-text-muted);
+        margin: 2px 0 0;
+    }
+
+    .ac-toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 0;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+        gap: 16px;
+    }
+
+    .ac-toggle-row:last-child {
+        border-bottom: none;
+    }
+
+    .ac-toggle-info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .ac-toggle-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.85rem;
+        flex-shrink: 0;
+    }
+
+    .ac-toggle-label {
+        font-weight: 600;
+        font-size: 0.9rem;
+        color: var(--lms-text);
+    }
+
+    .ac-toggle-desc {
+        font-size: 0.78rem;
+        color: var(--lms-text-muted);
+        margin-top: 1px;
+    }
+
+    .ac-switch {
+        position: relative;
+        width: 48px;
+        height: 26px;
+        flex-shrink: 0;
+    }
+
+    .ac-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+
+    .ac-switch .slider {
+        position: absolute;
+        cursor: pointer;
+        inset: 0;
+        background: #cbd5e1;
+        border-radius: 26px;
+        transition: 0.3s;
+    }
+
+    .ac-switch .slider::before {
+        content: '';
+        position: absolute;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #fff;
+        left: 3px;
+        bottom: 3px;
+        transition: 0.3s;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .ac-switch input:checked+.slider {
+        background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    }
+
+    .ac-switch input:checked+.slider::before {
+        transform: translateX(22px);
+    }
+
+    .ac-sub-settings {
+        background: #f8fafc;
+        border-radius: 12px;
+        padding: 16px 20px;
+        margin-top: 8px;
+        border: 1px solid rgba(0, 0, 0, 0.04);
+    }
+
+    body.dark-mode .ac-sub-settings {
+        background: #0f172a;
+        border-color: #334155;
+    }
+
+    body.dark-mode .ac-toggle-row {
+        border-bottom-color: rgba(255, 255, 255, 0.04);
+    }
+
+    /* Master toggle */
+    .ac-master-bar {
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        border-radius: 16px;
+        padding: 20px 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 28px;
+        color: #fff;
+        box-shadow: 0 4px 20px rgba(99, 102, 241, 0.25);
+    }
+
+    .ac-master-bar h5 {
+        font-weight: 700;
+        margin: 0;
+        font-size: 1rem;
+    }
+
+    .ac-master-bar p {
+        margin: 4px 0 0;
+        font-size: 0.82rem;
+        opacity: 0.8;
+    }
+
+    .ac-master-switch .slider {
+        background: rgba(255, 255, 255, 0.3) !important;
+    }
+
+    .ac-master-switch input:checked+.slider {
+        background: rgba(255, 255, 255, 0.5) !important;
+    }
+
+    /* Active count badge */
+    .ac-active-count {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 14px;
+        border-radius: 50px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        background: rgba(99, 102, 241, 0.08);
+        color: var(--lms-primary);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-shield-alt"></i>Anti-Cheat Settings</h1>
+                <p class="lms-page-subtitle">จัดการระบบป้องกันการโกงทั้งหมด — เปิด/ปิดแต่ละฟีเจอร์ได้อย่างอิสระ</p>
+            </div>
+            <div class="lms-page-actions">
+                <span class="ac-active-count" id="activeCount">
+                    <i class="fas fa-check-circle"></i>
+                    <span id="activeNum">0</span>/13 เปิดใช้งาน
+                </span>
+            </div>
+        </div>
+
+        <div class="cac-global-banner lms-animate-in">
+            <div class="cac-global-banner-icon"><i class="fas fa-layer-group"></i></div>
+            <div>
+                <strong>ค่าเริ่มต้นระบบ (Global)</strong>
+                <p>การตั้งค่าด้านล่างใช้กับทุกหลักสูตรที่ไม่ได้กำหนดเอง — สามารถตั้งค่าแยกรายหลักสูตรได้ที่หน้า <a href="{{ url_for('lms_bp.admin_courses') }}">จัดการหลักสูตร</a> → ปุ่ม Anti-Cheat</p>
+                {% if courses_with_custom %}
+                <div class="cac-global-banner-list">
+                    {% for c in courses_with_custom %}
+                    <span class="cac-global-banner-chip">
+                        {{ c.title }}
+                        {% if c.ac_mode == 'off' %}(ปิด){% else %}(กำหนดเอง){% endif %}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <form method="POST" id="settingsForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <!-- Master Toggle -->
+            <div class="ac-master-bar">
+                <div>
+                    <h5><i class="fas fa-power-off me-2"></i>เปิด/ปิดทั้งหมด</h5>
+                    <p>สลับเปิดหรือปิดระบบป้องกันทั้งหมดพร้อมกัน</p>
+                </div>
+                <label class="ac-switch ac-master-switch">
+                    <input type="checkbox" id="masterToggle" onchange="toggleAll(this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="row g-4">
+                <!-- ═══════════════════════════════════════════ -->
+                <!-- 🔒 Focus & Session Control -->
+                <!-- ═══════════════════════════════════════════ -->
+                <div class="col-lg-6">
+                    <div class="lms-card">
+                        <div class="lms-card-body">
+                            <div class="ac-section-header">
+                                <div class="ac-section-icon"
+                                    style="background:linear-gradient(135deg,#6366f1,#818cf8);">
+                                    <i class="fas fa-eye"></i>
+                                </div>
+                                <div>
+                                    <div class="ac-section-title">Focus & Session Control</div>
+                                    <div class="ac-section-desc">ควบคุมการโฟกัสและเซสชันของผู้เรียน</div>
+                                </div>
+                            </div>
+
+                            <!-- Tab Switch Detection -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(99,102,241,0.08);color:#6366f1;">
+                                        <i class="fas fa-window-restore"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">ตรวจจับการสลับแท็บ</div>
+                                        <div class="ac-toggle-desc">หยุดวิดีโอเมื่อผู้เรียนสลับแท็บหรือหน้าต่าง</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_tab_switch" value="true" class="ac-chk" {% if
+                                        settings.ac_tab_switch=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- Multi-Tab Lock -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(239,68,68,0.08);color:#ef4444;">
+                                        <i class="fas fa-clone"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">ล็อคหลายแท็บ</div>
+                                        <div class="ac-toggle-desc">ป้องกันการเปิดบทเรียนเดียวกันหลายแท็บพร้อมกัน</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_multi_tab" value="true" class="ac-chk" {% if
+                                        settings.ac_multi_tab=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- Idle Detection -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(245,158,11,0.08);color:#f59e0b;">
+                                        <i class="fas fa-moon"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">ตรวจจับ Idle</div>
+                                        <div class="ac-toggle-desc">หยุดวิดีโอเมื่อไม่มีกิจกรรมจากผู้เรียน</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_idle_detection" value="true" class="ac-chk"
+                                        id="idleToggle" {% if settings.ac_idle_detection=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="ac-sub-settings" id="idleSubSettings"
+                                style="{% if settings.ac_idle_detection != 'true' %}display:none{% endif %}">
+                                <label class="form-label fw-semibold" style="font-size:0.85rem;">Idle Timeout
+                                    (นาที)</label>
+                                <input type="number" class="form-control form-control-sm" name="ac_idle_timeout"
+                                    value="{{ settings.ac_idle_timeout }}" min="1" max="60"
+                                    style="max-width:120px;border-radius:10px;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════ -->
+                <!-- 🧮 Verification -->
+                <!-- ═══════════════════════════════════════════ -->
+                <div class="col-lg-6">
+                    <div class="lms-card">
+                        <div class="lms-card-body">
+                            <div class="ac-section-header">
+                                <div class="ac-section-icon"
+                                    style="background:linear-gradient(135deg,#10b981,#34d399);">
+                                    <i class="fas fa-calculator"></i>
+                                </div>
+                                <div>
+                                    <div class="ac-section-title">Verification & Completion</div>
+                                    <div class="ac-section-desc">การยืนยันตัวตนและเงื่อนไขจบบทเรียน</div>
+                                </div>
+                            </div>
+
+                            <!-- Math Verification -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(16,185,129,0.08);color:#10b981;">
+                                        <i class="fas fa-shield-alt"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">Popup คณิตศาสตร์</div>
+                                        <div class="ac-toggle-desc">Popup ถามคำถามคณิตศาสตร์เพื่อยืนยันว่าดูอยู่</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="verify_enabled" value="true" class="ac-chk"
+                                        id="verifyToggle" {% if settings.verify_enabled=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="ac-sub-settings" id="verifySubSettings"
+                                style="{% if settings.verify_enabled != 'true' %}display:none{% endif %}">
+                                <div class="row g-3">
+                                    <div class="col-6">
+                                        <label class="form-label fw-semibold"
+                                            style="font-size:0.85rem;">จำนวนรอบ</label>
+                                        <input type="number" class="form-control form-control-sm" name="verify_rounds"
+                                            value="{{ settings.verify_rounds }}" min="1" max="20"
+                                            style="border-radius:10px;">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label fw-semibold" style="font-size:0.85rem;">Timeout
+                                            (วินาที)</label>
+                                        <input type="number" class="form-control form-control-sm" name="verify_timeout"
+                                            value="{{ settings.verify_timeout }}" min="10" max="300"
+                                            style="border-radius:10px;">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label fw-semibold" style="font-size:0.85rem;">Interval Min
+                                            (นาที)</label>
+                                        <input type="number" class="form-control form-control-sm"
+                                            name="verify_interval_min" value="{{ settings.verify_interval_min }}"
+                                            min="1" max="60" style="border-radius:10px;">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label fw-semibold" style="font-size:0.85rem;">Interval Max
+                                            (นาที)</label>
+                                        <input type="number" class="form-control form-control-sm"
+                                            name="verify_interval_max" value="{{ settings.verify_interval_max }}"
+                                            min="1" max="60" style="border-radius:10px;">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Auto Complete -->
+                            <div class="ac-toggle-row" style="border-bottom:none;">
+                                <div style="width:100%;">
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <div class="ac-toggle-icon"
+                                            style="background:rgba(16,185,129,0.08);color:#10b981;">
+                                            <i class="fas fa-check-circle"></i>
+                                        </div>
+                                        <div>
+                                            <div class="ac-toggle-label">Auto-Complete</div>
+                                            <div class="ac-toggle-desc">จบบทเรียนอัตโนมัติเมื่อผู้เรียนดูถึง % ที่กำหนด
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="mt-2">
+                                        <input type="range" class="form-range" name="auto_complete_percent"
+                                            id="autoCompleteRange" value="{{ settings.auto_complete_percent }}" min="30"
+                                            max="100" step="5"
+                                            oninput="document.getElementById('acVal').textContent = this.value + '%'">
+                                        <div class="text-center fw-bold fs-5" style="color:#6366f1;" id="acVal">{{
+                                            settings.auto_complete_percent }}%</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════ -->
+                <!-- 🎬 Video Controls -->
+                <!-- ═══════════════════════════════════════════ -->
+                <div class="col-lg-6">
+                    <div class="lms-card">
+                        <div class="lms-card-body">
+                            <div class="ac-section-header">
+                                <div class="ac-section-icon"
+                                    style="background:linear-gradient(135deg,#f59e0b,#fbbf24);">
+                                    <i class="fas fa-film"></i>
+                                </div>
+                                <div>
+                                    <div class="ac-section-title">Video Controls</div>
+                                    <div class="ac-section-desc">ควบคุมการเล่นวิดีโอของผู้เรียน</div>
+                                </div>
+                            </div>
+
+                            <!-- Anti-Skip -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(245,158,11,0.08);color:#f59e0b;">
+                                        <i class="fas fa-forward"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">ป้องกันการกรอข้ามไปข้างหน้า</div>
+                                        <div class="ac-toggle-desc">ไม่อนุญาตให้กรอไปเกินจุดที่ดูแล้ว</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_anti_skip" value="true" class="ac-chk" {% if
+                                        settings.ac_anti_skip=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- Playback Rate Lock -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(245,158,11,0.08);color:#f59e0b;">
+                                        <i class="fas fa-tachometer-alt"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">ล็อคความเร็ว 1x</div>
+                                        <div class="ac-toggle-desc">บังคับความเร็วเล่นวิดีโอ 1x เท่านั้น</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_rate_lock" value="true" class="ac-chk" {% if
+                                        settings.ac_rate_lock=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- PiP Block -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(245,158,11,0.08);color:#f59e0b;">
+                                        <i class="fas fa-external-link-alt"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">บล็อค Picture-in-Picture</div>
+                                        <div class="ac-toggle-desc">ป้องกันการเปิดวิดีโอแบบ PiP</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_pip_block" value="true" class="ac-chk" {% if
+                                        settings.ac_pip_block=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- Sequential Lesson Lock / allow skip -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(245,158,11,0.08);color:#f59e0b;">
+                                        <i class="fas fa-list-ol"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">บังคับเรียนตามลำดับ (ค่าเริ่มต้นทั้งระบบ)</div>
+                                        <div class="ac-toggle-desc">เปิด = ต้องจบบทก่อนถึงจะเปิดบทถัดไป · ปิด = ผู้เรียนข้ามไปบทอื่นได้ · ตั้งค่ารายหลักสูตรได้ที่แก้ไขหลักสูตร</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_sequential_lessons" value="true" class="ac-chk" {%
+                                        if settings.ac_sequential_lessons=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══════════════════════════════════════════ -->
+                <!-- 🛡️ Content Protection -->
+                <!-- ═══════════════════════════════════════════ -->
+                <div class="col-lg-6">
+                    <div class="lms-card">
+                        <div class="lms-card-body">
+                            <div class="ac-section-header">
+                                <div class="ac-section-icon"
+                                    style="background:linear-gradient(135deg,#ef4444,#f87171);">
+                                    <i class="fas fa-lock"></i>
+                                </div>
+                                <div>
+                                    <div class="ac-section-title">Content Protection</div>
+                                    <div class="ac-section-desc">ป้องกันการคัดลอกและบันทึกเนื้อหา</div>
+                                </div>
+                            </div>
+
+                            <!-- DevTools Block -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(239,68,68,0.08);color:#ef4444;">
+                                        <i class="fas fa-code"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">บล็อค DevTools</div>
+                                        <div class="ac-toggle-desc">บล็อคปุ่ม F12 และ Inspect Element</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_devtools_block" value="true" class="ac-chk" {% if
+                                        settings.ac_devtools_block=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- Context Menu Block -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(239,68,68,0.08);color:#ef4444;">
+                                        <i class="fas fa-mouse-pointer"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">บล็อคคลิกขวา</div>
+                                        <div class="ac-toggle-desc">ปิด Context Menu (คลิกขวา) บนหน้าเว็บ</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_context_block" value="true" class="ac-chk" {% if
+                                        settings.ac_context_block=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- Clipboard Block -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(239,68,68,0.08);color:#ef4444;">
+                                        <i class="fas fa-clipboard"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">บล็อค Copy/Cut</div>
+                                        <div class="ac-toggle-desc">ป้องกันการคัดลอกข้อความจากหน้าเว็บ</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_clipboard_block" value="true" class="ac-chk" {% if
+                                        settings.ac_clipboard_block=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- Print Block -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(239,68,68,0.08);color:#ef4444;">
+                                        <i class="fas fa-print"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">บล็อคการพิมพ์</div>
+                                        <div class="ac-toggle-desc">ป้องกันการสั่งพิมพ์หน้าเว็บ (Ctrl+P)</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_print_block" value="true" class="ac-chk" {% if
+                                        settings.ac_print_block=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- Watermark -->
+                            <div class="ac-toggle-row">
+                                <div class="ac-toggle-info">
+                                    <div class="ac-toggle-icon" style="background:rgba(239,68,68,0.08);color:#ef4444;">
+                                        <i class="fas fa-fingerprint"></i>
+                                    </div>
+                                    <div>
+                                        <div class="ac-toggle-label">ลายน้ำ Watermark</div>
+                                        <div class="ac-toggle-desc">แสดงชื่อ-รหัสพนักงานบนวิดีโอ</div>
+                                    </div>
+                                </div>
+                                <label class="ac-switch">
+                                    <input type="checkbox" name="ac_watermark" value="true" class="ac-chk" {% if
+                                        settings.ac_watermark=='true' %}checked{% endif %}>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- บทเรียนลิงก์ภายนอก -->
+            <div class="lms-card mt-4">
+                <div class="lms-card-body">
+                    <div class="ac-section-header">
+                        <div class="ac-section-icon"
+                            style="background:linear-gradient(135deg,#0ea5e9,#6366f1);">
+                            <i class="fas fa-external-link-alt"></i>
+                        </div>
+                        <div>
+                            <div class="ac-section-title">บทเรียนลิงก์ภายนอก</div>
+                            <div class="ac-section-desc">อ่านในหน้า LMS (iframe) หรือแท็บใหม่ พร้อมวัดเวลาและตรวจสถานะการอ่าน</div>
+                        </div>
+                    </div>
+
+                    {% if link_readiness %}
+                    <div class="link-readiness {% if link_readiness.complete %}is-complete{% endif %}">
+                        <div class="link-readiness-head">
+                            <div>
+                                <strong>สถานะระบบลิงก์ภายนอก</strong>
+                                <span>{{ link_readiness.ready }}/{{ link_readiness.total }} รายการพร้อมใช้</span>
+                            </div>
+                            <span class="link-readiness-badge">
+                                {% if link_readiness.complete %}<i class="fas fa-check-circle"></i> ครบแล้ว
+                                {% else %}<i class="fas fa-exclamation-circle"></i> ยังไม่ครบ{% endif %}
+                            </span>
+                        </div>
+                        <ul class="link-readiness-list">
+                            {% for c in link_readiness.checks %}
+                            <li class="{% if c.ok %}ok{% else %}miss{% endif %}">
+                                <i class="fas {% if c.ok %}fa-check{% else %}fa-minus{% endif %}"></i>
+                                {{ c.label }}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    <div class="ac-toggle-row">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(14,165,233,0.08);color:#0284c7;">
+                                <i class="fas fa-stopwatch"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">นับเวลาหลังเปิด/อ่าน</div>
+                                <div class="ac-toggle-desc">ถ้าปิด จะจบบทเมื่อกดเปิดเนื้อหาเท่านั้น (ยังบันทึกว่าเข้าไปแล้ว)</div>
+                            </div>
+                        </div>
+                        <label class="ac-switch">
+                            <input type="checkbox" name="link_track_enabled" value="true" {% if settings.link_track_enabled=='true' %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="ac-toggle-row">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(99,102,241,0.08);color:#6366f1;">
+                                <i class="fas fa-mouse-pointer"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">ต้องเปิดเนื้อหาก่อนจบ</div>
+                                <div class="ac-toggle-desc">ไม่จบบทจนกว่าจะเริ่มอ่านในหน้า หรือเปิดแท็บใหม่จากหน้า LMS</div>
+                            </div>
+                        </div>
+                        <label class="ac-switch">
+                            <input type="checkbox" name="link_require_open" value="true" {% if settings.link_require_open=='true' %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="ac-toggle-row">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(99,102,241,0.1);color:#4f46e5;">
+                                <i class="fas fa-window-maximize"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">อ่านในหน้า LMS (iframe)</div>
+                                <div class="ac-toggle-desc">ฝังเนื้อหาภายนอกในเครื่องเล่นบทเรียน — ทันสมัยและวัดผลได้ชัดขึ้น</div>
+                            </div>
+                        </div>
+                        <label class="ac-switch">
+                            <input type="checkbox" name="link_iframe_enabled" value="true" {% if settings.link_iframe_enabled|default('true')=='true' %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="ac-toggle-row">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(236,72,153,0.08);color:#db2777;">
+                                <i class="fas fa-exchange-alt"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">สลับแท็บใหม่อัตโนมัติเมื่อฝังไม่ได้</div>
+                                <div class="ac-toggle-desc">เช่น Google Sites / Facebook ที่บล็อก iframe — ระบบเปลี่ยนโหมดและนับเวลาต่อให้</div>
+                            </div>
+                        </div>
+                        <label class="ac-switch">
+                            <input type="checkbox" name="link_iframe_auto_fallback" value="true" {% if settings.link_iframe_auto_fallback|default('true')=='true' %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="ac-toggle-row">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(16,185,129,0.08);color:#059669;">
+                                <i class="fas fa-user-check"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">หยุดนับเมื่อออกจากหน้า LMS (โหมดฝัง)</div>
+                                <div class="ac-toggle-desc">ในโหมด iframe นับเฉพาะตอนแท็บ LMS อยู่ด้านหน้า — ลดการปล่อยเปิดทิ้งไว้</div>
+                            </div>
+                        </div>
+                        <label class="ac-switch">
+                            <input type="checkbox" name="link_require_presence" value="true" {% if settings.link_require_presence|default('true')=='true' %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="ac-toggle-row">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(16,185,129,0.08);color:#059669;">
+                                <i class="fas fa-window-restore"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">นับเวลาขณะอ่านแท็บนอก</div>
+                                <div class="ac-toggle-desc">ใช้กับโหมดแท็บใหม่: นับต่อเนื่องแม้สลับไปอ่านเนื้อหาภายนอก (แนะนำ)</div>
+                            </div>
+                        </div>
+                        <label class="ac-switch">
+                            <input type="checkbox" name="link_count_while_away" value="true" {% if settings.link_count_while_away=='true' %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="ac-toggle-row">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(245,158,11,0.08);color:#d97706;">
+                                <i class="fas fa-hourglass-half"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">ใช้ความยาวบทเรียนเป็นเกณฑ์</div>
+                                <div class="ac-toggle-desc">ถ้าเปิด จะใช้ (นาทีของบท × 60) เป็นเวลาขั้นต่ำ เมื่อบทนั้นไม่ได้กำหนดเอง</div>
+                            </div>
+                        </div>
+                        <label class="ac-switch">
+                            <input type="checkbox" name="link_use_lesson_duration" value="true" {% if settings.link_use_lesson_duration=='true' %}checked{% endif %}>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="ac-toggle-row">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(100,116,139,0.1);color:#475569;">
+                                <i class="fas fa-clock"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">เวลาขั้นต่ำหลังเปิด (วินาที)</div>
+                                <div class="ac-toggle-desc">ค่าเริ่มต้นทั้งระบบ เช่น 120 = 2 นาที — กำหนดรายบทได้ที่หน้าแก้ไขบทเรียน</div>
+                            </div>
+                        </div>
+                        <input type="number" name="link_min_seconds" class="form-control" min="10" max="7200" step="10"
+                            value="{{ settings.link_min_seconds or 120 }}" style="max-width:120px;">
+                    </div>
+
+                    <div class="ac-toggle-row" style="border-bottom:none;">
+                        <div class="ac-toggle-info">
+                            <div class="ac-toggle-icon" style="background:rgba(148,163,184,0.15);color:#64748b;">
+                                <i class="fas fa-pause-circle"></i>
+                            </div>
+                            <div>
+                                <div class="ac-toggle-label">หยุดนับเมื่อไม่ใช้งาน (โหมดฝัง, วินาที)</div>
+                                <div class="ac-toggle-desc">ไม่มีเมาส์/คีย์บอร์ดบนหน้า LMS นานเกินค่านี้ จะหยุดนับชั่วคราว (30–600)</div>
+                            </div>
+                        </div>
+                        <input type="number" name="link_idle_pause_seconds" class="form-control" min="30" max="600" step="10"
+                            value="{{ settings.link_idle_pause_seconds or 90 }}" style="max-width:120px;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Save Button -->
+            <div class="text-end mt-4">
+                <button type="submit" class="lms-btn-primary px-5 py-2" style="font-size:0.95rem;">
+                    <i class="fas fa-save me-2"></i>บันทึกการตั้งค่า
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+// Master toggle: toggle all checkboxes
+    function toggleAll(checked) {
+        document.querySelectorAll('.ac-chk').forEach(cb => {
+            cb.checked = checked;
+            cb.dispatchEvent(new Event('change'));
+        });
+        updateCount();
+    }
+
+    // Update active count
+    function updateCount() {
+        const total = document.querySelectorAll('.ac-chk').length;
+        const active = document.querySelectorAll('.ac-chk:checked').length;
+        document.getElementById('activeNum').textContent = active;
+        document.getElementById('masterToggle').checked = active === total;
+        // indeterminate state
+        document.getElementById('masterToggle').indeterminate = active > 0 && active < total;
+    }
+
+    // Sub-settings visibility
+    document.getElementById('verifyToggle').addEventListener('change', function () {
+        document.getElementById('verifySubSettings').style.display = this.checked ? '' : 'none';
+    });
+    document.getElementById('idleToggle').addEventListener('change', function () {
+        document.getElementById('idleSubSettings').style.display = this.checked ? '' : 'none';
+    });
+
+    // Listen to all toggles for count update
+    document.querySelectorAll('.ac-chk').forEach(cb => {
+        cb.addEventListener('change', updateCount);
+    });
+
+    // Init
+    updateCount();
+</script>
+{% endblock %}

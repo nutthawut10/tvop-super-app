@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}ดูอย่างเดียว — {{ course.title }} — LMS{% endblock %}
+
+{% block content %}
+<div class="lms-hero">
+    <div class="lms-hero-content">
+        <span class="badge bg-info text-dark mb-2"><i class="fas fa-eye me-1"></i>โหมดดูอย่างเดียว (preview)</span>
+        <h1 class="lms-hero-title lms-text-clamp-2">{{ course.title }}</h1>
+        <p class="lms-hero-subtitle">{{ course.short_description or 'แสดงโครงร่างหลักสูตรแบบอ่านอย่างเดียว — ความคืบหน้าและใบประกาศไม่ถูกนับจากหน้านี้' }}</p>
+        {% include "lms_user_nav.html" %}
+    </div>
+</div>
+
+<div class="lms-page pb-5">
+    <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
+        <div class="card-body">
+            {% if course.description %}
+            <h2 class="h5 fw-semibold mb-3">รายละเอียด</h2>
+            <div class="course-desc" style="white-space: pre-wrap;">{{ course.description }}</div>
+            {% else %}
+            <p class="text-muted mb-0">ไม่มีคำอธิบายเพิ่มเติม</p>
+            {% endif %}
+            <dl class="row mb-0 mt-4 pt-3 border-top small">
+                <dt class="col-sm-4 text-muted">ความยาก</dt>
+                <dd class="col-sm-8">{{ course.difficulty or '—' }}</dd>
+                <dt class="col-sm-4 text-muted">ประมาณชั่วโมงเรียน</dt>
+                <dd class="col-sm-8">{{ course.display_estimated_hours or '—' }}</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0"><i class="fas fa-stream me-2"></i>รายการบทเรียน</h2>
+        <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="btn btn-outline-primary btn-sm">
+            เข้าหลักสูตรจริง
+        </a>
+    </div>
+
+    {% if lessons %}
+    <div class="list-group shadow-sm" style="border-radius: 12px; overflow: hidden;">
+        {% for lesson in lessons %}
+        <div class="list-group-item py-3 d-flex justify-content-between align-items-start gap-3">
+            {% if lesson.display_thumbnail_url %}
+            <img loading="lazy" decoding="async" src="{{ lesson.display_thumbnail_url|lms_media_url }}" alt="" style="width:72px;height:42px;object-fit:cover;border-radius:8px;flex-shrink:0;">
+            {% endif %}
+            <div class="flex-grow-1">
+                <span class="badge rounded-pill bg-light text-muted me-2">{{ loop.index }}</span>
+                <strong>{{ lesson.title }}</strong>
+                {% if lesson.is_preview %}<span class="badge bg-success ms-1">เปิดใน preview</span>{% endif %}
+                <div class="small text-muted mt-1">
+                    ประเภท: {{ lesson.content_type|default('video') }}
+                    {% if lesson.duration_minutes %} · {{ lesson.duration_minutes }} นาที{% endif %}
+                </div>
+            </div>
+            <span class="text-muted small"><i class="fas fa-lock-open text-secondary"></i> ไม่เล่นวิดีโอที่นี่</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+        <p class="mb-0">หลักสูตรนี้ยังไม่มีบทเรียนในโครงร่าง</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% set d = doc %}
+<article class="jd-doc" aria-label="ใบกำหนดหน้าที่งาน">
+    <div class="jd-banner title">ใบกำหนดหน้าที่งาน / JOB DESCRIPTION (JD)</div>
+    <div class="jd-banner company">{{ d.company }}</div>
+    <div class="jd-banner code">{{ d.title_bar }}</div>
+
+    <div class="jd-banner section">1. ข้อมูลตำแหน่งงาน / Position Information</div>
+    <table class="jd-kv">
+        {% for label, value in d.info_rows %}
+        <tr><th>{{ label }}</th><td>{{ value or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+
+    <div class="jd-banner section">2. วัตถุประสงค์ของตำแหน่ง / Job Purpose</div>
+    <div class="jd-block">{{ d.purpose or '—' }}</div>
+
+    <div class="jd-banner section">3. หน้าที่และความรับผิดชอบหลัก / Key Duties &amp; KRA</div>
+    <div class="jd-banner sub">หน้าที่หลัก / Key Duties</div>
+    <div class="jd-block">
+        {% if d.duties %}
+        <ol>{% for item in d.duties %}<li>{{ item }}</li>{% endfor %}</ol>
+        {% else %}{{ d.duties_raw or '—' }}{% endif %}
+    </div>
+    <div class="jd-banner sub">ตัวชี้วัดผลงานหลัก / KRA</div>
+    <div class="jd-block">{{ d.kra or '—' }}</div>
+
+    <div class="jd-banner section">4. ขอบเขตความรับผิดชอบ / Responsibility Scope</div>
+    <table class="jd-kv">
+        {% for label, value in d.scope_rows %}
+        <tr><th>{{ label }}</th><td>{{ value or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+
+    <div class="jd-banner section">5. สภาพการปฏิบัติงาน / Working Conditions</div>
+    <table class="jd-kv">
+        {% for label, value in d.work_rows %}
+        <tr><th>{{ label }}</th><td>{{ value or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+
+    <div class="jd-banner section">6. อำนาจหน้าที่ / Authority</div>
+    <table class="jd-kv">
+        {% for label, value in d.auth_rows %}
+        <tr><th>{{ label }}</th><td>{{ value or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+
+    <div class="jd-banner section">7. คุณสมบัติ / Qualifications</div>
+    <table class="jd-kv">
+        {% for label, value in d.qual_rows %}
+        <tr><th>{{ label }}</th><td>{{ value or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+
+    <div class="jd-banner section">8. สมรรถนะที่ต้องการ / Required Competencies</div>
+    {% for heading, text in d.comp_text %}
+    <div class="jd-banner sub">{{ heading }}</div>
+    <div class="jd-block" style="white-space:pre-wrap">{{ text or '—' }}</div>
+    {% endfor %}
+    {% if d.grouped %}
+    <div class="jd-banner sub">Skill Matrix ตามตำแหน่ง</div>
+    <table class="jd-kv">
+        {% for cat, rows in d.grouped.items() %}
+        <tr>
+            <th>{{ cat }}</th>
+            <td>{% for x in rows %}{{ x.competency.name }} — ระดับ {{ x.required_level }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    <div class="jd-banner section">9. การประสานงาน / Coordination</div>
+    <table class="jd-kv">
+        {% for label, value in d.coord_rows %}
+        <tr><th>{{ label }}</th><td>{{ value or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+
+    <div class="jd-banner section">10. ความท้าทาย / Challenges</div>
+    <table class="jd-kv">
+        {% for label, value in d.challenge_rows %}
+        <tr><th>{{ label }}</th><td>{{ value or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+
+    <div class="jd-banner section">11. สถานะเอกสาร / Document Status</div>
+    <table class="jd-kv">
+        {% for label, value in d.meta_rows %}
+        <tr><th>{{ label }}</th><td>{{ value or '—' }}</td></tr>
+        {% endfor %}
+    </table>
+</article>

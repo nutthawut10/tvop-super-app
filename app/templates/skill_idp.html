@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ _('page.skill_idp') }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app">
+    {% include 'skill/_empty_import.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+    {% include 'skill/_unmatched.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>Individual Development Plan</p>
+            <h1>{% if view_employee %}แผนพัฒนาของ {{ view_employee.live_name }}{% else %}แผนพัฒนาของฉัน{% endif %}</h1>
+            <p>รายการ Gap, วิธีพัฒนา และผลการติดตามจาก Excel{% if view_employee %} · {{ view_employee.live_department or '—' }} · {{ view_employee.live_jl or '—' }}{% endif %}</p>
+            {% include 'skill/_excel_diff.html' %}
+        </div>
+        {% if view_employee %}
+        <div class="sk-hero-actions">
+            <a class="sk-btn-ghost{% if idp_view != 'all' %} is-on{% endif %}" href="{{ url_for('skill_bp.my_idp', view='focus', **qs) }}">เฉพาะที่ต้องทำ</a>
+            <a class="sk-btn-ghost{% if idp_view == 'all' %} is-on{% endif %}" href="{{ url_for('skill_bp.my_idp', view='all', **qs) }}">ทั้งหมด</a>
+        </div>
+        {% endif %}
+    </section>
+    {% if not items %}
+    {% if view_employee %}
+    <div class="sk-empty"><i class="fas fa-list-check"></i>
+        <p>{% if idp_view == 'focus' %}ไม่มีรายการที่ต้องพัฒนา — ผ่านมาตรฐานแล้ว{% else %}ยังไม่มีแผน IDP ในรอบนี้{% endif %}</p>
+        {% if idp_view != 'all' %}<p><a class="sk-btn-lite" href="{{ url_for('skill_bp.my_idp', view='all', **qs) }}">ดูรายการทั้งหมด</a></p>{% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="sk-card">
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead>
+                <tr><th>สมรรถนะ</th><th>Req</th><th>Act</th><th>Gap</th><th>แผน / วิธี</th><th>กำหนด</th><th>สถานะ</th><th>ติดตามผล</th></tr>
+            </thead>
+            <tbody>
+            {% for i in items %}
+            <tr>
+                <td>{{ i.competency.name }}<div class="sk-sub" style="margin:4px 0 0">{{ priority_th.get(i.priority, i.priority) }}</div></td>
+                <td>{{ i.required_level or '—' }}</td>
+                <td>{{ i.actual_level if i.actual_level is not none else '—' }}</td>
+                <td>{{ i.gap if i.gap is not none else '—' }}</td>
+                <td>
+                    {{ i.action_text or '—' }}
+                    <div class="sk-sub" style="margin:4px 0 0">{{ i.learning_method or '' }}{% if i.owner_name %} · ผู้รับผิดชอบ {{ i.owner_name }}{% endif %}</div>
+                </td>
+                <td>{{ i.due_date.strftime('%d/%m/%Y') if i.due_date else '—' }}</td>
+                <td>{{ status_th.get(i.status, i.status) }}</td>
+                <td>{{ i.follow_up or '—' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

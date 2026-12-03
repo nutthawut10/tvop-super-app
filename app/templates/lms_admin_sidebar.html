@@ -1,0 +1,202 @@
+{# LMS Admin Sidebar — grouped, collapsible navigation #}
+{% set ep = request.endpoint or '' %}
+
+{% set eps_courses = [
+    'lms_bp.admin_courses', 'lms_bp.admin_create_course', 'lms_bp.admin_edit_course',
+    'lms_bp.admin_course_anti_cheat', 'lms_bp.admin_lessons', 'lms_bp.admin_quizzes',
+    'lms_bp.admin_create_quiz', 'lms_bp.admin_course_versions', 'lms_bp.admin_clone_course',
+    'lms_bp.admin_archive_course', 'lms_bp.admin_create_lesson_quiz', 'lms_bp.admin_update_quiz_settings',
+    'lms_bp.admin_add_question', 'lms_bp.admin_edit_question', 'lms_bp.admin_import_bank_questions',
+    'lms_bp.admin_migrate_quiz_to_bank', 'lms_bp.admin_migrate_course_questions_to_bank'
+] %}
+{% set eps_content = eps_courses + [
+    'lms_bp.admin_categories', 'lms_bp.admin_learning_paths', 'lms_bp.admin_question_bank'
+] %}
+{% set eps_learners = [
+    'lms_bp.admin_enrollments', 'lms_bp.admin_assign_page', 'lms_bp.admin_bulk_assign',
+    'lms_bp.admin_user_progress'
+] %}
+{% set eps_reports = [
+    'lms_bp.admin_compliance', 'lms_bp.admin_anticheat_report', 'lms_bp.admin_quiz_analytics',
+    'lms_bp.admin_skill_radar', 'lms_bp.admin_lms_audit_log'
+] %}
+{% set eps_system = [
+    'lms_bp.admin_badges', 'lms_bp.admin_lms_user_roles', 'lms_bp.admin_notifications',
+    'lms_bp.admin_settings'
+] %}
+
+<nav class="lms-admin-sidebar" id="lmsAdminSidebar">
+    <div class="lms-sidebar-brand">
+        <a href="{{ url_for('lms_bp.admin_dashboard') }}" class="lms-sidebar-brand-link">
+            <h5>LMS Admin</h5>
+            <small>จัดการการเรียนรู้</small>
+        </a>
+    </div>
+
+    <ul class="lms-sidebar-nav">
+        <li>
+            <a href="{{ url_for('lms_bp.admin_dashboard') }}"
+                class="lms-sidebar-link lms-sidebar-link--top {{ 'active' if ep == 'lms_bp.admin_dashboard' }}">
+                <i class="fas fa-chart-pie"></i>ภาพรวม
+            </a>
+        </li>
+
+        <li class="lms-nav-group {{ 'is-open' if ep in eps_content }}" data-group="content">
+            <button type="button" class="lms-nav-group-toggle" aria-expanded="{{ 'true' if ep in eps_content else 'false' }}">
+                <span class="lms-nav-group-label"><i class="fas fa-book-open"></i>เนื้อหา</span>
+                <i class="fas fa-chevron-down lms-nav-chevron" aria-hidden="true"></i>
+            </button>
+            <ul class="lms-nav-group-items">
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_courses') }}"
+                        class="lms-sidebar-link {{ 'active' if ep in eps_courses }}">
+                        <i class="fas fa-graduation-cap"></i>หลักสูตร
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_categories') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_categories' }}">
+                        <i class="fas fa-tags"></i>หมวดหมู่
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_learning_paths') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_learning_paths' }}">
+                        <i class="fas fa-route"></i>Learning Path
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_question_bank') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_question_bank' }}">
+                        <i class="fas fa-database"></i>คลังคำถาม
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li class="lms-nav-group {{ 'is-open' if ep in eps_learners }}" data-group="learners">
+            <button type="button" class="lms-nav-group-toggle" aria-expanded="{{ 'true' if ep in eps_learners else 'false' }}">
+                <span class="lms-nav-group-label"><i class="fas fa-users"></i>ผู้เรียน</span>
+                <i class="fas fa-chevron-down lms-nav-chevron" aria-hidden="true"></i>
+            </button>
+            <ul class="lms-nav-group-items">
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_enrollments') }}"
+                        class="lms-sidebar-link {{ 'active' if ep in ['lms_bp.admin_enrollments', 'lms_bp.admin_user_progress'] }}">
+                        <i class="fas fa-id-card"></i>ลงทะเบียน
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_assign_page') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_assign_page' }}">
+                        <i class="fas fa-user-plus"></i>มอบหมาย
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_bulk_assign') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_bulk_assign' }}">
+                        <i class="fas fa-file-import"></i>Import CSV
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li class="lms-nav-group {{ 'is-open' if ep in eps_reports }}" data-group="reports">
+            <button type="button" class="lms-nav-group-toggle" aria-expanded="{{ 'true' if ep in eps_reports else 'false' }}">
+                <span class="lms-nav-group-label"><i class="fas fa-chart-line"></i>รายงาน</span>
+                <i class="fas fa-chevron-down lms-nav-chevron" aria-hidden="true"></i>
+            </button>
+            <ul class="lms-nav-group-items">
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_compliance') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_compliance' }}">
+                        <i class="fas fa-clipboard-check"></i>Compliance HR
+                    </a>
+                </li>
+                {% if current_user.has_lms_access %}
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_anticheat_report') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_anticheat_report' }}">
+                        <i class="fas fa-shield-virus"></i>Anti-Cheat
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_quiz_analytics') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_quiz_analytics' }}">
+                        <i class="fas fa-chart-bar"></i>วิเคราะห์ Quiz
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_skill_radar') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_skill_radar' }}">
+                        <i class="fas fa-crosshairs"></i>ทักษะ
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_lms_audit_log') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_lms_audit_log' }}">
+                        <i class="fas fa-history"></i>Audit Log
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </li>
+
+        <li class="lms-nav-group {{ 'is-open' if ep in eps_system }}" data-group="system">
+            <button type="button" class="lms-nav-group-toggle" aria-expanded="{{ 'true' if ep in eps_system else 'false' }}">
+                <span class="lms-nav-group-label"><i class="fas fa-cog"></i>ระบบ</span>
+                <i class="fas fa-chevron-down lms-nav-chevron" aria-hidden="true"></i>
+            </button>
+            <ul class="lms-nav-group-items">
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_badges') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_badges' }}">
+                        <i class="fas fa-medal"></i>Badge
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_lms_user_roles') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_lms_user_roles' }}">
+                        <i class="fas fa-user-shield"></i>บทบาท LMS
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_notifications') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_notifications' }}">
+                        <i class="fas fa-bell"></i>แจ้งเตือน
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('lms_bp.admin_settings') }}"
+                        class="lms-sidebar-link {{ 'active' if ep == 'lms_bp.admin_settings' }}">
+                        <i class="fas fa-sliders-h"></i>ตั้งค่า Anti-Cheat
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li class="lms-sidebar-divider"></li>
+
+        <li class="lms-sidebar-footer-links">
+            <a href="{{ url_for('lms_bp.admin_export_enrollments') }}" class="lms-sidebar-link lms-sidebar-link--subtle">
+                <i class="fas fa-download"></i>Export CSV
+            </a>
+            <a href="{{ url_for('lms_bp.verify_certificate') }}" class="lms-sidebar-link lms-sidebar-link--subtle">
+                <i class="fas fa-certificate"></i>ตรวจใบประกาศ
+            </a>
+            <a href="{{ url_for('lms_bp.catalog') }}" class="lms-sidebar-link lms-sidebar-link--subtle" target="_blank" rel="noopener">
+                <i class="fas fa-external-link-alt"></i>ดูหน้าผู้เรียน
+            </a>
+            <a href="{{ url_for('admin.dashboard') }}" class="lms-sidebar-link lms-sidebar-link--subtle">
+                <i class="fas fa-arrow-left"></i>กลับ Portal
+            </a>
+        </li>
+    </ul>
+</nav>
+<div class="lms-sidebar-overlay" id="lmsSidebarOverlay"></div>
+<button type="button" class="lms-sidebar-toggle" id="lmsSidebarToggle" aria-label="เปิดเมนู">
+    <i class="fas fa-bars"></i>
+</button>
+<script>window.LMS_STATIC_BASE = window.LMS_STATIC_BASE || "{{ url_for('static', filename='') }}";</script>
+<script src="{{ url_for('static', filename='js/lms_image_upload.js') }}"></script>
+<script src="{{ url_for('static', filename='js/lms_admin.js') }}"></script>

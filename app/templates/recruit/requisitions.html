@@ -1,0 +1,152 @@
+{% extends "recruit/base.html" %}
+{% block rc_class %}{% if view == 'kanban' %}is-cards{% endif %}{% endblock %}
+{% block rc %}
+<header class="rc-top">
+    <div>
+        <p class="rc-kicker">{{ rc_company }} · Job Requisitions</p>
+        <h1>จัดการอัตรากำลังและใบขออัตรา</h1>
+        <p class="rc-note">ติดตามตำแหน่งที่เปิดรับ อัตราว่าง อายุใบขอ และสถานะ SLA</p>
+    </div>
+    <div class="rc-actions">
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.export', kind='requisitions') }}"><i class="fas fa-file-excel"></i> Export Excel</a>
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.careers_public') }}" target="_blank" rel="noopener">หน้าประกาศภายนอก</a>
+        <a class="rc-btn rc-btn-primary" href="{{ url_for('recruit_bp.requisition_form') }}"><i class="fas fa-plus"></i> เปิดตำแหน่งใหม่</a>
+    </div>
+</header>
+<section class="rc-kpis">
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', status='เปิดรับ', view=view) }}"><i class="fas fa-file-lines"></i><div><span>ตำแหน่งเปิดรับ</span><b>{{ metrics.open_positions }}</b><small>กำลังสรรหา</small></div></a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', view=view) }}"><i class="fas fa-user-group"></i><div><span>อัตราว่างคงเหลือ</span><b>{{ metrics.vacancies }}</b><small>เป้าหมาย {{ metrics.total_target_headcount }} อัตรา</small></div></a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', status='รับครบ', view=view) }}"><i class="fas fa-circle-check"></i><div><span>รับเข้าแล้ว</span><b>{{ metrics.hired }}</b><small>ปิดแล้ว {{ metrics.filled_positions }} ตำแหน่ง</small></div></a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', status='เกินกำหนด', view=view) }}"><i class="fas fa-clock"></i><div><span>เกินกำหนด</span><b>{{ metrics.overdue }}</b><small>ต้องเร่งติดตาม</small></div></a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', status='เสี่ยง', view=view) }}"><i class="fas fa-triangle-exclamation"></i><div><span>ใกล้ครบกำหนด</span><b>{{ metrics.at_risk }}</b><small>อยู่ในช่วงเตือน SLA</small></div></a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', status='เปิดรับ', view=view) }}"><i class="fas fa-bullseye"></i><div><span>ตามเกณฑ์ SLA</span><b>{{ metrics.sla }}%</b><small>ตามแผน {{ metrics.on_track }} ตำแหน่ง</small></div></a>
+</section>
+<form class="rc-filters rc-req-filters" method="get">
+    <input class="rc-input" name="q" value="{{ q }}" placeholder="ค้นหาตำแหน่งหรือเลขที่ใบขอ...">
+    <select class="rc-select" name="dept"><option value="">ทุกแผนก</option>{% for d in depts %}<option {% if dept==d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+    <select class="rc-select" name="status">
+        <option value="">ทุกสถานะ</option>
+        {% for label in ['เปิดรับ','เสี่ยง','เกินกำหนด','รับครบ','ปิด'] %}<option {% if status==label %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select class="rc-select" name="jl"><option value="">ทุกระดับ JL</option>{% for level in levels %}<option {% if jl==level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select>
+    <input type="hidden" name="view" value="{{ view }}">
+    <button class="rc-btn rc-btn-primary" type="submit"><i class="fas fa-magnifying-glass"></i> กรอง</button>
+    {% if q or dept or status or jl %}
+    <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.requisitions', view=view) }}">ล้าง</a>
+    {% endif %}
+    <a class="rc-btn {{ 'rc-btn-primary' if view != 'kanban' else 'rc-btn-ghost' }}" href="{{ url_for('recruit_bp.requisitions', view='table', q=q, dept=dept, status=status, jl=jl) }}"><i class="fas fa-list"></i> ตาราง</a>
+    <a class="rc-btn {{ 'rc-btn-primary' if view == 'kanban' else 'rc-btn-ghost' }}" href="{{ url_for('recruit_bp.requisitions', view='kanban', q=q, dept=dept, status=status, jl=jl) }}"><i class="fas fa-grip"></i> การ์ด</a>
+</form>
+{% set th_months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'] %}
+<div class="rc-table-wrap rc-card">
+    <table class="rc-table rc-req-table">
+        <thead><tr><th>ตำแหน่ง</th><th>แผนก</th><th>JL</th><th>อัตรา</th><th>ผู้สมัคร</th><th>เป้าหมาย</th><th>สถานะ</th><th></th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+        <tr>
+            <td class="rc-req-title">
+                <a href="{{ url_for('recruit_bp.pipeline', req=row.req.id) }}">{{ row.req.title }}</a>
+                <div class="rc-note">
+                    {{ row.req.req_no }} · {{ row.req.recruiter or 'Recruitment Team' }}
+                    {% if row.req.skill_jd %}
+                    · <a href="{{ url_for('skill_bp.jd_view', jd_id=row.req.skill_jd.id) }}" title="เปิดใบ JD {{ row.req.skill_jd.position }} ในแอป Skill Matrix" style="color:var(--rc-green-2);font-weight:600"><i class="fas fa-file-contract"></i> {{ row.req.skill_jd.jd_code }}</a>
+                    {% endif %}
+                </div>
+            </td>
+            <td>{{ row.req.department }}</td>
+            <td><span class="rc-pill muted">{{ row.req.jl or '—' }}</span></td>
+            <td class="rc-req-rate">
+                <b>{{ row.state.hired }}</b>/{{ row.req.vacancy }}
+                <div class="rc-h"><i style="width:{{ row.state.fill_pct }}%"></i></div>
+            </td>
+            <td>
+                <a href="{{ url_for('recruit_bp.candidates', req=row.req.id) }}" class="rc-people" style="text-decoration:none">
+                    {% for c in row.candidates[:3] %}<span class="rc-avatar" title="{{ c.full_name }}">{{ rc_initials(c.full_name) }}</span>{% endfor %}
+                    {% if row.candidates|length > 3 %}<span class="rc-avatar">+{{ row.candidates|length - 3 }}</span>{% endif %}
+                    {% if not row.candidates %}<span class="rc-note">ยังไม่มี</span>{% endif %}
+                </a>
+            </td>
+            <td class="rc-req-when">
+                {% if row.req.target_date %}<b>{{ row.req.target_date.day }} {{ th_months[row.req.target_date.month - 1] }}</b>{% else %}<b>—</b>{% endif %}
+                <small>{{ row.state.aging }} วัน</small>
+            </td>
+            <td><span class="rc-pill {{ row.state.tone }}">{{ row.state.label }}</span></td>
+            <td class="rc-col-act">
+                <div class="rc-row-actions">
+                    <a class="rc-btn rc-btn-ghost rc-icon-btn" href="{{ url_for('recruit_bp.pipeline', req=row.req.id) }}" title="Pipeline" aria-label="เปิด Pipeline"><i class="fas fa-table-columns"></i></a>
+                    <a class="rc-btn rc-btn-ghost rc-icon-btn" href="{{ url_for('recruit_bp.requisition_form', req_id=row.req.id) }}" title="แก้ไข" aria-label="แก้ไขตำแหน่ง"><i class="fas fa-pen"></i></a>
+                    {% if rc_is_recruiter and (row.req.approval_status or 'approved') == 'approved' and row.req.status != 'closed' and row.state.label != 'รับครบ' %}
+                        {% if row.req.apply_open and row.req.apply_token %}
+                        <button class="rc-btn rc-btn-ghost rc-icon-btn" type="button" title="คัดลอกลิงก์สมัคร" aria-label="คัดลอกลิงก์สมัคร" data-rc-copy="{{ url_for('recruit_bp.apply_public', token=row.req.apply_token, _external=True) }}"><i class="fas fa-link"></i></button>
+                        {% else %}
+                        <form method="post" action="{{ url_for('recruit_bp.requisition_apply_link', req_id=row.req.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="rc-btn rc-btn-ghost rc-icon-btn" name="action" value="open" type="submit" title="เปิดลิงก์สมัครภายนอก" aria-label="เปิดลิงก์สมัครภายนอก"><i class="fas fa-link"></i></button>
+                        </form>
+                        {% endif %}
+                    {% endif %}
+                    {% set ap = row.req.approval_status or 'approved' %}
+                    {% if ap in ('pending_manager', 'pending_owner') and (rc_is_owner or (ap == 'pending_manager' and rc_is_manager and rc_managed_dept == row.req.department)) %}
+                    <form method="post" action="{{ url_for('recruit_bp.requisition_approval', req_id=row.req.id) }}" class="rc-row-actions">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="rc-btn rc-btn-primary rc-btn-sm" name="action" value="approve" type="submit">อนุมัติ</button>
+                        <button class="rc-btn rc-btn-ghost rc-btn-sm" name="action" value="reject" type="submit">ตีกลับ</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">ไม่พบตำแหน่งตามเงื่อนไขที่เลือก</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="rc-cards">
+    {% for row in rows %}
+    <article class="rc-card rc-person-card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="rc-note" style="font-weight:700">{{ row.req.req_no }}</span>
+            <span class="rc-pill {{ row.state.tone }}">{{ row.state.label }}</span>
+        </div>
+        <h2 style="margin:4px 0 0">{{ row.req.title }}</h2>
+        <p class="rc-note">
+            {{ row.req.department }} · {{ row.req.jl }} · เปิดมา {{ row.state.aging }} วัน
+            {% if row.req.skill_jd %}
+            · <a href="{{ url_for('skill_bp.jd_view', jd_id=row.req.skill_jd.id) }}" style="color:var(--rc-green-2);font-weight:600">{{ row.req.skill_jd.jd_code }}</a>
+            {% endif %}
+        </p>
+        <div class="rc-h" style="margin:4px 0"><i style="width:{{ row.state.fill_pct }}%"></i></div>
+        <p class="rc-note">รับแล้ว <b>{{ row.state.hired }}/{{ row.req.vacancy }}</b> (ว่าง {{ row.state.open_slots }}) · ผู้สมัคร <b>{{ row.candidates|length }}</b> คน</p>
+        <div class="rc-actions" style="margin-top:auto;padding-top:6px">
+            <a class="rc-btn rc-btn-primary rc-btn-sm" href="{{ url_for('recruit_bp.pipeline', req=row.req.id) }}">Pipeline</a>
+            <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.requisition_form', req_id=row.req.id) }}">แก้ไข</a>
+            {% if rc_is_recruiter and (row.req.approval_status or 'approved') == 'approved' and row.req.status != 'closed' and row.state.label != 'รับครบ' %}
+                {% if row.req.apply_open and row.req.apply_token %}
+                <button class="rc-btn rc-btn-ghost rc-btn-sm" type="button" data-rc-copy="{{ url_for('recruit_bp.apply_public', token=row.req.apply_token, _external=True) }}">คัดลอกลิงก์</button>
+                {% else %}
+                <form method="post" action="{{ url_for('recruit_bp.requisition_apply_link', req_id=row.req.id) }}" style="margin:0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="rc-btn rc-btn-ghost rc-btn-sm" name="action" value="open" type="submit">เปิดลิงก์ภายนอก</button>
+                </form>
+                {% endif %}
+            {% endif %}
+            {% set ap = row.req.approval_status or 'approved' %}
+            {% if ap in ('pending_manager', 'pending_owner') and (rc_is_owner or (ap == 'pending_manager' and rc_is_manager and rc_managed_dept == row.req.department)) %}
+            <form method="post" action="{{ url_for('recruit_bp.requisition_approval', req_id=row.req.id) }}" style="margin:0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="rc-btn rc-btn-primary rc-btn-sm" name="action" value="approve" type="submit">อนุมัติ</button>
+            </form>
+            {% endif %}
+        </div>
+    </article>
+    {% endfor %}
+</div>
+<div class="rc-pager">
+    <span>แสดง {{ rows|length }} จาก {{ total }} ตำแหน่ง</span>
+    <span>
+        {% if page > 1 %}<a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.requisitions', page=page-1, q=q, dept=dept, status=status, jl=jl, view=view) }}">ก่อนหน้า</a>{% endif %}
+        {% if page < pages %}<a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.requisitions', page=page+1, q=q, dept=dept, status=status, jl=jl, view=view) }}">ถัดไป</a>{% endif %}
+    </span>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ _('page.skill_matrix') }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app">
+    {% include 'skill/_empty_import.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+    {% include 'skill/_unmatched.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>Individual Skill Matrix</p>
+            <h1>{% if view_employee %}{{ view_employee.live_name }}{% else %}ตารางสมรรถนะรายบุคคล{% endif %}</h1>
+            <p>เทียบระดับที่ตำแหน่งต้องการกับผลประเมินจริง{% if view_employee %} · รหัส {{ view_employee.employee_code }} · {{ view_employee.live_department or '—' }} · {{ view_employee.live_jl or '—' }}{% endif %}</p>
+            {% include 'skill/_excel_diff.html' %}
+        </div>
+        {% if view_employee %}
+        <a class="sk-btn" href="{{ url_for('skill_bp.print_assessment', emp_id=view_employee.id, **qs) }}"><i class="fas fa-print"></i> พิมพ์</a>
+        {% endif %}
+    </section>
+    {% if not dash %}
+    {% if data_ready and view_employee %}
+    <div class="sk-empty"><i class="fas fa-th"></i><p>ยังไม่มีรายการประเมินของรหัสนี้ในรอบ {{ cycle.name }}</p></div>
+    {% endif %}
+    {% else %}
+    {% for cat in ['Core','Leadership','Professional/Specialist','Functional'] %}
+    {% set rows = dash.rows|selectattr('category','equalto',cat)|list %}
+    {% if rows %}
+    <div class="sk-card" style="margin-bottom:12px">
+        <h2>{{ cat }}</h2>
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead><tr><th>สมรรถนะ</th><th>ประเภท</th><th>Required</th><th>Actual</th><th>Gap</th><th>หลักฐาน</th><th>สถานะ</th></tr></thead>
+            <tbody>
+            {% for i in rows %}
+            <tr>
+                <td>{{ i.name }}<div class="sk-sub" style="margin:4px 0 0">{{ i.behavior }}</div></td>
+                <td>{{ i.comp_type }}</td>
+                <td><span class="sk-level">{{ i.required or '—' }}</span></td>
+                <td><span class="sk-heat {{ i.tone }}">{{ i.actual if i.actual is not none else '—' }}</span></td>
+                <td>{{ i.gap if i.gap is not none else '—' }}</td>
+                <td>{% if i.evidence_index is not none %}{{ i.evidence_index }}{% else %}—{% endif %}{% if i.evidence_level %} / L{{ i.evidence_level }}{% endif %}{% if i.evidence %}<div class="sk-sub" style="margin:4px 0 0">{{ i.evidence }}</div>{% endif %}</td>
+                <td><span class="sk-tone {{ i.tone }}">{{ i.priority_th }}</span></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+<form method="get" class="rc-period" action="{{ request.path }}">
+    {% set period_dept = dept if dept is defined and dept else (dept_filter if dept_filter is defined else '') %}
+    {% if period_dept %}<input type="hidden" name="dept" value="{{ period_dept }}">{% endif %}
+    {% if status is defined and status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    {% if jl_filter is defined and jl_filter %}<input type="hidden" name="jl" value="{{ jl_filter }}">{% endif %}
+    <div class="rc-period-presets" role="group" aria-label="เลือกช่วงเวลา">
+        {% for key, label in period_choices %}
+        <button class="rc-chip {{ 'on' if period.key == key }}" type="submit" name="range" value="{{ key }}">{{ label }}</button>
+        {% endfor %}
+    </div>
+    <div class="rc-period-custom">
+        <label>จาก
+            <input class="rc-input" type="month" name="from" value="{{ period.from_ym }}" aria-label="เดือนเริ่ม">
+        </label>
+        <label>ถึง
+            <input class="rc-input" type="month" name="to" value="{{ period.to_ym }}" aria-label="เดือนสิ้นสุด">
+        </label>
+        <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit" name="range" value="custom">ดูช่วงนี้</button>
+    </div>
+    <p class="rc-note">{{ period.label }} · แต่ละแท่งคือหนึ่งเดือน แผนตามวันเป้าหมาย และรับเข้าตามวันที่รับจริง สามารถเลื่อนไปเดือนก่อนได้</p>
+</form>

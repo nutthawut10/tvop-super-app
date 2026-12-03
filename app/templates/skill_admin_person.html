@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% import 'skill/_forms.html' as f with context %}
+{% import 'skill/_emp_form.html' as ef %}
+{% block title %}ผล {{ view_employee.live_name }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set rec_opts = [('Pending', 'รอพิจารณา'), ('Recommended', 'เสนอชื่อ'), ('Not Recommended', 'ไม่เสนอ'), ('Approved', 'เห็นชอบ'), ('Deferred', 'เลื่อนพิจารณา')] %}
+{% set idp_status_opts = [('Open', 'เปิดอยู่'), ('In Progress', 'กำลังดำเนินการ'), ('Closed', 'ปิดแล้ว')] %}
+{% set review_opts = [('Draft', 'ร่าง'), ('Submitted', 'ส่งแล้ว'), ('Reviewed', 'ตรวจแล้ว'), ('Imported', 'จาก Excel')] %}
+{% set method_opts = ['On-the-job', 'Coaching', 'Classroom', 'E-learning', 'Project', 'Job Rotation', 'Self-study'] %}
+<div class="sk-app sk-admin sk-assess">
+    {% include 'skill/_admin_nav.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+    {% set e = dash.employee %}
+    {% set s = dash.summary %}
+    {% set p = dash.promotion %}
+    <section class="sk-hero sk-hero-person">
+        <div class="sk-identity">
+            <div class="sk-avatar sk-avatar-lg" aria-hidden="true">{{ (e.live_name or '?')[:1] }}</div>
+            <div>
+                <p>Individual Result</p>
+                <h1>{{ e.live_name }}{% if not e.is_active %} <span class="sk-chip">ปิดใช้งาน</span>{% endif %}</h1>
+                <div class="sk-hero-meta">
+                    <span class="sk-chip">{{ e.employee_code }}</span>
+                    <span class="sk-chip">{{ e.live_position or '—' }}</span>
+                    <span class="sk-chip">{{ e.live_department or '—' }}</span>
+                    <span class="sk-chip">{{ e.live_jl or '—' }}{% if e.track %} · {{ e.track }}{% endif %}</span>
+                    {% if e.jd_code %}{% if dash.jd %}<a class="sk-chip" href="{{ url_for('skill_bp.jd_view', jd_id=dash.jd.id) }}" style="text-decoration:none">{{ e.jd_code }}</a>{% else %}<span class="sk-chip" title="ไม่พบ JD นี้ในคลัง">{{ e.jd_code }} ?</span>{% endif %}{% endif %}
+                    {% if e.user_id %}<span class="sk-chip" title="ชื่อ / แผนก / ตำแหน่ง / JL อ่านจากบัญชีผู้ใช้ระบบหลัก"><i class="fas fa-id-badge" aria-hidden="true"></i> ตัวตนจากระบบหลัก</span>{% else %}<span class="sk-chip" title="ยังไม่ผูกบัญชีระบบหลัก — ใช้ค่าที่กรอก/นำเข้า"><i class="fas fa-file-pen" aria-hidden="true"></i> ยังไม่ผูกบัญชี</span>{% endif %}
+                </div>
+                {% include 'skill/_excel_diff.html' %}
+            </div>
+        </div>
+        <div class="sk-hero-actions">
+            <button type="button" class="sk-btn-ghost" data-sk-open="skEmpEdit"><i class="fas fa-user-pen" aria-hidden="true"></i> แก้ข้อมูล</button>
+            {% if e.user_id and e.excel_mismatches %}
+            <form method="post" action="{{ url_for('skill_bp.admin_person_sync', emp_id=e.id, **qs) }}" class="sk-inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="sk-btn-ghost" title="คัดลอก ชื่อ / ตำแหน่ง / JL / แผนก จากระบบหลักทับข้อมูลใน Skill"><i class="fas fa-arrows-rotate" aria-hidden="true"></i> ซิงก์จากระบบหลัก</button>
+            </form>
+            {% endif %}
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.print_assessment', emp_id=e.id, **qs) }}"><i class="fas fa-print" aria-hidden="true"></i> พิมพ์</a>
+            <a class="sk-btn" href="{{ url_for('skill_bp.admin_people', **qs) }}">กลับรายชื่อ</a>
+        </div>
+    </section>
+    <div class="sk-kpis" id="skKpis">
+        <button type="button" class="sk-kpi is-on" data-sk-filter="all"><b data-sk-sum="total">{{ s.total }}</b><span>สมรรถนะ</span></button>
+        <button type="button" class="sk-kpi pass" data-sk-filter="pass"><b data-sk-sum="pass">{{ s.pass }}</b><span>ผ่าน</span></button>
+        <button type="button" class="sk-kpi develop" data-sk-filter="gap"><b data-sk-sum="develop">{{ s.develop }}</b><span>Gap</span></button>
+        <button type="button" class="sk-kpi critical" data-sk-filter="critical"><b data-sk-sum="critical">{{ s.critical }}</b><span>Critical</span></button>
+        <div class="sk-kpi"><b data-sk-sum="achievement">{{ s.achievement }}%</b><span>Achievement</span></div>
+    </div>
+
+    <div class="sk-promo-strip">
+        {% if p %}
+        <div class="sk-promo-stat">
+            <span>ความพร้อม</span>
+            <b class="sk-tone {{ readiness_tone.get(p.system_readiness, 'pending') }}" data-sk-readiness>{{ readiness_th.get(p.system_readiness, p.system_readiness or '—') }}</b>
+        </div>
+        <div class="sk-promo-stat">
+            <span>Critical / พัฒนา</span>
+            <b><span data-sk-promo-critical>{{ p.critical_gaps or 0 }}</span> · <span data-sk-promo-develop>{{ p.development_gaps or 0 }}</span></b>
+        </div>
+        <div class="sk-promo-stat">
+            <span>Tenure</span>
+            <b>{{ '%.1f'|format(p.role_tenure_years) if p.role_tenure_years is not none else '—' }} ปี</b>
+        </div>
+        <div class="sk-promo-stat">
+            <span>Rating</span>
+            <b>{{ p.weighted_rating if p.weighted_rating is not none else '—' }}{% if p.rating_confidence %} <small>{{ p.rating_confidence }}</small>{% endif %}</b>
+        </div>
+        <div class="sk-promo-stat">
+            <span>Talent</span>
+            <b>{{ p.talent_indicator or '—' }}</b>
+        </div>
+        <div class="sk-promo-stat sk-promo-stat-wide">
+            <span>หัวหน้า / กรรมการ</span>
+            <b>{{ dict(rec_opts).get(p.manager_recommendation, p.manager_recommendation or 'รอพิจารณา') }} · {{ dict(rec_opts).get(p.committee_decision, p.committee_decision or 'รอพิจารณา') }}</b>
+        </div>
+        <div class="sk-promo-actions">
+            <button type="button" class="sk-btn-lite" data-sk-open="skPromoEdit"
+                    data-sk-action="{{ url_for('skill_bp.api_save_promotion', pid=p.id) }}"
+                    data-sk-fill='{{ {"role_tenure_years": p.role_tenure_years, "weighted_rating": p.weighted_rating, "rating_years": p.rating_years, "rating_confidence": p.rating_confidence or "", "talent_indicator": p.talent_indicator or "", "target_position": p.target_position or "", "target_jl": p.target_jl or "", "manager_recommendation": p.manager_recommendation or "Pending", "committee_decision": p.committee_decision or "Pending", "effective_date": p.effective_date.isoformat() if p.effective_date else "", "comments": p.comments or "", "system_readiness": ""}|skfill }}'>
+                <i class="fas fa-pen" aria-hidden="true"></i> แก้ความพร้อม</button>
+            {{ f.post_btn(url_for('skill_bp.api_recompute_promotion', pid=p.id), 'คำนวณใหม่', icon='fa-rotate') }}
+        </div>
+        {% else %}
+        <div class="sk-promo-stat sk-promo-stat-wide"><span>ความพร้อมเลื่อนตำแหน่ง</span><b>ยังไม่มีแถวในรอบนี้</b></div>
+        <div class="sk-promo-actions">
+            <button type="button" class="sk-btn-lite" data-sk-open="skPromoEdit" data-sk-title="เพิ่มความพร้อมเลื่อนตำแหน่ง" data-sk-action="{{ url_for('skill_bp.api_create_promotion') }}"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มความพร้อม</button>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="sk-card sk-score-card" id="skScoreCard">
+        <div class="sk-card-head">
+            <div>
+                <h2>ผลประเมินรอบ {{ cycle.name }}</h2>
+                <p class="sk-sub">เปลี่ยนคะแนน Actual ในตารางได้ทันที — Gap สถานะ IDP และความพร้อมจะคำนวณใหม่อัตโนมัติ · กดการ์ดด้านบนเพื่อกรองแถว</p>
+            </div>
+            <div class="sk-card-head-actions">
+                {% if e.jd_code %}
+                {{ f.post_btn(url_for('skill_bp.admin_person_generate', emp_id=e.id), 'เติมแถวจาก JD ' ~ e.jd_code, icon='fa-wand-magic-sparkles', hidden_fields={'overwrite': '0', 'cycle': cycle.id}) }}
+                {% endif %}
+                <button type="button" class="sk-btn-lite" data-sk-open="skAssessNew"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มสมรรถนะ</button>
+            </div>
+        </div>
+        <div class="sk-table-wrap">
+            <table class="sk-table sk-score">
+                <colgroup>
+                    <col class="sk-col-comp">
+                    <col class="sk-col-num">
+                    <col class="sk-col-num">
+                    <col class="sk-col-num">
+                    <col class="sk-col-status">
+                    <col class="sk-col-idp">
+                    <col class="sk-col-act">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th scope="col">สมรรถนะ</th>
+                        <th class="num" scope="col">Req</th>
+                        <th class="num" scope="col">Actual</th>
+                        <th class="num" scope="col">Gap</th>
+                        <th scope="col">สถานะ</th>
+                        <th scope="col">แผน IDP</th>
+                        <th class="sk-col-act" scope="col">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% set ns = namespace(cat='') %}
+                {% for i in dash.rows %}
+                {% if i.category != ns.cat %}
+                {% set ns.cat = i.category %}
+                <tr class="sk-cat-row"><td colspan="7">{{ i.category or 'อื่น ๆ' }}</td></tr>
+                {% endif %}
+                <tr data-tone="{{ i.tone }}" data-aid="{{ i.id }}">
+                    <td>
+                        <div class="sk-comp-name">{{ i.name }}</div>
+                        {% if i.behavior %}<div class="sk-comp-desc" title="{{ i.behavior }}">{{ i.behavior }}</div>{% endif %}
+                    </td>
+                    <td class="num"><span class="sk-lvl" data-sk-cell="required">{{ i.required if i.required is not none else '—' }}</span></td>
+                    <td class="num">
+                        <select class="sk-score-pick" data-sk-score="actual_level" data-url="{{ url_for('skill_bp.api_save_assessment', aid=i.id) }}" aria-label="คะแนน Actual ของ {{ i.name }}">
+                            <option value="" {{ 'selected' if i.actual is none else '' }}>—</option>
+                            {% for n in range(1, 6) %}<option value="{{ n }}" {{ 'selected' if i.actual == n else '' }}>{{ n }}</option>{% endfor %}
+                        </select>
+                    </td>
+                    <td class="num"><span class="sk-gap {{ i.tone }}" data-sk-cell="gap">{{ i.gap if i.gap is not none else '—' }}</span></td>
+                    <td class="sk-col-status">
+                        <div class="sk-status">
+                            <span class="sk-tone {{ i.tone }}" data-sk-cell="priority">{{ i.priority_th }}</span>
+                            <span class="sk-src" data-sk-cell="review">{{ dict(review_opts).get(i.review_status, i.review_status) }}{% if i.assessor %} · {{ i.assessor }}{% endif %}</span>
+                        </div>
+                    </td>
+                    <td class="sk-col-idp">
+                        {% if i.action or i.idp_id %}
+                        <span class="sk-idp-chip {{ (i.idp_status or '')|replace(' ', '-') }}">{{ status_th.get(i.idp_status, i.idp_status) or 'มีแผน' }}</span>
+                        {% if i.action %}<div class="sk-comp-desc" title="{{ i.action }}">{{ i.action }}</div>{% endif %}
+                        {% else %}<span class="sk-src">—</span>{% endif %}
+                    </td>
+                    <td class="sk-col-act">
+                        <div class="sk-row-actions">
+                            <button type="button" class="sk-act-btn" title="หลักฐาน / รายละเอียดผล" aria-label="แก้หลักฐาน {{ i.name }}"
+                                    data-sk-open="skAssessEdit" data-sk-title="{{ i.name }}" data-sk-sub="{{ i.category }} · Required {{ i.required if i.required is not none else '—' }}"
+                                    data-sk-action="{{ url_for('skill_bp.api_save_assessment', aid=i.id) }}"
+                                    data-sk-fill='{{ {"required_level": i.required, "actual_level": i.actual, "evidence_note": i.evidence, "evidence_index": i.evidence_index, "evidence_level": i.evidence_level, "review_status": i.review_status or "Draft", "assessor_name": i.assessor, "expected_behavior": i.behavior}|skfill }}'>
+                                <i class="fas fa-clipboard-check" aria-hidden="true"></i></button>
+                            <button type="button" class="sk-act-btn" title="แผนพัฒนา (IDP)" aria-label="แผน IDP {{ i.name }}"
+                                    data-sk-open="skIdpEdit" data-sk-title="แผน IDP — {{ i.name }}" data-sk-sub="{{ 'แก้แผนเดิม' if i.idp_id else 'ยังไม่มีแผน — สร้างใหม่' }}"
+                                    data-sk-action="{{ url_for('skill_bp.api_save_idp', iid=i.idp_id) if i.idp_id else url_for('skill_bp.api_create_idp') }}"
+                                    data-sk-fill='{{ {"competency_id": i.competency_id, "action_text": i.action, "learning_method": i.method, "owner_name": i.idp_owner, "due_date": i.due.isoformat() if i.due else "", "status": i.idp_status or "Open", "follow_up": i.idp_follow_up}|skfill }}'>
+                                <i class="fas fa-list-check" aria-hidden="true"></i></button>
+                            {% if is_skill_admin %}
+                            <form method="post" action="{{ url_for('skill_bp.api_delete_assessment', aid=i.id) }}" class="sk-inline-form" data-sk-confirm="ลบแถว {{ i.name }} ออกจากรอบนี้ ?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="sk-act-btn is-danger" title="ลบแถว" aria-label="ลบ {{ i.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">
+                    <p class="sk-sub" style="margin:0">ยังไม่มีแถวประเมินในรอบนี้ — {% if e.jd_code %}กด "เติมแถวจาก JD {{ e.jd_code }}"{% else %}ผูก JD ให้พนักงานก่อน{% endif %} หรือ "เพิ่มสมรรถนะ" ทีละรายการ</p>
+                </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if is_skill_admin %}
+    <div class="sk-card">
+        <h2>เขตอันตราย</h2>
+        <p class="sk-sub">มีผลประเมิน {{ result_counts.assessments }} แถว, IDP {{ result_counts.idps }} แถว, ความพร้อม {{ result_counts.promotions }} แถว ในทุกรอบ</p>
+        <div class="sk-card-head-actions">
+            {% if e.is_active %}
+            {{ f.post_btn(url_for('skill_bp.admin_person_delete', emp_id=e.id), 'ปิดใช้งาน (เก็บผลไว้)', icon='fa-user-slash', confirm='ปิดใช้งาน ' ~ e.employee_code ~ ' ' ~ e.full_name ~ ' ?') }}
+            {% endif %}
+            <button type="button" class="sk-btn-lite sk-btn-danger" data-sk-open="skEmpDelete"><i class="fas fa-trash" aria-hidden="true"></i> ลบถาวรพร้อมผลทุกรอบ</button>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% call f.modal('skEmpEdit', 'แก้ไขข้อมูลพนักงาน', url_for('skill_bp.admin_person_update', emp_id=e.id), wide=true) %}
+    {{ ef.emp_fields(units, is_new=false, emp=e, can_open_users=current_user.is_superadmin) }}
+{% endcall %}
+
+{% call f.modal('skAssessEdit', 'รายละเอียดผลประเมิน', '#', sub=' ') %}
+    {{ f.level('required_level', 'ระดับที่ต้องการ (Required)', blank='—', required=true) }}
+    {{ f.level('actual_level', 'ระดับที่ประเมินได้ (Actual)') }}
+    {{ f.text('evidence_index', 'Evidence Index (0–100)', type='number', step='any', min=0, max=100) }}
+    {{ f.level('evidence_level', 'ระดับหลักฐาน', blank='—') }}
+    {{ f.select('review_status', 'สถานะการตรวจ', review_opts, 'Draft', blank=none) }}
+    {{ f.text('assessor_name', 'ผู้ประเมิน', maxlength=160) }}
+    {{ f.textarea('expected_behavior', 'พฤติกรรมที่คาดหวัง', rows=2) }}
+    {{ f.textarea('evidence_note', 'หลักฐาน / บันทึกผู้ประเมิน', rows=3) }}
+{% endcall %}
+
+{% call f.modal('skAssessNew', 'เพิ่มสมรรถนะในรอบนี้', url_for('skill_bp.api_create_assessment'), submit='เพิ่ม') %}
+    <input type="hidden" name="employee_id" value="{{ e.id }}">
+    {{ f.select('competency_id', 'สมรรถนะ', comp_options, required=true, blank='— เลือก —') }}
+    {{ f.level('required_level', 'ระดับที่ต้องการ', 3, blank=none, required=true) }}
+    {{ f.level('actual_level', 'ระดับที่ประเมินได้ (ถ้ามี)') }}
+    {{ f.textarea('expected_behavior', 'พฤติกรรมที่คาดหวัง', rows=2) }}
+    {{ f.textarea('evidence_note', 'หลักฐาน', rows=2) }}
+{% endcall %}
+
+{% call f.modal('skIdpEdit', 'แผนพัฒนารายบุคคล', '#', sub=' ') %}
+    <input type="hidden" name="employee_id" value="{{ e.id }}">
+    <input type="hidden" name="competency_id">
+    {{ f.text('action_text', 'กิจกรรมพัฒนา', maxlength=300, placeholder='เช่น เข้าอบรม + ฝึกกับพี่เลี้ยง 3 เดือน') }}
+    {{ f.select('learning_method', 'วิธีเรียนรู้', method_opts, blank='— ไม่ระบุ —') }}
+    {{ f.text('owner_name', 'ผู้รับผิดชอบ', maxlength=120) }}
+    {{ f.text('due_date', 'กำหนดเสร็จ', type='date') }}
+    {{ f.select('status', 'สถานะ', idp_status_opts, 'Open', blank=none) }}
+    {{ f.textarea('follow_up', 'ผลการติดตาม', rows=3) }}
+    <p class="sk-edit-note">ลบแผนได้จากหน้า IDP (เมนู IDP) — แถวที่ยังไม่มีแผนจะถูกปิดอัตโนมัติเมื่อคะแนนถึงเกณฑ์</p>
+{% endcall %}
+
+{% call f.modal('skPromoEdit', 'ความพร้อมเลื่อนตำแหน่ง', '#') %}
+    <input type="hidden" name="employee_id" value="{{ e.id }}">
+    {{ f.text('role_tenure_years', 'Tenure ในตำแหน่ง (ปี)', type='number', step='any', min=0, max=60) }}
+    {{ f.text('weighted_rating', 'คะแนนถ่วงน้ำหนัก (0–5)', type='number', step='any', min=0, max=5) }}
+    {{ f.text('rating_years', 'จำนวนปีที่มีคะแนน', type='number', step='1', min=0, max=30) }}
+    {{ f.select('rating_confidence', 'ความเชื่อมั่นคะแนน', ['High', 'Medium', 'Low', 'No Rating'], blank='— ไม่ระบุ —', hint='Low / No Rating → สถานะ "ตรวจสอบข้อมูลคะแนน"') }}
+    {{ f.text('talent_indicator', 'กลุ่มศักยภาพ (Talent)', maxlength=40, placeholder='เช่น High Potential') }}
+    {{ f.text('target_position', 'ตำแหน่งเป้าหมาย', maxlength=200) }}
+    {{ f.text('target_jl', 'JL เป้าหมาย', maxlength=20) }}
+    {{ f.text('effective_date', 'วันที่มีผล', type='date') }}
+    {{ f.select('manager_recommendation', 'ความเห็นหัวหน้า', rec_opts, 'Pending', blank=none) }}
+    {{ f.select('committee_decision', 'มติคณะกรรมการ', rec_opts, 'Pending', blank=none) }}
+    {{ f.select('system_readiness', 'ยืนยันสถานะความพร้อมเอง', readiness_options, '', blank='ให้ระบบคำนวณจากผลประเมิน', hint='ใช้เมื่อคณะกรรมการตัดสินต่างจากระบบ — จะถูกคำนวณทับเมื่อคะแนนเปลี่ยน') }}
+    {{ f.textarea('comments', 'ความเห็น / บันทึก', rows=3) }}
+{% endcall %}
+
+{% if is_skill_admin %}
+{% call f.modal('skEmpDelete', 'ลบพนักงานถาวร', url_for('skill_bp.admin_person_delete', emp_id=e.id), submit='ลบถาวร', danger=true, sub='ลบ ' ~ e.full_name ~ ' พร้อมผลประเมิน IDP และความพร้อมทุกรอบ — กู้คืนไม่ได้') %}
+    <input type="hidden" name="hard" value="1">
+    {{ f.confirm_code(e.employee_code) }}
+{% endcall %}
+{% endif %}
+{% endblock %}

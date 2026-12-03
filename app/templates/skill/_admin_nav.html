@@ -1,0 +1,14 @@
+{% include 'skill/_empty_import.html' %}
+<nav class="sk-admin-nav" aria-label="เมนูผู้ดูแล Skill Matrix">
+    <a href="{{ url_for('skill_bp.admin_dashboard', **qs) }}" class="{{ 'active' if admin_page=='dashboard' else '' }}"><i class="fas fa-chart-line"></i> แดชบอร์ด</a>
+    <a href="{{ url_for('skill_bp.admin_reports', **qs) }}" class="{{ 'active' if admin_page=='reports' else '' }}"><i class="fas fa-file-invoice"></i> รายงาน</a>
+    <a href="{{ url_for('skill_bp.admin_matrix', **qs) }}" class="{{ 'active' if admin_page=='matrix' else '' }}"><i class="fas fa-th"></i> Skill Matrix</a>
+    <a href="{{ url_for('skill_bp.admin_people', **qs) }}" class="{{ 'active' if admin_page=='people' else '' }}"><i class="fas fa-users"></i> พนักงาน</a>
+    <a href="{{ url_for('skill_bp.admin_idp', **qs) }}" class="{{ 'active' if admin_page=='idp' else '' }}"><i class="fas fa-list-check"></i> IDP</a>
+    <a href="{{ url_for('skill_bp.admin_promotion', **qs) }}" class="{{ 'active' if admin_page=='promotion' else '' }}"><i class="fas fa-stairs"></i> เลื่อนตำแหน่ง</a>
+    <a href="{{ url_for('skill_bp.admin_jds', **qs) }}" class="{{ 'active' if admin_page=='jds' else '' }}"><i class="fas fa-briefcase"></i> JD</a>
+    <a href="{{ url_for('skill_bp.admin_competencies', **qs) }}" class="{{ 'active' if admin_page=='competencies' else '' }}"><i class="fas fa-layer-group"></i> สมรรถนะ</a>
+    <a href="{{ url_for('skill_bp.admin_cycles') }}" class="{{ 'active' if admin_page=='cycles' else '' }}"><i class="fas fa-calendar-days"></i> รอบผล</a>
+    <a href="{{ url_for('skill_bp.admin_import', **qs) }}" class="{{ 'active' if admin_page=='import' else '' }}"><i class="fas fa-file-import"></i> นำเข้า</a>
+    <a href="{{ url_for('skill_bp.home', **qs) }}"><i class="fas fa-user"></i> มุมพนักงาน</a>
+</nav>

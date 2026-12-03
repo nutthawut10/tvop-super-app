@@ -1,0 +1,38 @@
+{# App-native mobile top bar — mirrors desktop portal-navbar groups #}
+<header class="portal-mobile-bar" id="portalMobileBar" aria-label="{{ _('nav.main_menu') }}">
+    <a class="portal-brand portal-mobile-brand" href="{{ url_for('main.index') }}">
+        <span class="portal-brand-icon" aria-hidden="true"><i class="fas fa-th-large"></i></span>
+        <span class="portal-brand-text">Portal</span>
+    </a>
+
+    <div class="portal-mobile-bar-actions">
+        <button type="button" class="portal-icon-btn notification-bell-native" id="notificationBellMobile"
+                aria-label="{{ _('nav.notifications') }}" title="{{ _('nav.notifications') }}">
+            <i class="fas fa-bell"></i>
+            <span class="portal-icon-badge notification-badge" style="display: none;">0</span>
+        </button>
+        <button type="button" class="portal-icon-btn portal-mobile-menu-btn" id="portalMobileMenuBtn"
+                aria-label="{{ _('nav.open_menu') }}" aria-expanded="false" aria-controls="portalMobileSheet">
+            <i class="fas fa-bars"></i>
+        </button>
+    </div>
+</header>
+
+<div class="portal-mobile-sheet" id="portalMobileSheet" aria-hidden="true">
+    <div class="portal-mobile-sheet-backdrop" id="portalMobileSheetBackdrop" tabindex="-1"></div>
+    <div class="portal-mobile-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="portalMobileSheetTitle">
+        <div class="portal-mobile-sheet-head">
+            <div>
+                <p class="portal-mobile-sheet-eyebrow">{{ _('nav.system_menu') }}</p>
+                <h2 class="portal-mobile-sheet-title" id="portalMobileSheetTitle">Portal</h2>
+            </div>
+            <button type="button" class="portal-icon-btn portal-mobile-sheet-close" id="portalMobileSheetClose"
+                    aria-label="{{ _('nav.close_menu') }}">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="portal-mobile-sheet-body">
+            {% include 'portal/_nav_menu.html' with context %}
+        </div>
+    </div>
+</div>

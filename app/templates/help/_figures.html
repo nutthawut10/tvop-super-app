@@ -1,0 +1,22 @@
+{% macro screen(app_id, kind, caption, image_src, color) %}
+<figure class="hp-shot" style="--hp-accent: {{ color }}">
+    {% if image_src %}
+    <button type="button" class="hp-shot-frame" data-help-zoom data-full="{{ url_for('static', filename=image_src) }}" aria-label="{{ caption or kind }}">
+        <span class="hp-shot-bar" aria-hidden="true">
+            <span class="hp-shot-dots"><i></i><i></i><i></i></span>
+            <span class="hp-shot-pill">{{ caption or kind }}</span>
+        </span>
+        <img src="{{ url_for('static', filename=image_src) }}" alt="{{ caption or kind }}" loading="lazy" decoding="async">
+        <span class="hp-shot-open"><i class="fas fa-expand"></i></span>
+    </button>
+    {% else %}
+    <div class="hp-shot-fallback">
+        <i class="fas fa-image"></i>
+        <span>{{ caption or 'หน้าจอแอป' }}</span>
+    </div>
+    {% endif %}
+    {% if caption %}
+    <figcaption>{{ caption }}</figcaption>
+    {% endif %}
+</figure>
+{% endmacro %}

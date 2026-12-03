@@ -1,0 +1,16 @@
+{# LMS unified alert / confirm dialog — included on all lms_bp pages #}
+<div class="modal fade lms-dialog-modal" id="lmsDialogModal" tabindex="-1" aria-labelledby="lmsDialogTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content lms-dialog-content">
+            <div class="modal-body lms-dialog-body text-center">
+                <div class="lms-dialog-icon" id="lmsDialogIcon" aria-hidden="true"></div>
+                <h5 class="lms-dialog-title" id="lmsDialogTitle">แจ้งเตือน</h5>
+                <p class="lms-dialog-message" id="lmsDialogMessage"></p>
+            </div>
+            <div class="modal-footer lms-dialog-footer justify-content-center border-0 pt-0">
+                <button type="button" class="lms-dialog-btn lms-dialog-btn-cancel" id="lmsDialogCancel" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="button" class="lms-dialog-btn lms-dialog-btn-ok" id="lmsDialogOk">ตกลง</button>
+            </div>
+        </div>
+    </div>
+</div>

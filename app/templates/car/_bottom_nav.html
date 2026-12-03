@@ -1,0 +1,11 @@
+<nav class="app-module-nav app-bottom-tabbar app-module-nav--car" aria-label="{{ _('tab.car.menu') }}">
+    <a href="{{ url_for('car_bp.calendar') }}" class="app-module-nav-item{% if request.endpoint == 'car_bp.calendar' %} active{% endif %}">
+        <i class="fas fa-calendar-days"></i><span>{{ _('tab.car.calendar') }}</span>
+    </a>
+    <a href="{{ url_for('car_bp.calendar') }}#book" class="app-module-nav-item app-module-nav-fab{% if false %} active{% endif %}">
+        <i class="fas fa-plus"></i><span>{{ _('tab.car.book') }}</span>
+    </a>
+    <a href="{{ url_for('car_bp.my_bookings') }}" class="app-module-nav-item{% if request.endpoint == 'car_bp.my_bookings' %} active{% endif %}">
+        <i class="fas fa-list-check"></i><span>{{ _('tab.car.mine') }}</span>
+    </a>
+</nav>

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ใบยืนยันการจองรถ #{{ booking.booking_id or 'CB-%06d'|format(booking.id) }}</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/car-app.css') }}">
+    <!-- html2canvas for downloading receipt -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        :root {
+            /* Bank slip inspired theme: Kasikorn/SCB vibe (teal/greenish or purpleish, let's go with a modern emerald/teal) */
+            --bg-color: #f3f4f6;
+            --slip-bg: #ffffff;
+            --primary-gradient: linear-gradient(135deg, #475569 0%, #64748b 100%);
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --text-light: #9ca3af;
+            --border-color: #e5e7eb;
+            --success-color: #65a30d;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Prompt', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Top Action Bar */
+        .action-bar {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background: #fff;
+            border: 1px solid var(--border-color);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-main);
+            cursor: pointer;
+            box-shadow: var(--shadow-sm);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background: #f9fafb;
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-primary {
+            background: var(--primary-gradient);
+            color: white;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #047857 0%, #059669 100%);
+            color: white;
+        }
+
+        /* Slip Container */
+        .slip-wrapper {
+            width: 100%;
+            max-width: 400px;
+            background: var(--slip-bg);
+            border-radius: 24px;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Header Area */
+        .slip-header {
+            background: var(--primary-gradient);
+            color: white;
+            padding: 30px 20px 40px;
+            text-align: center;
+            position: relative;
+        }
+
+        .slip-header::after {
+            content: '';
+            position: absolute;
+            bottom: -15px;
+            left: 0;
+            right: 0;
+            height: 30px;
+            background: var(--slip-bg);
+            border-radius: 50% 50% 0 0;
+        }
+
+        .check-icon {
+            width: 60px;
+            height: 60px;
+            background: white;
+            color: var(--success-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            margin: 0 auto 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .success-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+            letter-spacing: 0.5px;
+        }
+
+        .date-time {
+            font-size: 0.85rem;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        /* Body Area */
+        .slip-body {
+            padding: 10px 25px 30px;
+        }
+
+        .ref-section {
+            text-align: center;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+
+        .ref-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .ref-value {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--text-main);
+            letter-spacing: 1px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            align-items: flex-start;
+        }
+
+        .info-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            flex: 0 0 35%;
+        }
+
+        .info-value {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-main);
+            text-align: right;
+            flex: 1;
+            word-break: break-word;
+        }
+
+        .info-value.highlight {
+            color: var(--success-color);
+            font-weight: 600;
+        }
+
+        /* Divider */
+        .divider {
+            height: 1px;
+            background: var(--border-color);
+            margin: 20px 0;
+        }
+
+        .divider.dashed {
+            background: none;
+            border-top: 1px dashed var(--border-color);
+        }
+
+        /* Footer */
+        .slip-footer {
+            background: #f8fafc;
+            padding: 20px;
+            text-align: center;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .watermark {
+            font-size: 0.75rem;
+            color: var(--text-light);
+            font-weight: 500;
+            letter-spacing: 1px;
+        }
+
+        /* Logo Area */
+        .logo-area {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 1.2rem;
+            color: rgba(255, 255, 255, 0.9);
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="action-bar" style="gap:8px;flex-wrap:wrap;">
+        <a href="{{ url_for('car_bp.calendar') }}" class="car-btn car-btn-ghost">
+            <i class="fas fa-calendar-alt" aria-hidden="true"></i><span>กลับปฏิทิน</span>
+        </a>
+        <a href="javascript:void(0);" onclick="goBack()" class="car-btn car-btn-secondary">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i><span>ย้อนกลับ</span>
+        </a>
+        <button id="downloadBtn" type="button" class="car-btn car-btn-primary" onclick="downloadReceipt()">
+            <i class="fas fa-download" aria-hidden="true"></i><span>บันทึกรูปภาพ</span>
+        </button>
+    </div>
+
+    <div class="slip-wrapper" id="receiptCard">
+        <div class="slip-header">
+            <div class="logo-area"><i class="fas fa-car-side me-2"></i> CarBooking</div>
+            <div class="check-icon">
+                <i class="fas {{ 'fa-check' if booking.status == 'approved' else 'fa-clock' }}"></i>
+            </div>
+            <h2 class="success-title">{{ 'ทำรายการสำเร็จ' if booking.status == 'approved' else 'ส่งคำขอสำเร็จ' }}</h2>
+            <div class="date-time">{{ booking.updated_at.strftime('%d %b %Y, %H:%M') if booking.updated_at else
+                booking.created_at.strftime('%d %b %Y, %H:%M') }} น.</div>
+        </div>
+
+        <div class="slip-body">
+            <div class="ref-section">
+                <div class="ref-label">รหัสอ้างอิงการจอง (Booking Ref)</div>
+                <div class="ref-value">{{ booking.booking_id or 'CB-%06d'|format(booking.id) }}</div>
+            </div>
+
+            <div class="info-row">
+                <div class="info-label">สถานะ</div>
+                <div class="info-value highlight">{{ 'อนุมัติแล้ว' if booking.status == 'approved' else 'รอแอดมินอนุมัติ' }}</div>
+            </div>
+
+            <div class="info-row">
+                <div class="info-label">ผู้ทำรายการ</div>
+                <div class="info-value">{{ booking.user.name if booking.user else 'ไม่ระบุ' }}</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">ฝ่าย/แผนก</div>
+                <div class="info-value">{{ booking.user.department if booking.user and booking.user.department else '-'
+                    }}</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">เบอร์ติดต่อ</div>
+                <div class="info-value">{{ booking.booker_phone or '-' }}</div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="info-row">
+                <div class="info-label">จุดประสงค์</div>
+                <div class="info-value">{{ booking.title }}</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">จุดหมายปลายทาง</div>
+                <div class="info-value">{{ booking.purpose }}</div>
+            </div>
+
+            <div class="divider dashed"></div>
+
+            <div class="info-row">
+                <div class="info-label">เวลาเดินทางไป</div>
+                <div class="info-value">{{ booking.start_time.strftime('%d %b %Y %H:%M') }} น.</div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">เวลาเดินทางกลับ</div>
+                <div class="info-value">{{ booking.end_time.strftime('%d %b %Y %H:%M') }} น.</div>
+            </div>
+
+            <div class="divider dashed"></div>
+
+            <div class="info-row">
+                <div class="info-label">รถที่ใช้</div>
+                <div class="info-value highlight">
+                    {% if booking.car %}
+                    {{ booking.car.brand }} {{ booking.car.registration }}
+                    {% elif booking.custom_car_detail %}
+                    {{ booking.custom_car_detail }}
+                    {% else %}
+                    รอแอดมินจัดสรรรถ
+                    {% endif %}
+                </div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">พนักงานขับรถ</div>
+                <div class="info-value">
+                    {% if booking.need_driver %}
+                    {{ booking.driver_name or 'รอแอดมินจัดพนักงานขับรถ' }}
+                    {% if booking.driver_phone %} ({{ booking.driver_phone }}){% endif %}
+                    {% else %}
+                    ผู้จองขับเอง
+                    {% endif %}
+                </div>
+            </div>
+            <div class="info-row">
+                <div class="info-label">ผู้อนุมัติ</div>
+                <div class="info-value">
+                    {% if booking.status == 'approved' %}
+                    {{ booking.approver.name if booking.approver else 'ระบบ' }}
+                    {% else %}
+                    รอแอดมินอนุมัติ
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="slip-footer">
+            <div class="watermark">CAR BOOKING E-SLIP</div>
+        </div>
+    </div>
+
+    <script>
+        function downloadReceipt() {
+            const receipt = document.getElementById('receiptCard');
+            const btn = document.getElementById('downloadBtn');
+            const origHTML = btn.innerHTML;
+
+            // Show loading state
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...';
+            btn.style.pointerEvents = 'none';
+
+            // Use html2canvas to render the slip
+            html2canvas(receipt, {
+                scale: 2, // High resolution
+                backgroundColor: '#ffffff',
+                useCORS: true
+            }).then(canvas => {
+                // Create download link
+                const link = document.createElement('a');
+                link.download = 'CarBooking_Receipt_' + '{{ booking.booking_id or "CB-%06d"|format(booking.id) }}' + '.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+                // Restore button
+                btn.innerHTML = '<i class="fas fa-check"></i> บันทึกสำเร็จ';
+                setTimeout(() => {
+                    btn.innerHTML = origHTML;
+                    btn.style.pointerEvents = 'auto';
+                }, 2000);
+            }).catch(err => {
+                console.error("Error generating receipt image:", err);
+                alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพ กรุณาลองใหม่อีกครั้ง");
+                btn.innerHTML = origHTML;
+                btn.style.pointerEvents = 'auto';
+            });
+        }
+
+        function goBack() {
+            if (window.history.length > 1 && document.referrer) {
+                window.history.back();
+            } else {
+                window.location.href = "{{ url_for('car_bp.calendar') }}";
+            }
+        }
+    </script>
+</body>
+
+</html>

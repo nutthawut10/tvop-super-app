@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการกรณีพิเศษ{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <!-- Breadcrumb -->
+    <div class="admin-breadcrumb" style="padding-left:12px;">
+        <a href="{{ url_for('admin.dashboard') }}"><i class="fas fa-home" style="font-size:.7rem"></i> Admin</a>
+        <i class="fas fa-chevron-right ab-sep"></i>
+        <a href="{{ url_for('admin.oil_dashboard') }}">เบิกน้ำมัน</a>
+        <i class="fas fa-chevron-right ab-sep"></i>
+        <span class="ab-current">กรณีพิเศษ</span>
+    </div>
+    <div class="col-12 d-flex justify-content-between align-items-center">
+        <div>
+            <h2><i class="fas fa-user-shield me-2 text-primary"></i>จัดการกรณีพิเศษ</h2>
+            <p class="text-muted mb-0">อนุมัติให้พนักงานที่ตกหล่นสามารถเบิกน้ำมันได้</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addExemptionModal">
+                <i class="fas fa-plus me-2"></i>เพิ่มสิทธิ์พิเศษ
+            </button>
+            <a href="{{ url_for('admin.oil_dashboard') }}" class="btn btn-light rounded-pill shadow-sm">
+                <i class="fas fa-arrow-left me-1"></i> กลับ
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-4 mb-3 mb-md-0">
+        <div class="card bg-warning text-dark h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ exemptions|selectattr('is_used', 'equalto', false)|list|length }}</h3>
+                <small>รอใช้สิทธิ์</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3 mb-md-0">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ exemptions|selectattr('is_used', 'equalto', true)|list|length }}</h3>
+                <small>ใช้สิทธิ์แล้ว</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body text-center">
+                <h3 class="mb-0">{{ exemptions|length }}</h3>
+                <small>ทั้งหมด</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Exemptions Table -->
+<div class="card shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold"><i class="fas fa-list me-2"></i>รายการสิทธิ์พิเศษ</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4 py-3">พนักงาน</th>
+                        <th>รอบ/เดือน</th>
+                        <th>เหตุผล</th>
+                        <th>อนุมัติโดย</th>
+                        <th>วันที่อนุมัติ</th>
+                        <th>หมดอายุ</th>
+                        <th>สถานะ</th>
+                        <th class="text-end pe-4">การกระทำ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if exemptions %}
+                    {% for ex in exemptions %}
+                    <tr>
+                        <td class="ps-4">
+                            {% if ex.user %}
+                            <div class="fw-bold">{{ ex.user.name }}</div>
+                            <small class="text-muted">{{ ex.user.employee_id }}</small>
+                            {% else %}
+                            <div class="fw-bold text-danger">ผู้ใช้งานถูกลบ</div>
+                            <small class="text-muted">ID: {{ ex.user_id }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-primary">{{ ex.period_month }}</span>
+                        </td>
+                        <td>
+                            {% if ex.reason %}
+                            <span class="text-truncate d-inline-block" style="max-width: 150px;"
+                                title="{{ ex.reason }}">
+                                {{ ex.reason }}
+                            </span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ex.approver %}
+                            {{ ex.approver.name }}
+                            {% else %}
+                            <span class="text-danger">ไม่พบชื่อ ({{ ex.approved_by }})</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ ex.approved_at|thaidate(True) }}</td>
+                        <td>
+                            {% if ex.expires_at %}
+                            {{ ex.expires_at|thaidate }}
+                            {% else %}
+                            <span class="text-muted">ไม่มี</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ex.is_used %}
+                            <span class="badge bg-success"><i class="fas fa-check me-1"></i>ใช้แล้ว</span>
+                            {% if ex.used_at %}
+                            <div class="small text-muted">{{ ex.used_at|thaidate(True) }}</div>
+                            {% endif %}
+                            {% else %}
+                            <span class="badge bg-warning text-dark"><i class="fas fa-clock me-1"></i>รอใช้</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end pe-4">
+                            {% if not ex.is_used %}
+                            <form action="{{ url_for('admin.delete_exemption', exemption_id=ex.id) }}" method="POST"
+                                class="d-inline" onsubmit="return confirm('ยืนยันการยกเลิกสิทธิ์พิเศษนี้?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="fas fa-times me-1"></i>ยกเลิก
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-muted small">-</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="fas fa-inbox fa-3x mb-3 d-block"></i>
+                            <p class="mb-0">ยังไม่มีรายการสิทธิ์พิเศษ</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Exemption Modal -->
+<div class="modal fade" id="addExemptionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>เพิ่มสิทธิ์พิเศษ</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                    aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('admin.add_exemption') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        สิทธิ์พิเศษนี้จะอนุญาตให้พนักงานสามารถ Scan QR Code เพื่อเบิกน้ำมันได้
+                        แม้จะไม่อยู่ในช่วงวันที่กำหนด
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">พนักงาน <span class="text-danger">*</span></label>
+                            <select class="form-select" name="user_id" required>
+                                <option value="">-- เลือกพนักงาน --</option>
+                                {% for user in users %}
+                                <option value="{{ user.id }}">{{ user.name }} ({{ user.employee_id }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">รอบ/เดือนที่อนุมัติ <span
+                                    class="text-danger">*</span></label>
+                            <select class="form-select" name="period_month" required>
+                                <option value="">-- เลือกรอบ --</option>
+                                {% for period in periods %}
+                                <option value="{{ period.month_year }}">{{ period.title }} ({{ period.month_year }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text">เลือกรอบที่พนักงานตกหล่น</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">เหตุผลที่อนุมัติ</label>
+                        <textarea class="form-control" name="reason" rows="2"
+                            placeholder="เช่น ลาป่วย, ติดธุระด่วน, etc."></textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">วันหมดอายุสิทธิ์ (ไม่บังคับ)</label>
+                        <input type="date" class="form-control" name="expires_at">
+                        <div class="form-text">หากไม่กำหนด สิทธิ์จะไม่มีวันหมดอายุจนกว่าจะถูกใช้</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-check me-2"></i>บันทึกสิทธิ์พิเศษ
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

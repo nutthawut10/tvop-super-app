@@ -1,0 +1,105 @@
+{% set ep = request.endpoint or '' %}
+{% set in_my_learning = ep in [
+    'lms_bp.course_detail', 'lms_bp.lesson_player', 'lms_bp.take_quiz',
+    'lms_bp.quiz_result', 'lms_bp.course_discussions', 'lms_bp.certificate_view',
+    'lms_bp.certificate_print'
+] %}
+{% set nav_catalog = ep == 'lms_bp.catalog' %}
+{% set nav_dash = ep == 'lms_bp.learner_dashboard' %}
+{% set nav_mine = ep == 'lms_bp.my_courses' or in_my_learning %}
+{% set nav_paths = ep == 'lms_bp.learning_paths' %}
+{% set nav_board = ep == 'lms_bp.leaderboard' %}
+{% set nav_verify = ep == 'lms_bp.verify_certificate' %}
+
+<div class="lms-user-nav-bar">
+    <nav class="lms-subnav lms-nav-primary" aria-label="{{ _('lms.nav.menu') }}">
+        <a href="{{ url_for('lms_bp.catalog') }}"
+           class="{% if nav_catalog %}active{% endif %}"
+           {% if nav_catalog %}aria-current="page"{% endif %}
+           title="{{ _('lms.nav.search_title') }}">
+            <i class="fas fa-compass" aria-hidden="true"></i>
+            <span class="lms-nav-label">
+                <span class="lms-nav-label-main">{{ _('lms.nav.search') }}</span>
+                <span class="lms-nav-label-sub">{{ _('lms.nav.search_sub') }}</span>
+            </span>
+        </a>
+        <a href="{{ url_for('lms_bp.learner_dashboard') }}"
+           class="{% if nav_dash %}active{% endif %}"
+           {% if nav_dash %}aria-current="page"{% endif %}
+           title="{{ _('lms.nav.overview_title') }}">
+            <i class="fas fa-chart-pie" aria-hidden="true"></i>
+            <span class="lms-nav-label">
+                <span class="lms-nav-label-main">{{ _('lms.nav.overview') }}</span>
+                <span class="lms-nav-label-sub">{{ _('lms.nav.overview_sub') }}</span>
+            </span>
+        </a>
+        <a href="{{ url_for('lms_bp.my_courses') }}"
+           class="{% if nav_mine %}active{% endif %}"
+           {% if nav_mine %}aria-current="page"{% endif %}
+           title="{{ _('lms.nav.mine_title') }}">
+            <i class="fas fa-book-open" aria-hidden="true"></i>
+            <span class="lms-nav-label">
+                <span class="lms-nav-label-main">{{ _('lms.nav.mine') }}</span>
+                <span class="lms-nav-label-sub">{{ _('lms.nav.mine_sub') }}</span>
+            </span>
+        </a>
+        <a href="{{ url_for('lms_bp.learning_paths') }}"
+           class="{% if nav_paths %}active{% endif %}"
+           {% if nav_paths %}aria-current="page"{% endif %}
+           title="{{ _('lms.nav.path_title') }}">
+            <i class="fas fa-route" aria-hidden="true"></i>
+            <span class="lms-nav-label">
+                <span class="lms-nav-label-main">{{ _('lms.nav.path') }}</span>
+                <span class="lms-nav-label-sub">{{ _('lms.nav.path_sub') }}</span>
+            </span>
+        </a>
+        <a href="{{ url_for('lms_bp.leaderboard') }}"
+           class="{% if nav_board %}active{% endif %}"
+           {% if nav_board %}aria-current="page"{% endif %}
+           title="{{ _('lms.nav.rank_title') }}">
+            <i class="fas fa-trophy" aria-hidden="true"></i>
+            <span class="lms-nav-label">
+                <span class="lms-nav-label-main">{{ _('lms.nav.rank') }}</span>
+                <span class="lms-nav-label-sub">{{ _('lms.nav.rank_sub') }}</span>
+            </span>
+        </a>
+    </nav>
+
+    <div class="lms-nav-tools">
+        <a href="{{ url_for('lms_bp.verify_certificate') }}"
+           class="lms-nav-tool {% if nav_verify %}active{% endif %}"
+           {% if nav_verify %}aria-current="page"{% endif %}
+           title="{{ _('lms.nav.verify_title') }}">
+            <i class="fas fa-certificate" aria-hidden="true"></i>
+            <span>{{ _('lms.nav.verify') }}</span>
+        </a>
+
+        {% if current_user.is_authenticated and current_user.has_lms_access %}
+        <a href="{{ url_for('lms_bp.admin_dashboard') }}"
+           class="lms-nav-tool lms-nav-admin"
+           title="{{ _('lms.nav.admin_title') }}">
+            <i class="fas fa-shield-halved" aria-hidden="true"></i>
+            <span>{{ _('lms.nav.admin') }}</span>
+        </a>
+        {% endif %}
+
+        {% if current_user.is_authenticated %}
+        <div class="lms-notif-wrap" id="lmsNotifWrap"
+             data-api-url="{{ url_for('lms_bp.api_notifications') }}"
+             data-read-url="{{ url_for('lms_bp.api_mark_read') }}">
+            <button type="button" class="lms-notif-btn" aria-label="{{ _('notif.lms') }}" aria-expanded="false" aria-haspopup="true">
+                <i class="fas fa-bell" aria-hidden="true"></i>
+                <span class="lms-notif-badge" {% if not lms_unread_count %}hidden{% endif %}>{{ lms_unread_count if lms_unread_count < 100 else '99+' }}</span>
+            </button>
+            <div class="lms-notif-panel" hidden>
+                <div class="lms-notif-panel-head">
+                    <strong>{{ _('notif.title') }}</strong>
+                    <button type="button" class="lms-notif-mark-all">{{ _('notif.mark_all') }}</button>
+                </div>
+                <div class="lms-notif-list"></div>
+                <p class="lms-notif-empty">{{ _('notif.empty') }}</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>

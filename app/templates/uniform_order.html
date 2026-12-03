@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}คำขอ {{ order.order_no }}{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="uf-app">
+    <a href="{{ url_for('uniform_bp.my_page') }}" class="uf-chip" style="margin-bottom:12px"><i class="fas fa-arrow-left"></i> ของฉัน</a>
+    <div class="uf-hero">
+        <p class="uf-kicker">คำขอชุดยูนิฟอร์ม</p>
+        <h1>{{ order.order_no }}</h1>
+        <p>{{ order.user.name if order.user else '' }} · {{ order.user.employee_id if order.user else '' }} · {{ order.user.department if order.user else '' }}{% if order.org_unit_l3 %} · {{ order.org_unit_l3 }}{% endif %}{% if order.uniform_group == 'office_jl5' %} · ชุดซาฟารี{% elif order.uniform_group == 'factory_jl1_4' %} · ชุดโรงงาน{% endif %}</p>
+        <span class="uf-status {{ order.status }}" style="margin-top:10px">{{ status_labels.get(order.status, order.status) }}</span>
+    </div>
+
+    <div class="uf-order-layout">
+        <section class="uf-order-items" aria-label="รายการในคำขอ">
+            {% for it in order.items %}
+            <article class="uf-order-line">
+                <div class="uf-cart-thumb">
+                    {% set photo = uniform_image(it.product) if it.product else '' %}
+                    {% if photo %}
+                    <img src="{{ url_for('static', filename=photo) }}" alt="">
+                    {% else %}
+                    <i class="{{ it.product.icon if it.product and it.product.icon else 'fas fa-shirt' }}"></i>
+                    {% endif %}
+                </div>
+                <div class="uf-order-line-body">
+                    <strong>{{ it.product_name }}</strong>
+                    <div class="uf-note">{{ it.size_label }}{% if it.want_hemming %} · ตัดขา{% endif %}</div>
+                </div>
+                <strong class="uf-order-qty">× {{ it.qty }}</strong>
+            </article>
+            {% else %}
+            <p class="uf-note">ไม่มีรายการ</p>
+            {% endfor %}
+        </section>
+
+        <aside class="uf-summary uf-order-summary">
+            <p class="uf-kicker" style="color:var(--uf-gold)">สรุปคำขอ</p>
+            <div class="uf-sum-row"><span>เสื้อ</span><strong>{{ order.shirt_total }}</strong></div>
+            <div class="uf-sum-row"><span>กางเกง</span><strong>{{ order.pants_total }}</strong></div>
+            <div class="uf-sum-row"><span>ค่าตัดขา{% if order.hemming_qty %} ({{ order.hemming_qty }} ตัว){% endif %}</span><strong>฿{{ order.hemming_amount }}</strong></div>
+            <div class="uf-sum-row"><span>ส่งเมื่อ</span><strong>{{ order.submitted_at.strftime('%d/%m/%Y %H:%M') if order.submitted_at else '—' }}</strong></div>
+            {% if order.note %}<p class="uf-note">หมายเหตุ: {{ order.note }}</p>{% endif %}
+            {% if order.admin_note %}<p class="uf-note">จากผู้ดูแล: {{ order.admin_note }}</p>{% endif %}
+            {% if order.status == 'cancelled' and order.cancel_reason %}<p class="uf-note">เหตุผลยกเลิก: {{ order.cancel_reason }}</p>{% endif %}
+        </aside>
+    </div>
+
+    {% set can_cancel = order.status not in ('received', 'cancelled') and (is_admin or (campaign_open and order.status not in ('packing', 'ready'))) %}
+    {% if can_cancel %}
+    <form method="post" action="{{ url_for('uniform_bp.cancel_order', order_id=order.id) }}" data-uf-confirm="ยืนยันยกเลิกคำขอนี้?" style="margin-top:12px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input class="uf-input" name="reason" placeholder="เหตุผล (ไม่บังคับ)" maxlength="255" aria-label="เหตุผลการยกเลิก">
+        <button class="uf-btn uf-btn-ghost" type="submit" style="margin-top:8px;width:100%">ยกเลิกคำขอ</button>
+    </form>
+    {% elif order.status in ('packing', 'ready') and not is_admin %}
+    <p class="uf-note" style="margin-top:12px">คำขออยู่ระหว่างจัดชุด หากต้องการแก้ กรุณาติดต่อผู้ดูแล</p>
+    {% endif %}
+
+    {% if is_admin and order.status not in ('received', 'cancelled') %}
+    <form class="uf-pkg" method="post" action="{{ url_for('uniform_bp.admin_order_status', order_id=order.id) }}" data-uf-once style="cursor:default;margin-top:14px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <b>ผู้ดูแล · เปลี่ยนสถานะ</b>
+        <select class="uf-input" name="status" aria-label="สถานะ" style="margin-top:8px">
+            {% for s in statuses %}
+            <option value="{{ s }}" {{ 'selected' if order.status == s }}>{{ status_labels.get(s, s) }}</option>
+            {% endfor %}
+        </select>
+        <input class="uf-input" name="admin_note" value="{{ order.admin_note or '' }}" placeholder="โน้ตถึงพนักงาน" maxlength="400" style="margin-top:8px">
+        <button class="uf-btn uf-btn-primary" type="submit" style="margin-top:8px">บันทึกสถานะ</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js', v='modal') }}"></script>
+{% endblock %}

@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('page.lms_cat') }}{% endblock %}
+
+{% block content %}
+<div class="lms-hero">
+    <div class="lms-hero-content">
+        <h1 class="lms-hero-title">ศูนย์การเรียนรู้</h1>
+        <p class="lms-hero-subtitle">ค้นหาและลงทะเบียนหลักสูตรที่เหมาะกับคุณ</p>
+        <div class="lms-hero-stats d-lg-none">
+            <div class="stat-item">
+                <div class="stat-number">{{ courses|length }}</div>
+                <div class="stat-label">หลักสูตร</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">{{ categories|length }}</div>
+                <div class="stat-label">หมวดหมู่</div>
+            </div>
+        </div>
+        {% include "lms_user_nav.html" %}
+    </div>
+</div>
+
+<div class="lms-page">
+    {% if my_enrollments %}
+    <div class="lms-continue-block">
+        <div class="lms-section-head">
+            <h2 class="lms-section-title">เรียนต่อจากที่ค้างไว้</h2>
+            <a href="{{ url_for('lms_bp.my_courses') }}" class="lms-section-link">ดูทั้งหมด</a>
+        </div>
+        <div class="row g-3">
+            {% for enrollment in my_enrollments %}
+            <div class="col-md-6 col-lg-3">
+                <a href="{{ resume_urls.get(enrollment.id) or url_for('lms_bp.course_detail', course_id=enrollment.course.id) }}" class="text-decoration-none">
+                    <div class="card lms-continue-card">
+                        <div class="card-body">
+                            <div class="lms-continue-inner">
+                                <div class="continue-thumb" style="background: {{ enrollment.course.category.color if enrollment.course.category else '#4f46e5' }};">
+                                    <i class="{{ enrollment.course.category.icon if enrollment.course.category else 'fas fa-book' }}"></i>
+                                </div>
+                                <div class="lms-continue-body">
+                                    <h6 class="lms-continue-title lms-text-clamp-2">{{ enrollment.course.title }}</h6>
+                                    <div class="lms-continue-meta">
+                                        <div class="progress">
+                                            <div class="progress-bar{% if enrollment.progress_percent > 0 %} lms-progress-has-value{% endif %}" style="width: {{ enrollment.progress_percent }}%;"></div>
+                                        </div>
+                                        <small>{{ enrollment.progress_percent }}% เสร็จแล้ว</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    <div class="lms-filter-card card mb-3">
+        <div class="card-body p-3">
+            <form method="GET" action="{{ url_for('lms_bp.catalog') }}" class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <input type="text" name="q" class="form-control" placeholder="ค้นหาหลักสูตร..." value="{{ search }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1" for="catalogCategory">หมวดหมู่</label>
+                    <select name="category" id="catalogCategory" class="form-select" aria-label="หมวดหมู่">
+                        <option value="">ทุกหมวดหมู่</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if selected_category==cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1" for="catalogDifficulty">ระดับ</label>
+                    <select name="difficulty" id="catalogDifficulty" class="form-select" aria-label="ระดับความยาก">
+                        <option value="">ทุกระดับ</option>
+                        <option value="beginner" {% if selected_difficulty=='beginner' %}selected{% endif %}>เริ่มต้น</option>
+                        <option value="intermediate" {% if selected_difficulty=='intermediate' %}selected{% endif %}>ปานกลาง</option>
+                        <option value="advanced" {% if selected_difficulty=='advanced' %}selected{% endif %}>ขั้นสูง</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn lms-btn-filter w-100">กรอง</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="lms-cat-pills mb-4">
+        <a href="{{ url_for('lms_bp.catalog', q=search or none, difficulty=selected_difficulty or none) }}" class="{% if not selected_category %}lms-cat-active{% endif %}">ทั้งหมด</a>
+        {% for cat in categories %}
+        <a href="{{ url_for('lms_bp.catalog', category=cat.id, q=search or none, difficulty=selected_difficulty or none) }}" class="{% if selected_category == cat.id %}lms-cat-active{% endif %}">{{ cat.name }}</a>
+        {% endfor %}
+    </div>
+
+    {% if featured and not search and not selected_category %}
+    <div class="mb-4">
+        <h2 class="lms-section-title">หลักสูตรแนะนำ</h2>
+        <div class="row g-3">
+            {% for course in featured[:3] %}
+            <div class="col-md-4">
+                <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="text-decoration-none">
+                    <div class="card lms-featured-card h-100">
+                        <div class="lms-featured-banner">
+                            {% set cover = course.display_thumbnail_url %}
+                            {% set cat_icon = course.category.icon if course.category else 'fas fa-book' %}
+                            {% if cover %}
+                            <img src="{{ cover|lms_media_url }}" alt="{{ course.title }}"
+                                 loading="lazy" decoding="async"
+                                 onerror="this.style.display='none';var ic=this.nextElementSibling;if(ic){ic.style.display='inline-block';}">
+                            <i class="{{ cat_icon }}" style="display:none" aria-hidden="true"></i>
+                            {% else %}
+                            <i class="{{ cat_icon }}" aria-hidden="true"></i>
+                            {% endif %}
+                            <div class="featured-badge">แนะนำ</div>
+                        </div>
+                        <div class="card-body p-3">
+                            {% if course.category %}
+                            <span class="text-muted small lms-text-clamp-1 d-block">{{ course.category.name }}</span>
+                            {% endif %}
+                            <h6 class="lms-course-title lms-text-clamp-2">{{ course.title }}</h6>
+                            <p class="lms-course-desc lms-text-clamp-2">{{ course.short_description or '' }}</p>
+                            <div class="lms-card-footer d-flex justify-content-between align-items-center">
+                                <div class="lms-rating">
+                                    {% for i in range(5) %}
+                                    <i class="fas fa-star" style="color: {% if i < (course.avg_rating|round|int) %}#d97706{% else %}#e5e7eb{% endif %};"></i>
+                                    {% endfor %}
+                                    <span class="ms-1 small text-muted">({{ course.ratings|length }})</span>
+                                </div>
+                                <span class="small text-muted text-nowrap">{{ course.total_enrolled }} คน</span>
+                            </div>
+                        </div>
+                    </div>                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if recommendations and not search and not selected_category %}
+    <div class="mb-4">
+        <h2 class="lms-section-title">คุณอาจสนใจ</h2>
+        <div class="row g-3">
+            {% for course in recommendations %}
+            <div class="col-md-6 col-lg-3">
+                <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="text-decoration-none">
+                    <div class="card lms-course-card h-100"><div class="card-body p-3">
+                        <h6 class="lms-course-title lms-text-clamp-2">{{ course.title }}</h6>
+                        <p class="small text-muted lms-text-clamp-2 mb-0">{{ course.short_description or '' }}</p>
+                    </div></div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="mb-5">
+        <h2 class="lms-section-title">หลักสูตรทั้งหมด <span class="text-muted fw-normal">({{ courses|length }})</span></h2>
+
+        {% if courses %}
+        <div class="row g-3">
+            {% for course in courses %}
+            <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+                <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="text-decoration-none">
+                    <div class="card lms-course-card h-100">
+                        <div class="lms-course-thumb">
+                            {% set cover = course.display_thumbnail_url %}
+                            {% set cat_icon = course.category.icon if course.category else 'fas fa-book' %}
+                            {% if cover %}
+                            <img src="{{ cover|lms_media_url }}" alt="{{ course.title }}"
+                                 loading="lazy" decoding="async"
+                                 onerror="this.style.display='none';var ic=this.nextElementSibling;if(ic){ic.style.display='inline-block';}">
+                            <i class="{{ cat_icon }}" style="display:none" aria-hidden="true"></i>
+                            {% else %}
+                            <i class="{{ cat_icon }}" aria-hidden="true"></i>
+                            {% endif %}
+                            {% if course.category %}
+                            <span class="lms-category-badge">{{ course.category.name }}</span>
+                            {% endif %}
+                            {% if course.difficulty == 'beginner' %}
+                            <span class="difficulty-badge beginner">เริ่มต้น</span>
+                            {% elif course.difficulty == 'intermediate' %}
+                            <span class="difficulty-badge intermediate">ปานกลาง</span>
+                            {% elif course.difficulty == 'advanced' %}
+                            <span class="difficulty-badge advanced">ขั้นสูง</span>
+                            {% endif %}
+                        </div>
+                        <div class="card-body d-flex flex-column p-3">
+                            <h6 class="lms-course-title lms-text-clamp-2">{{ course.title }}</h6>
+                            <p class="lms-course-desc lms-text-clamp-2">{{ course.short_description or '' }}</p>
+                            <div class="lms-card-footer d-flex justify-content-between align-items-center">
+                                <div class="lms-rating">
+                                    {% for i in range(5) %}
+                                    <i class="fas fa-star" style="color: {% if i < (course.avg_rating|round|int) %}#d97706{% else %}#e5e7eb{% endif %};"></i>
+                                    {% endfor %}
+                                </div>
+                                <div class="d-flex gap-2 small text-muted text-nowrap">
+                                    <span>{{ course.total_lessons }} บท</span>
+                                    {% if course.display_estimated_hours %}
+                                    <span>{{ course.display_estimated_hours }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>                    </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="lms-empty">
+            <div class="lms-empty-icon"><i class="fas fa-search"></i></div>
+            <h5 class="text-muted">ไม่พบหลักสูตร</h5>
+            <p class="text-muted small">ลองค้นหาด้วยคำอื่น หรือเลือกหมวดหมู่ใหม่</p>
+            <a href="{{ url_for('lms_bp.catalog') }}" class="lms-btn-outline mt-2">ดูหลักสูตรทั้งหมด</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

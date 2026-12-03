@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% from "kaizen/_macros.html" import status_badge, my_workflow_hero, my_workflow_actions, my_workflow_status_compact, lightbox_thumb %}
+
+{% block title %}{{ _('page.kz_my') }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_workflow.css') }}">
+{% include "kaizen/_dialog_head.html" %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="kz-api-withdraw" content="{{ url_for('kaizen_bp.api_submission_withdraw', submission_id=0) }}">
+<meta name="kz-api-draft-delete" content="{{ url_for('kaizen_bp.api_delete_draft', submission_id=0) }}">
+<meta name="kz-api-my-workflows" content="{{ url_for('kaizen_bp.api_my_workflows') }}">
+{% endblock %}
+
+{% block content %}
+{% set kz_title = 'งานของฉัน' %}
+{% set kz_subtitle = 'ติดตามสถานะ · จัดการงานทั้งหมดในที่เดียว' %}
+{% set kz_actions %}
+<a href="{{ url_for('kaizen_bp.kaizen_submit') }}" class="kz-btn kz-btn-primary kz-btn-sm"><i class="fas fa-plus"></i> ส่งงาน</a>
+{% endset %}
+{% include "kaizen/_header.html" %}
+
+<div class="kz-page kz-page-my">
+    {% if submissions %}
+    <section class="kz-my-overview" aria-label="สรุปงานของฉัน">
+        <div class="kz-my-overview-stats">
+            <div class="kz-my-overview-stat">
+                <strong>{{ stats.total }}</strong>
+                <span>งานทั้งหมด</span>
+            </div>
+            <div class="kz-my-overview-stat is-pending">
+                <strong>{{ stats.pending }}</strong>
+                <span>รอตรวจ</span>
+            </div>
+            <div class="kz-my-overview-stat is-done">
+                <strong>{{ stats.approved + stats.implemented }}</strong>
+                <span>สำเร็จ</span>
+            </div>
+            {% if stats.drafts %}
+            <div class="kz-my-overview-stat is-draft">
+                <strong>{{ stats.drafts }}</strong>
+                <span>ร่าง</span>
+            </div>
+            {% endif %}
+        </div>
+        <div class="kz-my-overview-pts">
+            <i class="fas fa-star"></i>
+            <strong>{{ stats.points }}</strong>
+            <span>คะแนน</span>
+        </div>
+    </section>
+
+    <div class="kz-my-toolbar" id="kzMyToolbar">
+        <div class="kz-my-search-row">
+            <div class="kz-gallery-search kz-my-search">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" id="kzMySearch" class="form-control kz-input"
+                       placeholder="ค้นหา ชื่องาน, รหัส KZ..." autocomplete="off"
+                       aria-label="ค้นหางานของฉัน">
+                <button type="button" class="kz-search-clear d-none" id="kzMySearchClear" aria-label="ล้างคำค้นหา">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <select id="kzMySort" class="form-select form-select-sm kz-my-sort" aria-label="เรียงลำดับ">
+                <option value="newest">ล่าสุด</option>
+                <option value="oldest">เก่าสุด</option>
+                <option value="points">คะแนนสูง</option>
+                <option value="title">ชื่อ A→Z</option>
+            </select>
+        </div>
+        <div class="kz-my-filter-groups">
+            <span class="kz-my-filter-group-label">สถานะ</span>
+            <div class="kz-my-filter-chips" id="kzMyStatusChips" role="group" aria-label="กรองตามสถานะ">
+                <button type="button" class="kz-chip active" data-status="all" aria-pressed="true">ทั้งหมด <em>{{ stats.total }}</em></button>
+                {% if stats.drafts %}<button type="button" class="kz-chip" data-status="draft" aria-pressed="false">ร่าง <em>{{ stats.drafts }}</em></button>{% endif %}
+                <button type="button" class="kz-chip" data-status="pending_queue" aria-pressed="false">กำลังดำเนินการ <em>{{ stats.pending }}</em></button>
+                <button type="button" class="kz-chip" data-status="done" aria-pressed="false">สำเร็จ <em>{{ stats.approved + stats.implemented }}</em></button>
+                {% if stats.rejected or stats.cancelled %}
+                <button type="button" class="kz-chip" data-status="closed" aria-pressed="false">ปิด/ยกเลิก <em>{{ stats.rejected + stats.cancelled }}</em></button>
+                {% endif %}
+            </div>
+        </div>
+        <div class="kz-my-toolbar-foot">
+            <p class="kz-my-result" id="kzMyResult" aria-live="polite">แสดง {{ submissions|length }} งาน</p>
+            <div class="kz-my-toolbar-actions">
+                <div class="kz-my-view-toggle" id="kzMyViewToggle" role="group" aria-label="มุมมองการแสดงผล">
+                    <button type="button" class="kz-my-view-btn active" data-view="grid" aria-pressed="true" title="การ์ดเล็ก">
+                        <i class="fas fa-th-large" aria-hidden="true"></i><span>การ์ด</span>
+                    </button>
+                    <button type="button" class="kz-my-view-btn" data-view="list" aria-pressed="false" title="รายการเต็มความกว้าง">
+                        <i class="fas fa-list" aria-hidden="true"></i><span>รายการ</span>
+                    </button>
+                </div>
+                <button type="button" class="kz-my-expand-all kz-hidden" id="kzMyExpandAll" aria-expanded="false">
+                    <i class="fas fa-expand-alt"></i> ขยายทั้งหมด
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="kz-my-list-v2 is-view-grid is-grouped" id="kzMyList">
+        {% for group in submission_groups %}
+        <section class="kz-my-section kz-my-section--{{ group.id }}" data-group-section="{{ group.id }}">
+            <div class="kz-my-section-head">
+                <span class="kz-my-section-icon"><i class="fas {{ group.icon }}"></i></span>
+                <div class="kz-my-section-copy">
+                    <strong>{{ group.label }}</strong>
+                    <span>{{ group.hint }}</span>
+                </div>
+                <span class="kz-my-section-count">{{ group['items']|length }}</span>
+            </div>
+            <div class="kz-my-section-list">
+                {% for s in group['items'] %}
+                {% include "kaizen/_my_card.html" %}
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+    </div>
+
+    <div class="kz-my-empty-filter kz-hidden" id="kzMyEmptyFilter">
+        <i class="fas fa-search"></i>
+        <h3>ไม่พบงานที่ตรงกับตัวกรอง</h3>
+        <p>ลองเปลี่ยนสถานะหรือคำค้นหา</p>
+        <button type="button" class="kz-btn kz-btn-outline kz-btn-sm" id="kzMyResetFilters">ล้างตัวกรอง</button>
+    </div>
+    {% else %}
+    <div class="kz-empty-card kz-my-empty">
+        <div class="kz-empty-icon"><i class="fas fa-folder-open"></i></div>
+        <h3>ยังไม่มีการส่ง Kaizen</h3>
+        <p>เริ่มต้นด้วยการส่งไอเดียปรับปรุงงานแรกของคุณ</p>
+        <a href="{{ url_for('kaizen_bp.kaizen_submit') }}" class="kz-btn kz-btn-primary"><i class="fas fa-paper-plane"></i> ส่งงาน Kaizen</a>
+    </div>
+    {% endif %}
+</div>
+
+{% if submissions %}
+{% include "kaizen/_lightbox.html" %}
+{% include "kaizen/_dialog_scripts.html" %}
+<script src="{{ url_for('static', filename='js/kaizen_workflow.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_lightbox.js') }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_my.js') }}"></script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,517 @@
+{% extends "base.html" %}
+
+{% block title %}LMS Admin — ภาพรวม{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header lms-dash-header">
+            <div>
+                <h1 class="lms-page-title">ภาพรวม</h1>
+                <p class="lms-page-subtitle">อัปเดต {{ today_label }} · LMS Admin</p>
+            </div>
+            <div class="lms-page-actions">
+                <a href="{{ url_for('lms_bp.admin_assign_page') }}" class="lms-btn-primary">
+                    <i class="fas fa-user-plus"></i>มอบหมาย
+                </a>
+                <a href="{{ url_for('lms_bp.admin_compliance') }}" class="lms-btn-outline">
+                    <i class="fas fa-clipboard-check"></i>Compliance
+                </a>
+                <a href="{{ url_for('lms_bp.admin_export_enrollments') }}" class="lms-btn-outline">
+                    <i class="fas fa-download"></i>Export
+                </a>
+            </div>
+        </div>
+
+        {# Compact quick actions #}
+        <div class="lms-dash-chips" aria-label="ทางลัด">
+            <a href="{{ url_for('lms_bp.admin_courses') }}" class="lms-dash-chip"><i class="fas fa-graduation-cap"></i>หลักสูตร</a>
+            <a href="{{ url_for('lms_bp.admin_enrollments') }}" class="lms-dash-chip"><i class="fas fa-id-card"></i>ลงทะเบียน</a>
+            <a href="{{ url_for('lms_bp.admin_assign_page') }}" class="lms-dash-chip"><i class="fas fa-user-plus"></i>มอบหมาย</a>
+            <a href="{{ url_for('lms_bp.admin_bulk_assign') }}" class="lms-dash-chip"><i class="fas fa-file-import"></i>Import</a>
+            <a href="{{ url_for('lms_bp.admin_compliance') }}" class="lms-dash-chip"><i class="fas fa-clipboard-check"></i>Compliance</a>
+            <a href="{{ url_for('lms_bp.admin_quiz_analytics') }}" class="lms-dash-chip"><i class="fas fa-chart-bar"></i>Quiz</a>
+            <a href="{{ url_for('lms_bp.admin_anticheat_report') }}" class="lms-dash-chip"><i class="fas fa-shield-virus"></i>Anti-Cheat</a>
+            <a href="{{ url_for('lms_bp.admin_skill_radar') }}" class="lms-dash-chip"><i class="fas fa-crosshairs"></i>ทักษะ</a>
+            <a href="{{ url_for('lms_bp.admin_settings') }}" class="lms-dash-chip"><i class="fas fa-sliders-h"></i>ตั้งค่า</a>
+        </div>
+
+        {# KPI cards #}
+        <div class="lms-dash-kpis">
+            <div class="lms-dash-kpi">
+                <span class="lms-dash-kpi-icon is-indigo"><i class="fas fa-book"></i></span>
+                <div>
+                    <div class="lms-dash-kpi-num">{{ total_courses }}</div>
+                    <div class="lms-dash-kpi-label">หลักสูตร</div>
+                    <div class="lms-dash-kpi-meta">เผยแพร่ {{ published_courses }}</div>
+                </div>
+            </div>
+            <div class="lms-dash-kpi">
+                <span class="lms-dash-kpi-icon is-blue"><i class="fas fa-user-graduate"></i></span>
+                <div>
+                    <div class="lms-dash-kpi-num">{{ total_enrollments }}</div>
+                    <div class="lms-dash-kpi-label">ลงทะเบียน</div>
+                    <div class="lms-dash-kpi-meta">ผู้เรียน {{ learners_active }} คน</div>
+                </div>
+            </div>
+            <div class="lms-dash-kpi">
+                <span class="lms-dash-kpi-icon is-amber"><i class="fas fa-spinner"></i></span>
+                <div>
+                    <div class="lms-dash-kpi-num">{{ in_progress }}</div>
+                    <div class="lms-dash-kpi-label">กำลังเรียน</div>
+                    <div class="lms-dash-kpi-meta">จบแล้ว {{ total_completed }}</div>
+                </div>
+            </div>
+            <div class="lms-dash-kpi">
+                <span class="lms-dash-kpi-icon is-green"><i class="fas fa-percent"></i></span>
+                <div>
+                    <div class="lms-dash-kpi-num">{{ completion_rate }}%</div>
+                    <div class="lms-dash-kpi-label">อัตราสำเร็จ</div>
+                    <div class="lms-dash-kpi-meta">ใบประกาศ {{ total_certificates }}</div>
+                </div>
+            </div>
+            <div class="lms-dash-kpi {% if overdue_count %}is-alert{% endif %}">
+                <span class="lms-dash-kpi-icon is-red"><i class="fas fa-clock"></i></span>
+                <div>
+                    <div class="lms-dash-kpi-num">{{ overdue_count }}</div>
+                    <div class="lms-dash-kpi-label">เกินกำหนด</div>
+                    <div class="lms-dash-kpi-meta">
+                        <a href="{{ url_for('lms_bp.admin_compliance', overdue='1') }}">ดูรายการ</a>
+                    </div>
+                </div>
+            </div>
+            <div class="lms-dash-kpi">
+                <span class="lms-dash-kpi-icon is-violet"><i class="fas fa-shield-alt"></i></span>
+                <div>
+                    <div class="lms-dash-kpi-num">{{ anticheat_week }}</div>
+                    <div class="lms-dash-kpi-label">Anti-Cheat / 7ว.</div>
+                    <div class="lms-dash-kpi-meta">
+                        <a href="{{ url_for('lms_bp.admin_anticheat_report', days='7') }}">ดูรายงาน</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if attention %}
+        <div class="lms-dash-attention">
+            {% for item in attention %}
+            <a href="{{ item.url }}" class="lms-dash-attn lms-dash-attn-{{ item.tone }}">
+                <i class="fas {{ item.icon }}"></i>
+                <span class="lms-dash-attn-text">
+                    <strong>{{ item.title }}</strong>
+                    <small>{{ item.hint }}</small>
+                </span>
+                <i class="fas fa-chevron-right lms-dash-attn-go"></i>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="row g-3 mb-3">
+            <div class="col-lg-7">
+                <div class="lms-card lms-dash-card">
+                    <div class="lms-card-header">
+                        <div>
+                            <h2 class="lms-card-title">แนวโน้ม 6 เดือน</h2>
+                            <p class="lms-card-subtitle">ลงทะเบียน vs เรียนจบ</p>
+                        </div>
+                    </div>
+                    <div class="lms-card-body">
+                        <div class="lms-chart-box lms-chart-box-md">
+                            <canvas id="trendChart" aria-label="แนวโน้ม 6 เดือน"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="lms-card lms-dash-card">
+                    <div class="lms-card-header">
+                        <div>
+                            <h2 class="lms-card-title">สำเร็จตามแผนก</h2>
+                            <p class="lms-card-subtitle">% เรียนจบ (สูงสุด 8 แผนก)</p>
+                        </div>
+                    </div>
+                    <div class="lms-card-body">
+                        {% if dept_stats %}
+                        <div class="lms-chart-box lms-chart-box-md">
+                            <canvas id="deptChart" aria-label="สำเร็จตามแผนก"></canvas>
+                        </div>
+                        {% else %}
+                        <div class="lms-empty-state py-4"><p class="mb-0">ยังไม่มีข้อมูลแผนก</p></div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-lg-6">
+                <div class="lms-card lms-dash-card">
+                    <div class="lms-card-header">
+                        <div>
+                            <h2 class="lms-card-title">หลักสูตรยอดนิยม</h2>
+                            <p class="lms-card-subtitle">ตามจำนวนลงทะเบียน</p>
+                        </div>
+                        <a href="{{ url_for('lms_bp.admin_courses') }}" class="lms-btn-outline lms-btn-sm">ทั้งหมด</a>
+                    </div>
+                    <div class="lms-card-body">
+                        {% if top_courses %}
+                        <div class="lms-chart-box lms-chart-box-lg">
+                            <canvas id="topCoursesChart" aria-label="หลักสูตรยอดนิยม"></canvas>
+                        </div>
+                        {% else %}
+                        <div class="lms-empty-state py-4"><p class="mb-0">ยังไม่มีข้อมูล</p></div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="lms-card lms-dash-card">
+                    <div class="lms-card-header">
+                        <div>
+                            <h2 class="lms-card-title">ต้องติดตาม</h2>
+                            <p class="lms-card-subtitle">เกินกำหนดล่าสุด</p>
+                        </div>
+                        <a href="{{ url_for('lms_bp.admin_compliance', overdue='1') }}" class="lms-btn-outline lms-btn-sm">Compliance</a>
+                    </div>
+                    <div class="lms-card-body p-0">
+                        <ul class="lms-dash-list">
+                            {% for e in overdue_items %}
+                            <li>
+                                <a href="{{ url_for('lms_bp.admin_user_progress', user_id=e.user_id) }}" class="lms-dash-list-item">
+                                    <div class="lms-avatar lms-avatar-sm">{{ (e.user.name[0] if e.user and e.user.name else '?') }}</div>
+                                    <div class="lms-dash-list-body">
+                                        <strong class="lms-text-clamp-1">{{ e.user.name if e.user else '-' }}</strong>
+                                        <span class="lms-text-clamp-1">{{ e.course.title if e.course else '-' }}</span>
+                                    </div>
+                                    <span class="lms-dash-list-due">{{ e.due_date.strftime('%d/%m') if e.due_date else '—' }}</span>
+                                </a>
+                            </li>
+                            {% else %}
+                            <li class="lms-dash-list-empty">ไม่มีรายการเกินกำหนด</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="lms-card lms-dash-card">
+            <div class="lms-card-header">
+                <div>
+                    <h2 class="lms-card-title">ลงทะเบียนล่าสุด</h2>
+                </div>
+                <a href="{{ url_for('lms_bp.admin_enrollments') }}" class="lms-btn-outline lms-btn-sm">ดูทั้งหมด</a>
+            </div>
+            <div class="lms-card-body p-0">
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th>ผู้เรียน</th>
+                                <th>แผนก</th>
+                                <th>หลักสูตร</th>
+                                <th class="text-center">สถานะ</th>
+                                <th>วันที่</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for e in recent_enrollments %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('lms_bp.admin_user_progress', user_id=e.user_id) }}"
+                                        class="d-flex align-items-center gap-2 text-decoration-none">
+                                        <div class="lms-avatar lms-avatar-sm">
+                                            {{ (e.user.name[0] if e.user and e.user.name else '?') }}
+                                        </div>
+                                        <span class="fw-medium lms-text-clamp-1" style="color: var(--lms-text); max-width: 160px;">
+                                            {{ e.user.name if e.user else '-' }}
+                                        </span>
+                                    </a>
+                                </td>
+                                <td class="lms-text-clamp-1" style="color: var(--lms-text-muted); max-width: 100px;">
+                                    {{ e.user.department if e.user else '-' }}
+                                </td>
+                                <td>
+                                    <span class="lms-text-clamp-1" style="max-width: 260px; display: inline-block;" title="{{ e.course.title if e.course else '' }}">
+                                        {{ e.course.title if e.course else '-' }}
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    {% if e.status == 'completed' %}
+                                    <span class="lms-badge lms-badge-success">จบแล้ว</span>
+                                    {% elif e.is_overdue %}
+                                    <span class="lms-badge lms-badge-danger">เกินกำหนด</span>
+                                    {% else %}
+                                    <span class="lms-badge lms-badge-primary">กำลังเรียน</span>
+                                    {% endif %}
+                                </td>
+                                <td style="color: var(--lms-text-muted); font-size: 0.8rem; white-space: nowrap;">
+                                    {{ e.enrolled_at.strftime('%d/%m/%y %H:%M') if e.enrolled_at else '-' }}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4" style="color: var(--lms-text-muted);">
+                                    ยังไม่มีการลงทะเบียน
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof Chart === 'undefined') return;
+
+        const isDark = document.body.classList.contains('dark-mode');
+        const textColor = isDark ? '#9ca3af' : '#6b7280';
+        const labelColor = isDark ? '#e5e7eb' : '#374151';
+        const gridColor = isDark ? 'rgba(55,65,81,0.6)' : '#f3f4f6';
+        const tipBg = isDark ? '#1f2937' : '#111827';
+
+        const tip = {
+            backgroundColor: tipBg,
+            titleColor: '#fff',
+            bodyColor: '#e5e7eb',
+            cornerRadius: 8,
+            padding: 10,
+            displayColors: true
+        };
+
+        // Draw numeric labels on points / bars / doughnut slices
+        const valueLabels = {
+            id: 'lmsValueLabels',
+            afterDatasetsDraw(chart) {
+                const { ctx, config } = chart;
+                const type = config.type;
+                ctx.save();
+                ctx.font = '600 11px system-ui, Segoe UI, sans-serif';
+
+                chart.data.datasets.forEach((dataset, di) => {
+                    const meta = chart.getDatasetMeta(di);
+                    if (!meta || meta.hidden) return;
+
+                    meta.data.forEach((el, i) => {
+                        const raw = dataset.data[i];
+                        if (raw == null || raw === '') return;
+                        const val = Number(raw);
+                        if (!Number.isFinite(val)) return;
+
+                        if (type === 'line') {
+                            if (val === 0) return;
+                            ctx.fillStyle = dataset.borderColor || labelColor;
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'bottom';
+                            ctx.fillText(String(val), el.x, el.y - 6);
+                        } else if (type === 'bar') {
+                            const horizontal = chart.options.indexAxis === 'y';
+                            ctx.fillStyle = labelColor;
+                            if (horizontal) {
+                                ctx.textAlign = 'left';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(String(val), el.x + 6, el.y);
+                            } else {
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'bottom';
+                                ctx.fillText(String(val), el.x, el.y - 4);
+                            }
+                        } else if (type === 'doughnut') {
+                            if (val <= 0) return;
+                            const pos = el.tooltipPosition ? el.tooltipPosition() : { x: el.x, y: el.y };
+                            ctx.fillStyle = '#fff';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(val + '%', pos.x, pos.y);
+                        }
+                    });
+                });
+                ctx.restore();
+            }
+        };
+
+        const commonOpts = {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 400 },
+            layout: { padding: { top: 12, right: 8, bottom: 4, left: 4 } }
+        };
+
+        const trendEl = document.getElementById('trendChart');
+        if (trendEl) {
+            new Chart(trendEl.getContext('2d'), {
+                type: 'line',
+                plugins: [valueLabels],
+                data: {
+                    labels: {{ month_labels | tojson }},
+                    datasets: [
+                        {
+                            label: 'ลงทะเบียน',
+                            data: {{ month_enroll | tojson }},
+                            borderColor: '#4f46e5',
+                            backgroundColor: 'rgba(79,70,229,0.12)',
+                            fill: true,
+                            tension: 0.35,
+                            pointRadius: 4,
+                            pointHoverRadius: 5,
+                            borderWidth: 2
+                        },
+                        {
+                            label: 'เรียนจบ',
+                            data: {{ month_complete | tojson }},
+                            borderColor: '#059669',
+                            backgroundColor: 'transparent',
+                            tension: 0.35,
+                            pointRadius: 4,
+                            pointHoverRadius: 5,
+                            borderWidth: 2
+                        }
+                    ]
+                },
+                options: {
+                    ...commonOpts,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            align: 'end',
+                            labels: { color: textColor, boxWidth: 10, font: { size: 11 }, usePointStyle: true }
+                        },
+                        tooltip: tip
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: textColor, font: { size: 11 } },
+                            grid: { display: false },
+                            title: { display: true, text: 'เดือน', color: textColor, font: { size: 11, weight: '600' } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: textColor, precision: 0 },
+                            grid: { color: gridColor },
+                            title: { display: true, text: 'จำนวน (คน)', color: textColor, font: { size: 11, weight: '600' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        const topEl = document.getElementById('topCoursesChart');
+        if (topEl) {
+            const fullTitles = {{ top_courses_full | map(attribute=0) | list | tojson }};
+            new Chart(topEl.getContext('2d'), {
+                type: 'bar',
+                plugins: [valueLabels],
+                data: {
+                    labels: {{ top_courses | map(attribute=0) | list | tojson }},
+                    datasets: [{
+                        label: 'ผู้ลงทะเบียน',
+                        data: {{ top_courses | map(attribute=1) | list | tojson }},
+                        backgroundColor: '#6366f1',
+                        borderRadius: 6,
+                        barThickness: 18
+                    }]
+                },
+                options: {
+                    ...commonOpts,
+                    indexAxis: 'y',
+                    layout: { padding: { top: 4, right: 28, bottom: 4, left: 4 } },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            ...tip,
+                            callbacks: {
+                                title: (items) => {
+                                    const i = items[0] && items[0].dataIndex;
+                                    return (typeof i === 'number' && fullTitles[i]) ? fullTitles[i] : '';
+                                },
+                                label: (ctx) => 'ผู้ลงทะเบียน: ' + ctx.parsed.x
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { color: textColor, precision: 0 },
+                            grid: { color: gridColor },
+                            title: { display: true, text: 'จำนวนลงทะเบียน', color: textColor, font: { size: 11, weight: '600' } }
+                        },
+                        y: {
+                            ticks: { color: textColor, font: { size: 11 } },
+                            grid: { display: false },
+                            title: { display: true, text: 'หลักสูตร', color: textColor, font: { size: 11, weight: '600' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        {% if dept_stats %}
+        const deptEl = document.getElementById('deptChart');
+        if (deptEl) {
+            new Chart(deptEl.getContext('2d'), {
+                type: 'doughnut',
+                plugins: [valueLabels],
+                data: {
+                    labels: {{ dept_stats | map(attribute=0) | list | tojson }},
+                    datasets: [{
+                        label: '% สำเร็จ',
+                        data: {{ dept_stats | map(attribute=3) | list | tojson }},
+                        backgroundColor: ['#4f46e5', '#059669', '#d97706', '#6366f1', '#0891b2', '#7c3aed', '#db2777', '#0d9488'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    ...commonOpts,
+                    cutout: '62%',
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'bottom',
+                            labels: {
+                                color: textColor,
+                                padding: 8,
+                                font: { size: 10 },
+                                boxWidth: 8,
+                                generateLabels(chart) {
+                                    const data = chart.data;
+                                    return (data.labels || []).map((label, i) => {
+                                        const value = data.datasets[0].data[i];
+                                        const bg = data.datasets[0].backgroundColor[i];
+                                        return {
+                                            text: label + ' ' + value + '%',
+                                            fillStyle: bg,
+                                            strokeStyle: bg,
+                                            index: i,
+                                            hidden: false
+                                        };
+                                    });
+                                }
+                            }
+                        },
+                        tooltip: {
+                            ...tip,
+                            callbacks: {
+                                label: (ctx) => ctx.label + ': ' + ctx.parsed + '%'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        {% endif %}
+    });
+</script>
+{% endblock %}

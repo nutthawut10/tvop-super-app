@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}TVOP Smart Recruit{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/recruit.css') }}?v=rc62">
+{% endblock %}
+{% block content %}
+<div class="rc-app {% if not rc_is_recruiter and not rc_is_manager %}is-board{% endif %} {% block rc_class %}{% endblock %}">
+    <aside class="rc-side">
+        <div class="rc-side-sticky">
+            <div class="rc-brand">
+                <div class="rc-mark">TR</div>
+                <div><b>{{ rc_company }}</b><span>SMART RECRUIT</span></div>
+            </div>
+            <nav class="rc-nav">
+                {% if rc_is_recruiter or rc_is_manager %}
+                <p class="rc-nav-label">ภาพรวม</p>
+                <a class="{{ 'on' if request.endpoint == 'recruit_bp.dashboard' }}" href="{{ url_for('recruit_bp.dashboard') }}"><i class="fas fa-chart-pie"></i> แดชบอร์ด</a>
+                {% if rc_is_recruiter %}
+                <a class="{{ 'on' if request.endpoint == 'recruit_bp.reports' }}" href="{{ url_for('recruit_bp.reports') }}"><i class="fas fa-chart-column"></i> รายงาน</a>
+                {% endif %}
+                <p class="rc-nav-label">สรรหา</p>
+                <a class="{{ 'on' if 'requisition' in (request.endpoint or '') }}" href="{{ url_for('recruit_bp.requisitions') }}"><i class="fas fa-briefcase"></i> ตำแหน่งงาน</a>
+                <a class="{{ 'on' if request.endpoint in ('recruit_bp.candidates', 'recruit_bp.candidate_new', 'recruit_bp.profile') }}" href="{{ url_for('recruit_bp.candidates') }}"><i class="fas fa-users"></i> ผู้สมัคร</a>
+                <a class="{{ 'on' if request.endpoint == 'recruit_bp.pipeline' }}" href="{{ url_for('recruit_bp.pipeline') }}"><i class="fas fa-table-columns"></i> Pipeline</a>
+                <a class="{{ 'on' if 'interview' in (request.endpoint or '') }}" href="{{ url_for('recruit_bp.interviews') }}"><i class="fas fa-calendar-check"></i> สัมภาษณ์</a>
+                <a href="{{ url_for('skill_bp.my_jd', all=1) }}"><i class="fas fa-sitemap"></i> คลัง JD (Skill Matrix)</a>
+                <p class="rc-nav-label">ประกาศ</p>
+                {% endif %}
+                <a class="{{ 'on' if request.endpoint == 'recruit_bp.jobs' }}" href="{{ url_for('recruit_bp.jobs') }}"><i class="fas fa-bullhorn"></i> ประกาศรับสมัคร</a>
+                {% if rc_is_recruiter %}
+                <a class="{{ 'on' if request.endpoint == 'recruit_bp.careers_public' }}" href="{{ url_for('recruit_bp.careers_public') }}"><i class="fas fa-up-right-from-square"></i> ประกาศภายนอก</a>
+                <p class="rc-nav-label">ระบบ</p>
+                <a class="{{ 'on' if request.endpoint == 'recruit_bp.settings' }}" href="{{ url_for('recruit_bp.settings') }}"><i class="fas fa-gear"></i> ตั้งค่า</a>
+                {% endif %}
+            </nav>
+            {% if rc_is_manager %}
+            <p class="rc-side-note">คุณเห็นผู้สมัครได้เฉพาะแผนก {{ rc_managed_dept }}</p>
+            {% elif not rc_is_recruiter %}
+            <p class="rc-side-note">บัญชีทั่วไปเห็นเฉพาะประกาศรับสมัคร การลงข้อมูลเรซูเม่ใช้ระบบเดียวกับทีมสรรหา</p>
+            {% endif %}
+            <div class="rc-side-foot">PEOPLE TODAY<br>A STRONGER TOMORROW</div>
+        </div>
+    </aside>
+    <div class="rc-main">
+        {% block rc %}{% endblock %}
+    </div>
+</div>
+<div class="rc-viewer" id="rcViewer" hidden>
+    <div class="rc-viewer-backdrop" data-rc-viewer-close></div>
+    <div class="rc-viewer-panel" role="dialog" aria-modal="true" aria-labelledby="rcViewerTitle">
+        <div class="rc-viewer-bar">
+            <b id="rcViewerTitle">เอกสาร</b>
+            <div class="rc-actions">
+                <a class="rc-btn rc-btn-ghost rc-btn-sm" id="rcViewerOpen" href="#" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> เปิดแท็บใหม่</a>
+                <button type="button" class="rc-btn rc-btn-primary rc-btn-sm" data-rc-viewer-close>ปิด</button>
+            </div>
+        </div>
+        <div class="rc-viewer-body" id="rcViewerBody"></div>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='js/recruit.js') }}?v=rc58"></script>
+{% endblock %}

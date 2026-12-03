@@ -1,0 +1,11 @@
+{% if round_info %}
+<div class="uf-round">
+    <div>
+        <p class="uf-kicker" style="margin:0">รอบปี {{ round_info.year }}</p>
+        <strong>{{ round_info.title }}</strong>
+        <span>{{ round_info.period }}</span>
+        {% if round_info.notes %}<span class="uf-round-note">{{ round_info.notes }}</span>{% endif %}
+    </div>
+    <em class="uf-camp-pill {{ round_info.status }}">{{ round_info.status_label }}</em>
+</div>
+{% endif %}

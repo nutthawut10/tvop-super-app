@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}รอบเลือกชุดยูนิฟอร์ม{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="uf-app uf-admin-page uf-camp">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin</p>
+            <h1>รอบเลือกชุด</h1>
+            <p class="uf-note" style="margin-top:4px">เปิด–ปิดรอบ ตั้งโควต้า แล้วแก้รูปแบบที่พนักงานเห็นในหน้าร้าน</p>
+        </div>
+        <div class="uf-admin-head-stats">
+            <div><b id="ufCampCount">{{ campaigns|length if campaigns else (1 if campaign else 0) }}</b><span>รอบทั้งหมด</span></div>
+            <div><b>{{ live.title if live else 'ปิดอยู่' }}</b><span>รอบที่ร้านใช้</span></div>
+        </div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+
+    <section class="uf-camp-rounds">
+        <div class="uf-camp-list-h">
+            <h2>เลือกรอบ</h2>
+            <a class="uf-chip" href="{{ url_for('uniform_bp.admin_campaigns', new=1) }}" data-camp-new><i class="fas fa-plus"></i> สร้างรอบใหม่</a>
+        </div>
+        <div class="uf-camp-rail" id="ufCampCards">
+            {% set camp_rows = campaigns|default([], true) %}
+            {% for c in camp_rows %}
+            <article class="uf-camp-card{% if campaign and c.id == campaign.id %} is-on{% endif %}{% if live and c.id == live.id %} is-live{% endif %}" data-camp-card="{{ c.id }}">
+                <a class="uf-camp-card-main" href="{{ url_for('uniform_bp.admin_campaigns', id=c.id) }}" data-camp-edit="{{ c.id }}">
+                    <p class="uf-camp-year">ปี {{ c.year }}</p>
+                    <h3>{{ c.title }}</h3>
+                    <p class="uf-note">เสื้อ {{ c.shirt_quota }} · กางเกง {{ c.pants_quota }} · ตัดขา ฿{{ c.hemming_fee }}</p>
+                    <p class="uf-note">{{ c.period or 'ไม่กำหนดช่วงวัน' }}</p>
+                </a>
+                <div class="uf-camp-card-foot">
+                    <span class="uf-camp-pill {{ c.status }}">{{ c.status_label }}</span>
+                    <div class="uf-camp-power">
+                        <button type="button" class="uf-switch {{ 'on' if c.is_active }}" role="switch"
+                                data-camp-toggle="{{ c.id }}" aria-checked="{{ 'true' if c.is_active else 'false' }}"
+                                aria-label="{{ 'ปิดรอบ' if c.is_active else 'เปิดรอบ' }}">
+                            <span></span>
+                        </button>
+                    </div>
+                    <button type="button" class="uf-icon-btn is-danger" data-camp-delete="{{ c.id }}" {% if not c.can_delete %}disabled title="มีคำขอแล้ว ลบไม่ได้"{% else %}title="ลบรอบ"{% endif %}><i class="fas fa-trash"></i></button>
+                </div>
+            </article>
+            {% else %}
+            {% if campaign %}
+            <article class="uf-camp-card is-on{% if live and live.id == campaign.id %} is-live{% endif %}" data-camp-card="{{ campaign.id }}">
+                <a class="uf-camp-card-main" href="{{ url_for('uniform_bp.admin_campaigns', id=campaign.id) }}" data-camp-edit="{{ campaign.id }}">
+                    <p class="uf-camp-year">ปี {{ campaign.year }}</p>
+                    <h3>{{ campaign.title }}</h3>
+                </a>
+            </article>
+            {% else %}
+            <p class="uf-note" id="ufCampEmpty">ยังไม่มีรอบ — กดสร้างรอบใหม่</p>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </section>
+
+    <form method="post" class="uf-camp-form" id="ufCampForm" autocomplete="off" data-new-url="{{ url_for('uniform_bp.admin_campaigns', new=1) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="campaign_id" id="ufCampId" value="{{ campaign.id if campaign else '' }}">
+        <input type="hidden" name="is_active" id="ufCampActive" value="{{ '1' if campaign and campaign.is_active else '0' }}">
+        <div class="uf-camp-form-head">
+            <div>
+                <p class="uf-kicker" id="ufCampKicker">{{ 'สร้างรอบใหม่' if creating else 'ตั้งค่ารอบ' }}</p>
+                <h2 id="ufCampHeading">{{ campaign.title if campaign else 'รอบเลือกชุดใหม่' }}</h2>
+            </div>
+            <div class="uf-camp-form-head-actions">
+                <a class="uf-chip" href="{{ url_for('uniform_bp.shop') }}" target="_blank" rel="noopener"><i class="fas fa-store"></i> ดูหน้าร้าน</a>
+            </div>
+        </div>
+        <div class="uf-camp-settings">
+            <div class="uf-camp-grid">
+                <label class="uf-field uf-camp-span2">ชื่อรอบ
+                    <input class="uf-input" name="title" id="ufCampTitle" value="{{ campaign.title if campaign else '' }}" required maxlength="120" placeholder="เช่น เครื่องแบบพนักงาน 2026">
+                </label>
+                <label class="uf-field">ปี
+                    <input class="uf-input" type="number" name="year" id="ufCampYear" min="2020" max="2100" value="{{ campaign.year if campaign else 2026 }}">
+                </label>
+                <label class="uf-field">โควต้าเสื้อ
+                    <input class="uf-input" type="number" name="shirt_quota" id="ufCampShirt" min="1" max="20" value="{{ campaign.shirt_quota if campaign else 6 }}">
+                </label>
+                <label class="uf-field">โควต้ากางเกง
+                    <input class="uf-input" type="number" name="pants_quota" id="ufCampPants" min="1" max="20" value="{{ campaign.pants_quota if campaign else 5 }}">
+                </label>
+                <label class="uf-field">ค่าตัดขา (บาท/ตัว)
+                    <input class="uf-input" type="number" name="hemming_fee" id="ufCampFee" min="0" max="500" value="{{ campaign.hemming_fee if campaign else 30 }}">
+                </label>
+                <label class="uf-field">วันเริ่ม
+                    <input class="uf-input" type="date" name="start_date" id="ufCampStart" value="{{ campaign.start_date.strftime('%Y-%m-%d') if campaign and campaign.start_date else '' }}">
+                </label>
+                <label class="uf-field">วันสิ้นสุด
+                    <input class="uf-input" type="date" name="end_date" id="ufCampEnd" value="{{ campaign.end_date.strftime('%Y-%m-%d') if campaign and campaign.end_date else '' }}">
+                </label>
+                <label class="uf-field uf-camp-span-all">หมายเหตุ
+                    <textarea class="uf-input" name="notes" id="ufCampNotes" rows="2" placeholder="ข้อความถึงพนักงาน หรือเงื่อนไขรอบนี้">{{ campaign.notes if campaign else '' }}</textarea>
+                </label>
+            </div>
+            <aside class="uf-camp-side">
+                <div class="uf-camp-power uf-camp-power-form">
+                    <button type="button" class="uf-switch {{ 'on' if campaign and campaign.is_active }}" id="ufCampToggleBtn" role="switch"
+                            aria-checked="{{ 'true' if campaign and campaign.is_active else 'false' }}"
+                            aria-label="{{ 'ปิดรอบ' if campaign and campaign.is_active else 'เปิดรอบ' }}">
+                        <span></span>
+                    </button>
+                    <div>
+                        <strong id="ufCampToggleLabel">{{ 'เปิดร้านอยู่' if campaign and campaign.is_active else 'ปิดร้านอยู่' }}</strong>
+                        <p class="uf-note">เปิดแล้วรอบอื่นจะถูกปิด ร้านรับคำขอเฉพาะช่วงวันที่</p>
+                    </div>
+                </div>
+                <div class="uf-camp-form-actions">
+                    <button class="uf-btn uf-btn-primary" type="submit" id="ufCampSave">{{ 'สร้างรอบ' if creating else 'บันทึกรอบ' }}</button>
+                    <button class="uf-btn uf-btn-ghost" type="button" data-camp-new>ล้างฟอร์ม สร้างใหม่</button>
+                </div>
+            </aside>
+        </div>
+    </form>
+    {% include "uniform/_admin_packages.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js', v='pkgtrack1') }}"></script>
+{% endblock %}

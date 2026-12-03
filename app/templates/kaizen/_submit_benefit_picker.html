@@ -1,0 +1,65 @@
+{# Multi-select Kaizen benefit topics + follow-up fields #}
+{% set selected_topics = benefit_topics if benefit_topics is defined and benefit_topics else [] %}
+{% set details_map = benefit_details if benefit_details is defined and benefit_details else {} %}
+<div class="kz-benefit-picker" id="kzBenefitPicker">
+    <div class="kz-benefit-head">
+        <label class="kz-label">หัวข้อเกณฑ์ผลประโยชน์ Kaizen <span class="kz-req">*</span>
+            <small class="text-muted">(เลือกได้มากกว่า 1 ข้อ)</small>
+        </label>
+        <p class="kz-benefit-lead">กดเลือกหัวข้อที่เข้าข่าย — ระบบจะเปิดช่องกรอกข้อมูลต่อท้ายให้แต่ละข้อ</p>
+    </div>
+
+    <div class="kz-benefit-grid" role="group" aria-label="หัวข้อเกณฑ์ผลประโยชน์">
+        {% for c in user_benefit_criteria %}
+        {% set checked = c.key in selected_topics %}
+        {% set d = (details_map.get(c.key) if details_map else none) or {} %}
+        <div class="kz-benefit-item kz-benefit-item--{{ c.tone }}{% if checked %} is-on{% endif %}" data-key="{{ c.key }}">
+            <label class="kz-benefit-btn">
+                <input type="checkbox" name="benefit_topics" value="{{ c.key }}"
+                       {% if checked %}checked{% endif %} autocomplete="off">
+                <span class="kz-benefit-btn-ic" aria-hidden="true"><i class="{{ c.icon }}"></i></span>
+                <span class="kz-benefit-btn-copy">
+                    <strong>{{ c.label_th }}</strong>
+                    <em>{{ c.label_en }}</em>
+                </span>
+                <span class="kz-benefit-btn-check" aria-hidden="true"><i class="fas fa-check"></i></span>
+            </label>
+            <div class="kz-benefit-fields">
+                <div class="kz-benefit-fields-title">
+                    <i class="{{ c.icon }}"></i> ข้อมูลต่อท้าย — {{ c.label_th }}
+                </div>
+                <div class="kz-benefit-fields-row">
+                    {% for f in c.fields %}
+                    {% set fname = 'bt_' ~ c.key ~ '_' ~ f.name %}
+                    {% set fval = d.get(f.name, '') if d else '' %}
+                    <div class="kz-benefit-field kz-benefit-field--{{ f.type }}">
+                        <label class="kz-benefit-field-label" for="{{ fname }}">{{ f.label }}{% if f.required %} <span class="kz-req">*</span>{% endif %}</label>
+                        {% if f.type == 'select' %}
+                        <select name="{{ fname }}" id="{{ fname }}" class="form-select kz-input"{% if not checked %} disabled{% endif %}>
+                            {% for opt in f.options %}
+                            <option value="{{ opt.value }}"{% if fval == opt.value %} selected{% endif %}>{{ opt.label }}</option>
+                            {% endfor %}
+                        </select>
+                        {% elif f.type == 'textarea' %}
+                        <textarea name="{{ fname }}" id="{{ fname }}" class="form-control kz-input" rows="2"
+                                  maxlength="300" placeholder="{{ f.placeholder or '' }}"{% if not checked %} disabled{% endif %}>{{ fval }}</textarea>
+                        {% elif f.type == 'number' %}
+                        <div class="kz-benefit-num">
+                            <input type="number" name="{{ fname }}" id="{{ fname }}" class="form-control kz-input"
+                                   min="0" step="any" inputmode="decimal" placeholder="{{ f.placeholder or '0' }}"
+                                   value="{{ fval }}"{% if not checked %} disabled{% endif %}>
+                            {% if f.suffix %}<span class="kz-benefit-suffix">{{ f.suffix }}</span>{% endif %}
+                        </div>
+                        {% else %}
+                        <input type="text" name="{{ fname }}" id="{{ fname }}" class="form-control kz-input"
+                               maxlength="300" placeholder="{{ f.placeholder or '' }}" value="{{ fval }}"{% if not checked %} disabled{% endif %}>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="kz-score-hint"><i class="far fa-info-circle"></i> คะแนนจะประเมินโดย Admin ในภายหลัง — เลือกอย่างน้อย 1 หัวข้อ</p>
+</div>

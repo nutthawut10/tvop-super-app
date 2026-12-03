@@ -1,0 +1,159 @@
+{# มุมมองผู้จอง — minimal list layout #}
+
+{% macro my_booking_status(b, now) %}
+{% if b.status == 'cancelled' %}
+<span class="mb-badge mb-badge-cancelled">ยกเลิก</span>
+{% elif b.status == 'rejected' %}
+<span class="mb-badge mb-badge-rejected">ไม่ผ่าน</span>
+{% elif b.status == 'maintenance' and b.end_time >= now %}
+<span class="mb-badge mb-badge-maintenance">ซ่อมบำรุง</span>
+{% elif b.status == 'pending' and b.end_time >= now %}
+<span class="mb-badge mb-badge-pending">รอผล</span>
+{% elif b.status == 'approved' and b.end_time >= now %}
+<span class="mb-badge mb-badge-approved">พร้อมเดินทาง</span>
+{% elif b.status == 'approved' %}
+<span class="mb-badge mb-badge-approved">ใช้แล้ว</span>
+{% else %}
+<span class="mb-badge mb-badge-cancelled">สิ้นสุด</span>
+{% endif %}
+{% endmacro %}
+
+{% macro booking_trip_soon(b, now) %}
+{% if b.status in ['pending', 'approved'] and b.end_time >= now %}
+{% set days = (b.start_time.date() - now.date()).days %}
+{% if days == 0 %}
+<span class="mb-soon">วันนี้</span>
+{% elif days == 1 %}
+<span class="mb-soon">พรุ่งนี้</span>
+{% elif days > 1 and days < 7 %}
+<span class="mb-soon">อีก {{ days }} วัน</span>
+{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro my_booking_user_note(b) %}
+{% if b.status == 'rejected' and b.reason %}
+<p class="mb-note mb-note-danger">{{ b.reason }}</p>
+{% elif b.status == 'cancelled' and b.reason %}
+<p class="mb-note">{{ b.reason }}</p>
+{% elif b.status == 'approved' and b.reason %}
+<p class="mb-note mb-note-info">{{ b.reason }}</p>
+{% endif %}
+{% endmacro %}
+
+{% macro my_trip_car_line(b) %}
+{% if b.car %}
+{{ b.car.registration }}{% if b.car.brand %} · {{ b.car.brand }}{% endif %}
+{% elif b.custom_car_detail %}
+{{ b.custom_car_detail }}
+{% else %}
+<span class="mb-muted">รอจัดรถ</span>
+{% endif %}
+{% endmacro %}
+
+{% macro booking_edit_payload(b) %}
+{"id":{{ b.id }},"title":{{ b.title|tojson }},"purpose":{{ b.purpose|tojson }},"start_time":{{ b.start_time.strftime('%Y-%m-%dT%H:%M')|tojson }},"end_time":{{ b.end_time.strftime('%Y-%m-%dT%H:%M')|tojson }},"booker_phone":{{ (b.booker_phone or '')|tojson }},"car_id":{{ b.car_id|tojson }},"custom_car_detail":{{ (b.custom_car_detail or '')|tojson }},"need_driver":{{ b.need_driver|tojson }},"driver_name":{{ (b.driver_name or '')|tojson }},"tvop_driver_choice":{{ (b.tvop_driver_choice or '')|tojson }},"google_maps_link":{{ (b.google_maps_link or '')|tojson }}}
+{% endmacro %}
+
+{% macro booking_actions(b, now, show_edit=True) %}
+{% if b.status == 'approved' %}
+<a href="{{ url_for('car_bp.booking_receipt', booking_id=b.id) }}" class="mb-btn-action mb-btn-action--receipt" target="_blank" rel="noopener">
+    <i class="fas fa-file-invoice"></i><span>ใบยืนยัน</span>
+</a>
+{% endif %}
+{% if show_edit and b.status == 'pending' and b.end_time >= now %}
+<button type="button" class="mb-btn-action mb-btn-action--primary" onclick="openEditModalFromBtn(this)"
+    data-start-dt="{{ b.start_time.strftime('%Y-%m-%dT%H:%M') }}"
+    data-end-dt="{{ b.end_time.strftime('%Y-%m-%dT%H:%M') }}"
+    data-booking='{{ booking_edit_payload(b) }}'>
+    <i class="fas fa-pen"></i><span>แก้ไขคำขอ</span>
+</button>
+<button type="button" class="mb-btn-action mb-btn-action--danger" onclick="promptCancelBooking({{ b.id }})">
+    <i class="fas fa-ban"></i><span>ยกเลิก</span>
+</button>
+{% endif %}
+{% endmacro %}
+
+{% macro booking_search_data(b) %}{{ b.booking_id or '' }} {{ b.title }} {{ b.purpose }} {{ b.car.registration if b.car else '' }} {{ b.custom_car_detail or '' }}{% endmacro %}
+
+{% set th_months = ['','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'] %}
+{% set th_weekdays = ['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'] %}
+
+{% macro my_booking_list(bookings, now, show_actions=True) %}
+{% set ns = namespace(prev_date='') %}
+<div class="mb-list">
+{% for b in bookings %}
+{% set date_key = b.start_time.strftime('%Y-%m-%d') %}
+{% if date_key != ns.prev_date %}
+{% if not loop.first %}</div></div>{% endif %}
+<div class="mb-date-group{% if b.start_time.date() == now.date() %} is-today{% endif %}" data-date="{{ date_key }}">
+    <div class="mb-date-head">
+        <div class="mb-date-badge">
+            <span class="mb-date-badge-day">{{ b.start_time.strftime('%d') }}</span>
+            <div class="mb-date-badge-meta">
+                <span class="mb-date-badge-mon">{{ th_months[b.start_time.month] }}</span>
+                <span class="mb-date-badge-yr">{{ b.start_time.year + 543 }}</span>
+            </div>
+        </div>
+        <div class="mb-date-label">
+            <span class="mb-date-weekday">{{ th_weekdays[b.start_time.weekday()] }}</span>
+            {% if b.start_time.date() == now.date() %}
+            <span class="mb-date-today-tag">วันนี้</span>
+            {% endif %}
+        </div>
+        <span class="mb-date-rule" aria-hidden="true"></span>
+    </div>
+    <div class="mb-date-items">
+{% set ns.prev_date = date_key %}
+{% endif %}
+{{ my_trip_card(b, now, show_actions) }}
+{% endfor %}
+{% if bookings %}</div></div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro my_trip_card(b, now, show_actions=True) %}
+<article class="mb-card mb-booking-row status-{{ b.status }}" data-search="{{ booking_search_data(b) }}" data-date="{{ b.start_time.strftime('%Y-%m-%d') }}">
+    <div class="mb-card-main">
+        <div class="mb-card-accent" aria-hidden="true"></div>
+        <div class="mb-card-body">
+        <div class="mb-row-head">
+            <div class="mb-row-title-wrap">
+                <h3 class="mb-row-title">{{ b.title }}</h3>
+                <span class="mb-row-id">{{ b.booking_id or ('CB-%06d'|format(b.id)) }}</span>
+            </div>
+            <div class="mb-row-status">
+                {{ booking_trip_soon(b, now) }}
+                {{ my_booking_status(b, now) }}
+            </div>
+        </div>
+
+        <p class="mb-row-meta">
+            <span class="mb-time-chip"><i class="far fa-clock"></i> {{ b.start_time.strftime('%H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</span>
+            <span class="mb-dot">·</span>
+            <span>{{ my_trip_car_line(b) }}</span>
+            {% if b.need_driver %}
+            <span class="mb-dot">·</span>
+            <span>{% if b.driver_name %}คนขับ {{ b.driver_name }}{% else %}รอคนขับ{% endif %}</span>
+            {% endif %}
+        </p>
+
+        <p class="mb-row-dest">{{ b.purpose }}</p>
+
+        {% if b.google_maps_link %}
+        <a href="{{ b.google_maps_link }}" target="_blank" rel="noopener noreferrer" class="mb-row-map">
+            แผนที่ปลายทาง <i class="fas fa-arrow-up-right-from-square"></i>
+        </a>
+        {% endif %}
+
+        {{ my_booking_user_note(b) }}
+        </div>
+    </div>
+
+    {% if b.status == 'approved' or (show_actions and b.status == 'pending' and b.end_time >= now) %}
+    <div class="mb-card-foot">
+        {{ booking_actions(b, now, show_edit=show_actions) }}
+    </div>
+    {% endif %}
+</article>
+{% endmacro %}

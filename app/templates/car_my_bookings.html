@@ -1,0 +1,697 @@
+{% extends "base.html" %}
+{% from 'car/_components.html' import car_css, car_breadcrumb, car_btn_back_calendar, car_btn %}
+{% from 'car/_my_booking_macros.html' import my_booking_list, booking_search_data %}
+
+{% block title %}{{ _('page.car_mine') }}{% endblock %}
+
+{% block head %}
+{{ car_css() }}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 py-md-4 my-bookings-page">
+
+    {{ car_breadcrumb([
+        {'label': 'Portal', 'url': url_for('main.index')},
+        {'label': 'ปฏิทินจองรถ', 'url': url_for('car_bp.calendar')},
+        {'label': 'รายการจองของฉัน', 'url': none}
+    ]) }}
+
+    <header class="mb-page-head">
+        <div>
+            <h1 class="car-page-title mb-page-title">รายการจองของฉัน</h1>
+            <p class="mb-page-sub">{{ booker_name }} · คำขอที่คุณส่งเท่านั้น</p>
+        </div>
+        <div class="mb-page-actions d-none d-md-flex">
+            {{ car_btn_back_calendar() }}
+            {{ car_btn(url_for('car_bp.calendar'), 'จองใหม่', 'primary', 'fas fa-plus') }}
+        </div>
+    </header>
+
+    {% if next_trip %}
+    <a href="#panelUpcoming" class="mb-next-banner">
+        <span class="mb-next-kicker">ทริปถัดไป</span>
+        <span class="mb-next-title">{{ next_trip.title }}</span>
+        <span class="mb-next-meta">
+            {{ next_trip.start_time.strftime('%d/%m/%Y') }}
+            {{ next_trip.start_time.strftime('%H:%M') }}–{{ next_trip.end_time.strftime('%H:%M') }}
+            {% if next_trip.car %} · {{ next_trip.car.registration }}{% endif %}
+        </span>
+        {% if next_trip.status == 'pending' %}
+        <span class="mb-badge mb-badge-pending">รอผล</span>
+        {% else %}
+        <span class="mb-badge mb-badge-approved">พร้อมเดินทาง</span>
+        {% endif %}
+    </a>
+    {% endif %}
+
+    <section class="mb-shell" aria-label="ตัวกรองและรายการจอง">
+        <div class="mb-shell-toolbar">
+            <nav class="mb-seg-tabs" role="tablist" aria-label="มุมมองรายการ">
+                <a href="{{ url_for('car_bp.my_bookings', filter=current_filter, sort=current_sort, view='upcoming') }}"
+                    class="mb-seg-tab {% if active_view == 'upcoming' %}active{% endif %}">
+                    กำลังมา <span class="mb-seg-count">{{ upcoming_bookings|length }}</span>
+                </a>
+                <a href="{{ url_for('car_bp.my_bookings', filter=current_filter, sort=current_sort, view='history') }}"
+                    class="mb-seg-tab {% if active_view == 'history' %}active{% endif %}">
+                    ประวัติ <span class="mb-seg-count">{{ past_total }}</span>
+                </a>
+            </nav>
+            <div class="mb-toolbar-tools">
+                <div class="mb-search-wrap">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <input type="search" class="mb-search-input" id="bookingSearch"
+                        placeholder="ค้นหา..." autocomplete="off" aria-label="ค้นหารายการจอง">
+                </div>
+                <select class="mb-sort-select" id="sortSelect" aria-label="เรียงตามวันเดินทาง">
+                    <option value="desc" {% if current_sort == 'desc' or not current_sort %}selected{% endif %}>ใหม่ → เก่า</option>
+                    <option value="asc" {% if current_sort == 'asc' %}selected{% endif %}>เก่า → ใหม่</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mb-filter-row">
+            <a href="{{ url_for('car_bp.my_bookings', filter='all', sort=current_sort, view=active_view) }}"
+                class="mb-filter {% if current_filter == 'all' %}active{% endif %}">ทั้งหมด <em>{{ stat_total }}</em></a>
+            <a href="{{ url_for('car_bp.my_bookings', filter='waiting', sort=current_sort, view=active_view) }}"
+                class="mb-filter {% if current_filter == 'waiting' %}active{% endif %}">รอผล <em>{{ stat_waiting }}</em></a>
+            <a href="{{ url_for('car_bp.my_bookings', filter='ready', sort=current_sort, view=active_view) }}"
+                class="mb-filter {% if current_filter == 'ready' %}active{% endif %}">พร้อมเดินทาง <em>{{ stat_ready }}</em></a>
+            <a href="{{ url_for('car_bp.my_bookings', filter='closed', sort=current_sort, view=active_view) }}"
+                class="mb-filter {% if current_filter == 'closed' %}active{% endif %}">ปิดแล้ว <em>{{ stat_history }}</em></a>
+        </div>
+        <p id="bookingSearchHint" class="mb-search-hint d-none" role="status"></p>
+
+        <div id="panelUpcoming" class="mb-list-panel {% if active_view != 'upcoming' %}d-none{% endif %}">
+            {% if upcoming_bookings %}
+            {{ my_booking_list(upcoming_bookings, now, show_actions=True) }}
+            {% else %}
+            <div class="mb-empty">
+                <div class="mb-empty-icon"><i class="far fa-calendar"></i></div>
+                <h2 class="mb-empty-title">ยังไม่มีทริปที่กำลังจะมา</h2>
+                <p class="mb-empty-text">จองรถจากปฏิทิน แล้วติดตามสถานะได้ที่นี่</p>
+                {{ car_btn(url_for('car_bp.calendar'), 'ไปจองรถ', 'primary', 'fas fa-plus') }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div id="panelHistory" class="mb-list-panel {% if active_view != 'history' %}d-none{% endif %}">
+            {% if past_bookings %}
+            {{ my_booking_list(past_bookings, now, show_actions=False) }}
+
+            {% if history_pagination.total_pages > 1 %}
+            <nav class="mb-pagination" aria-label="ประวัติการจอง">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {% if not history_pagination.has_prev %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('car_bp.my_bookings', filter=current_filter, sort=current_sort, view='history', history_page=history_pagination.prev_page) }}"><i class="fas fa-chevron-left"></i></a>
+                    </li>
+                    {% for p in range(1, history_pagination.total_pages + 1) %}
+                    {% if p == history_pagination.page or (p <= 2) or (p > history_pagination.total_pages - 2) or (p >= history_pagination.page - 1 and p <= history_pagination.page + 1) %}
+                    <li class="page-item {% if p == history_pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('car_bp.my_bookings', filter=current_filter, sort=current_sort, view='history', history_page=p) }}">{{ p }}</a>
+                    </li>
+                    {% elif p == 3 or p == history_pagination.total_pages - 2 %}
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                    {% endfor %}
+                    <li class="page-item {% if not history_pagination.has_next %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('car_bp.my_bookings', filter=current_filter, sort=current_sort, view='history', history_page=history_pagination.next_page) }}"><i class="fas fa-chevron-right"></i></a>
+                    </li>
+                </ul>
+                <p class="mb-page-info">
+                    {{ ((history_pagination.page - 1) * history_pagination.per_page) + 1 }}–{{ [history_pagination.page * history_pagination.per_page, history_pagination.total]|min }}
+                    / {{ history_pagination.total }}
+                </p>
+            </nav>
+            {% endif %}
+            {% else %}
+            <div class="mb-empty">
+                <div class="mb-empty-icon"><i class="far fa-folder-open"></i></div>
+                <h2 class="mb-empty-title">ยังไม่มีประวัติ</h2>
+                <p class="mb-empty-text">ทริปที่ผ่านมา ยกเลิก หรือไม่ผ่านการพิจารณาจะอยู่ที่นี่</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+</div>
+
+<div class="mb-mobile-book-bar d-md-none">
+    {{ car_btn(url_for('car_bp.calendar'), 'จองรถใหม่', 'primary', 'fas fa-plus') }}
+</div>
+
+<!-- Edit Booking Modal -->
+<div class="modal fade" id="editBookingModal" tabindex="-1" aria-labelledby="editBookingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content mb-edit-modal border-0">
+            <div class="modal-header mb-edit-modal-header border-0 pb-0">
+                <div>
+                    <div class="d-flex align-items-center mb-1">
+                        <i class="fas fa-pen-to-square mb-edit-modal-icon" aria-hidden="true"></i>
+                        <h5 class="modal-title fw-bold mb-0" id="editBookingModalLabel">แก้ไขคำขอจอง</h5>
+                    </div>
+                    <p class="mb-edit-modal-sub small text-muted mb-0">ปรับรายละเอียดคำขอที่รออนุมัติ — ระบบตรวจรถว่างและแจ้งเตือนหากมีการจองทับซ้อน</p>
+                </div>
+                <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-3">
+                <form id="editBookingForm" class="needs-validation" novalidate>
+                    <input type="hidden" id="editBookingId">
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1" for="edit_start_time">วันที่เริ่มต้น <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm mb-edit-input" id="edit_start_time" data-fp-init="1" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1" for="edit_end_time">วันที่สิ้นสุด <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm mb-edit-input" id="edit_end_time" data-fp-init="1" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small mb-1" for="edit_booker_phone">เบอร์โทรศัพท์ติดต่อ <span class="text-danger">*</span></label>
+                        <input type="tel" class="form-control form-control-sm mb-edit-input" id="edit_booker_phone" maxlength="20" placeholder="เช่น 0812345678" required>
+                    </div>
+
+                    <div class="mb-3 mb-edit-driver-box">
+                        <label class="form-label fw-semibold small mb-2">ความต้องการคนขับรถ <span class="text-danger">*</span></label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="edit_need_driver" id="edit_need_driver_true" value="true">
+                            <label class="form-check-label" for="edit_need_driver_true">ต้องการพนักงานขับรถ</label>
+                        </div>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="radio" name="edit_need_driver" id="edit_need_driver_false" value="false" checked>
+                            <label class="form-check-label" for="edit_need_driver_false">ขับเอง (ระบุชื่อผู้ขับด้านล่าง)</label>
+                        </div>
+                        <div class="mt-2" id="edit_driver_name_container" style="display:none;">
+                            <input type="text" class="form-control form-control-sm mb-edit-input" id="edit_driver_name" maxlength="100" placeholder="ระบุชื่อผู้ขับขี่">
+                        </div>
+                        <div id="edit_driverShortagePanel" class="mt-3 mb-edit-tvop-panel d-none">
+                            <div class="d-flex align-items-start gap-2 mb-2">
+                                <i class="fas fa-clipboard-check text-warning mt-1"></i>
+                                <div>
+                                    <div class="fw-bold text-dark small">ทางเลือกตามพนักงานขับ TVOP</div>
+                                    <p class="small text-muted mb-0 mt-1">เลือกอย่างใดอย่างหนึ่ง<span class="text-danger">*</span> แล้วใส่ลิงก์ Google Maps ตามความจำเป็น</p>
+                                </div>
+                            </div>
+                            <label class="form-label fw-semibold small mb-1" for="edit_driverShortageDecision">เลือกตามความเหมาะสม</label>
+                            <select id="edit_driverShortageDecision" class="form-select form-select-sm mb-edit-input">
+                                <option value="">— กรุณาเลือก —</option>
+                                <option value="hire_if_no_tvop">ต้องการจ้างรถพร้อมคนขับ — ถ้าไม่มีคนขับรถ TVOP</option>
+                                <option value="cancel_if_no_tvop">ให้ยกเลิกการจองนี้ได้เลย — ถ้าไม่มีคนขับรถ TVOP</option>
+                                <option value="hire_with_driver">ต้องการจ้างรถพร้อมคนขับ</option>
+                            </select>
+                            <input type="hidden" id="edit_tvop_driver_choice_field" value="">
+                            <div id="edit_hire_external_maps_wrap" class="mt-3 d-none">
+                                <label class="form-label fw-semibold small mb-1" for="edit_google_maps_link_input">ลิงก์ตำแหน่งปลายทาง (Google Maps) <span class="text-danger">*</span></label>
+                                <input type="url" class="form-control form-control-sm mb-edit-input" id="edit_google_maps_link_input" maxlength="512" placeholder="https://maps.google.com/... หรือ https://maps.app.goo.gl/..." autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small mb-1" for="edit_car_id">เลือกรถ</label>
+                        <select class="form-select form-select-sm mb-edit-input" id="edit_car_id" disabled>
+                            <option value="">กรุณาเลือกช่วงเวลาก่อน...</option>
+                        </select>
+                        <div class="form-text text-muted small" id="edit_carHelpText">ระบบจะแสดงรถที่ว่างในช่วงเวลาที่เลือก</div>
+                    </div>
+
+                    <div id="edit_customCarWrap" class="mb-3 d-none">
+                        <label class="form-label fw-semibold small mb-1" for="edit_custom_car_detail">รายละเอียดรถนอกระบบ <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm mb-edit-input" id="edit_custom_car_detail" maxlength="150" placeholder="ป้ายทะเบียน / รถเช่า...">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small mb-1" for="edit_title">หัวข้อการจอง <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm mb-edit-input" id="edit_title" maxlength="150" placeholder="เช่น ไปพบลูกค้า บริษัท A" required>
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold small mb-1" for="edit_purpose">วัตถุประสงค์ / สถานที่ปลายทาง <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm mb-edit-input" id="edit_purpose" rows="3" placeholder="โปรดระบุรายละเอียด..." required></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer mb-edit-modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost car-btn-sm flex-shrink-0" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="button" class="mb-edit-save-btn flex-grow-1" onclick="submitEditBooking()">
+                    <i class="fas fa-save me-2"></i>บันทึกการแก้ไข
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+(function () {
+    var searchInput = document.getElementById('bookingSearch');
+    var sortSelect = document.getElementById('sortSelect');
+    var searchHint = document.getElementById('bookingSearchHint');
+
+    function filterRows() {
+        var q = (searchInput && searchInput.value || '').trim().toLowerCase();
+        var hiddenCount = 0;
+        document.querySelectorAll('.mb-booking-row').forEach(function (row) {
+            var hay = (row.getAttribute('data-search') || '').toLowerCase();
+            var hide = q && hay.indexOf(q) === -1;
+            row.classList.toggle('mb-hidden-by-search', hide);
+            if (hide) hiddenCount++;
+        });
+        document.querySelectorAll('.mb-date-group').forEach(function (group) {
+            var vis = group.querySelectorAll('.mb-booking-row:not(.mb-hidden-by-search)').length;
+            group.classList.toggle('mb-hidden-by-search', q && vis === 0);
+        });
+        if (searchHint) {
+            if (q && hiddenCount > 0) {
+                var otherTab = document.getElementById('panelUpcoming').classList.contains('d-none')
+                    ? 'กำลังมา' : 'ประวัติ';
+                searchHint.textContent = 'ไม่พบ ' + hiddenCount + ' รายการในแท็บนี้ — ลองแท็บ「' + otherTab + '」';
+                searchHint.classList.remove('d-none');
+            } else {
+                searchHint.textContent = '';
+                searchHint.classList.add('d-none');
+            }
+        }
+    }
+
+    if (searchInput) searchInput.addEventListener('input', filterRows);
+
+    if (sortSelect) {
+        sortSelect.addEventListener('change', function () {
+            var url = new URL(window.location.href);
+            url.searchParams.set('sort', sortSelect.value);
+            window.location.href = url.toString();
+        });
+    }
+})();
+
+function promptCancelBooking(bookingId) {
+    Swal.fire({
+        title: 'ยกเลิกคำขอจองรถ?',
+        text: 'ระบุเหตุผล (แอดมินจะเห็นข้อความนี้)',
+        icon: 'warning',
+        input: 'textarea',
+        inputPlaceholder: 'เหตุผล...',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonText: 'ไม่ยกเลิก',
+        confirmButtonText: 'ยืนยันยกเลิก',
+        preConfirm: function (reason) {
+            if (!reason || !reason.trim()) {
+                Swal.showValidationMessage('กรุณาระบุเหตุผล');
+                return false;
+            }
+            return reason;
+        }
+    }).then(function (result) {
+        if (!result.isConfirmed) return;
+        var apiUrl = '{{ url_for("car_bp.cancel_booking", booking_id=0) }}'.replace('0', bookingId);
+        Swal.fire({ title: 'กำลังยกเลิก...', didOpen: function () { Swal.showLoading(); }, allowOutsideClick: false });
+        fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token() }}' },
+            body: JSON.stringify({ reason: result.value })
+        })
+            .then(function (r) { return r.json().then(function (d) {
+                if (r.ok && d && d.success) Swal.fire('ยกเลิกแล้ว', d.message, 'success').then(function () { location.reload(); });
+                else Swal.fire('ไม่สำเร็จ', (d && d.message) || 'ลองใหม่อีกครั้ง', 'error');
+            }); })
+            .catch(function () { Swal.fire('ข้อผิดพลาด', 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้', 'error'); });
+    });
+}
+
+var editBookingState = { bookingId: null, selectedCarId: null };
+var EDIT_AVAIL_URL = {{ url_for("car_bp.api_available_cars")|tojson }};
+var EDIT_SAVE_URL_TMPL = {{ url_for("car_bp.edit_booking", booking_id=0)|tojson }};
+
+function normalizeBookingDatetimeApiParam(raw) {
+    if (raw == null || raw === '') return '';
+    var s = String(raw).trim().replace('Z', '').replace('T', ' ');
+    if (s.length === 16) s += ':00';
+    return s;
+}
+
+function editBookingRangeForApi() {
+    var a = normalizeBookingDatetimeApiParam(getEditDatetimeInputValue(document.getElementById('edit_start_time')));
+    var b = normalizeBookingDatetimeApiParam(getEditDatetimeInputValue(document.getElementById('edit_end_time')));
+    if (!a || !b) return { ok: false };
+    var t0 = new Date(a.replace(' ', 'T')).getTime();
+    var t1 = new Date(b.replace(' ', 'T')).getTime();
+    if (isNaN(t0) || isNaN(t1)) return { ok: false };
+    return { ok: true, startMs: t0, endMs: t1, startApi: a, endApi: b };
+}
+
+function resetEditDriverShortagePanel() {
+    var panel = document.getElementById('edit_driverShortagePanel');
+    var dsd = document.getElementById('edit_driverShortageDecision');
+    if (!panel || !dsd) return;
+    panel.classList.add('d-none');
+    dsd.selectedIndex = 0;
+    dsd.removeAttribute('required');
+    document.getElementById('edit_tvop_driver_choice_field').value = '';
+    var mapsWrap = document.getElementById('edit_hire_external_maps_wrap');
+    var mapsIn = document.getElementById('edit_google_maps_link_input');
+    if (mapsWrap) mapsWrap.classList.add('d-none');
+    if (mapsIn) { mapsIn.value = ''; mapsIn.removeAttribute('required'); }
+}
+
+function toggleEditHireExternalMapsField() {
+    var mapsWrap = document.getElementById('edit_hire_external_maps_wrap');
+    var mapsIn = document.getElementById('edit_google_maps_link_input');
+    var dsd = document.getElementById('edit_driverShortageDecision');
+    if (!mapsWrap || !mapsIn || !dsd) return;
+    var v = dsd.value;
+    if (v === 'hire_if_no_tvop' || v === 'cancel_if_no_tvop' || v === 'hire_with_driver') {
+        mapsWrap.classList.remove('d-none');
+        mapsIn.setAttribute('required', 'required');
+    } else {
+        mapsWrap.classList.add('d-none');
+        mapsIn.removeAttribute('required');
+    }
+}
+
+function toggleEditCustomCar() {
+    var sel = document.getElementById('edit_car_id');
+    var wrap = document.getElementById('edit_customCarWrap');
+    var customIn = document.getElementById('edit_custom_car_detail');
+    if (!sel || !wrap) return;
+    var isOther = sel.value === 'other';
+    wrap.classList.toggle('d-none', !isOther);
+    if (customIn) {
+        if (isOther) customIn.setAttribute('required', 'required');
+        else customIn.removeAttribute('required');
+    }
+}
+
+function syncEditDriverNeedPanel() {
+    var rdTrue = document.getElementById('edit_need_driver_true');
+    var panel = document.getElementById('edit_driverShortagePanel');
+    var dsd = document.getElementById('edit_driverShortageDecision');
+    var nameBox = document.getElementById('edit_driver_name_container');
+    var needCompany = rdTrue && rdTrue.checked;
+    if (nameBox) {
+        nameBox.style.display = needCompany ? 'none' : 'block';
+        document.getElementById('edit_driver_name').required = !needCompany;
+    }
+    if (!needCompany) {
+        resetEditDriverShortagePanel();
+        return;
+    }
+    if (panel) panel.classList.remove('d-none');
+    if (dsd) dsd.setAttribute('required', 'required');
+    document.getElementById('edit_tvop_driver_choice_field').value = dsd ? dsd.value : '';
+    toggleEditHireExternalMapsField();
+}
+
+var _editAvailSeq = 0;
+function checkEditAvailability() {
+    var carSelect = document.getElementById('edit_car_id');
+    var carHelpText = document.getElementById('edit_carHelpText');
+    var startEl = document.getElementById('edit_start_time');
+    var endEl = document.getElementById('edit_end_time');
+    var start = getEditDatetimeInputValue(startEl);
+    var end = getEditDatetimeInputValue(endEl);
+    if (!(start && end)) {
+        syncEditDriverNeedPanel();
+        return Promise.resolve();
+    }
+    var range = editBookingRangeForApi();
+    if (!range.ok || range.startMs >= range.endMs) {
+        carSelect.disabled = true;
+        carSelect.innerHTML = '<option value="">กรุณาระบุเวลาให้ถูกต้อง</option>';
+        carHelpText.innerHTML = '<span class="text-danger">เวลาเริ่มต้นต้องน้อยกว่าเวลาสิ้นสุด</span>';
+        return Promise.resolve();
+    }
+    var seq = ++_editAvailSeq;
+    carSelect.disabled = true;
+    carSelect.innerHTML = '<option value="">กำลังค้นหารถว่าง...</option>';
+    var q = 'start_time=' + encodeURIComponent(range.startApi) + '&end_time=' + encodeURIComponent(range.endApi);
+    if (editBookingState.bookingId) q += '&exclude_booking_id=' + editBookingState.bookingId;
+    return fetch(EDIT_AVAIL_URL + '?' + q, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (seq !== _editAvailSeq) return;
+            var keep = editBookingState.selectedCarId ? String(editBookingState.selectedCarId) : '';
+            var hadOther = keep === 'other';
+            carSelect.innerHTML = '<option value="">-- ไม่ระบุ (ให้ Admin จัดการ) --</option>';
+            if (Array.isArray(data)) {
+                data.forEach(function (car) {
+                    var opt = document.createElement('option');
+                    opt.value = car.id;
+                    opt.textContent = car.registration + (car.brand ? ' (' + car.brand + ')' : '');
+                    carSelect.appendChild(opt);
+                });
+                var otherOpt = document.createElement('option');
+                otherOpt.value = 'other';
+                otherOpt.textContent = 'ระบุรถนอกระบบ';
+                carSelect.appendChild(otherOpt);
+                carSelect.disabled = false;
+                if (hadOther) {
+                    carSelect.value = 'other';
+                } else if (keep && carSelect.querySelector('option[value="' + keep + '"]')) {
+                    carSelect.value = keep;
+                }
+                carHelpText.textContent = 'พบรถว่าง ' + data.length + ' คัน';
+            } else {
+                carSelect.disabled = false;
+                carHelpText.textContent = 'ไม่สามารถโหลดรถว่างได้';
+            }
+            toggleEditCustomCar();
+        })
+        .catch(function () {
+            if (seq !== _editAvailSeq) return;
+            carSelect.disabled = false;
+            carSelect.innerHTML = '<option value="">เกิดข้อผิดพลาด</option>';
+            carHelpText.textContent = 'โปรดลองใหม่';
+        })
+        .finally(function () {
+            if (seq === _editAvailSeq) syncEditDriverNeedPanel();
+        });
+}
+
+var _editAvailDebounce;
+function scheduleEditAvailabilityCheck() {
+    clearTimeout(_editAvailDebounce);
+    _editAvailDebounce = setTimeout(checkEditAvailability, 280);
+}
+
+function toDatetimeLocalValue(v) {
+    if (v == null || v === '') return '';
+    var s = String(v).trim().replace('Z', '');
+    if (s.indexOf('T') < 0 && s.indexOf(' ') > 0) s = s.replace(' ', 'T');
+    return s.slice(0, 16);
+}
+
+function getEditDatetimeInputValue(el) {
+    if (!el) return '';
+    if (el._flatpickr && el._flatpickr.selectedDates && el._flatpickr.selectedDates.length) {
+        return el._flatpickr.formatDate(el._flatpickr.selectedDates[0], 'Y-m-d\\TH:i');
+    }
+    return el.value || '';
+}
+
+function setEditDatetimeInputValue(el, value) {
+    if (!el || !value) return;
+    if (el._flatpickr) {
+        el._flatpickr.setDate(value, true);
+        return;
+    }
+    el.setAttribute('data-fp-init', '1');
+    el.type = 'datetime-local';
+    el.value = value;
+}
+
+function initEditDatetimeFlatpickr(el, value) {
+    if (!el || typeof flatpickr === 'undefined') return;
+    if (el._flatpickr) el._flatpickr.destroy();
+    el.removeAttribute('data-fp-init');
+    el.type = 'text';
+    el.setAttribute('data-fp-init', '1');
+    flatpickr(el, {
+        enableTime: true,
+        time_24hr: true,
+        dateFormat: 'Y-m-d\\TH:i',
+        altInput: true,
+        altFormat: 'd/m/Y H:i',
+        allowInput: true,
+        disableMobile: true
+    });
+    if (value) el._flatpickr.setDate(value, true);
+}
+
+function applyEditDatetimeFields(btn, data) {
+    var startVal = btn.getAttribute('data-start-dt') || toDatetimeLocalValue(data.start_time);
+    var endVal = btn.getAttribute('data-end-dt') || toDatetimeLocalValue(data.end_time);
+    var startEl = document.getElementById('edit_start_time');
+    var endEl = document.getElementById('edit_end_time');
+    initEditDatetimeFlatpickr(startEl, startVal);
+    initEditDatetimeFlatpickr(endEl, endVal);
+    return { startVal: startVal, endVal: endVal };
+}
+
+function openEditModalFromBtn(btn) {
+    var data;
+    try {
+        data = JSON.parse(btn.getAttribute('data-booking'));
+    } catch (e) {
+        Swal.fire('ข้อผิดพลาด', 'โหลดข้อมูลการจองไม่ได้', 'error');
+        return;
+    }
+    editBookingState.bookingId = data.id;
+    if (data.car_id) {
+        editBookingState.selectedCarId = String(data.car_id);
+    } else if (data.custom_car_detail) {
+        editBookingState.selectedCarId = 'other';
+    } else {
+        editBookingState.selectedCarId = '';
+    }
+    document.getElementById('editBookingId').value = data.id;
+    applyEditDatetimeFields(btn, data);
+    document.getElementById('edit_booker_phone').value = data.booker_phone || '';
+    document.getElementById('edit_title').value = data.title || '';
+    document.getElementById('edit_purpose').value = data.purpose || '';
+    document.getElementById('edit_driver_name').value = data.driver_name || '';
+    document.getElementById('edit_custom_car_detail').value = data.custom_car_detail || '';
+    if (data.need_driver) {
+        document.getElementById('edit_need_driver_true').checked = true;
+    } else {
+        document.getElementById('edit_need_driver_false').checked = true;
+    }
+    var dsd = document.getElementById('edit_driverShortageDecision');
+    dsd.value = data.tvop_driver_choice || '';
+    document.getElementById('edit_tvop_driver_choice_field').value = data.tvop_driver_choice || '';
+    document.getElementById('edit_google_maps_link_input').value = data.google_maps_link || '';
+    syncEditDriverNeedPanel();
+    toggleEditHireExternalMapsField();
+    var modalEl = document.getElementById('editBookingModal');
+    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    function refreshDates() {
+        applyEditDatetimeFields(btn, data);
+    }
+    modalEl.addEventListener('shown.bs.modal', function () {
+        refreshDates();
+        setTimeout(refreshDates, 50);
+        checkEditAvailability();
+    }, { once: true });
+    modal.show();
+}
+
+function submitEditBooking(confirmOverlap) {
+    var form = document.getElementById('editBookingForm');
+    if (!form.checkValidity()) { form.reportValidity(); return; }
+    var needDrv = document.getElementById('edit_need_driver_true').checked;
+    var dsd = document.getElementById('edit_driverShortageDecision');
+    var tvopAllowed = ['hire_if_no_tvop', 'cancel_if_no_tvop', 'hire_with_driver'];
+    if (needDrv) {
+        if (!dsd.value || tvopAllowed.indexOf(dsd.value) < 0) {
+            Swal.fire({ icon: 'warning', title: 'กรุณาเลือกทางเลือก TVOP', confirmButtonColor: '#475569' });
+            return;
+        }
+        var gm = document.getElementById('edit_google_maps_link_input');
+        if (!gm || !String(gm.value || '').trim()) {
+            Swal.fire({ icon: 'warning', title: 'กรุณาระบุลิงก์ Google Maps', confirmButtonColor: '#475569' });
+            if (gm) gm.focus();
+            return;
+        }
+    }
+    var carSelVal = document.getElementById('edit_car_id').value;
+    var customCar = document.getElementById('edit_custom_car_detail').value.trim();
+    if (carSelVal === 'other' && !customCar) {
+        Swal.fire({ icon: 'warning', title: 'กรุณาระบุรายละเอียดรถนอกระบบ', confirmButtonColor: '#475569' });
+        return;
+    }
+    var bookingId = document.getElementById('editBookingId').value;
+    var carPayload = null;
+    var customPayload = null;
+    if (carSelVal === 'other') {
+        carPayload = 'other';
+        customPayload = customCar;
+    } else if (carSelVal) {
+        carPayload = carSelVal;
+    }
+    var payload = {
+        title: document.getElementById('edit_title').value.trim(),
+        purpose: document.getElementById('edit_purpose').value.trim(),
+        start_time: getEditDatetimeInputValue(document.getElementById('edit_start_time')),
+        end_time: getEditDatetimeInputValue(document.getElementById('edit_end_time')),
+        booker_phone: document.getElementById('edit_booker_phone').value.trim(),
+        need_driver: needDrv,
+        driver_name: needDrv ? '' : document.getElementById('edit_driver_name').value.trim(),
+        car_id: carPayload,
+        custom_car_detail: customPayload,
+        tvop_driver_choice: needDrv ? dsd.value : '',
+        google_maps_link: needDrv ? (document.getElementById('edit_google_maps_link_input').value || '').trim() : '',
+        confirm_overlap: !!confirmOverlap
+    };
+    Swal.fire({ title: 'กำลังบันทึก...', didOpen: function () { Swal.showLoading(); }, allowOutsideClick: false });
+    fetch(EDIT_SAVE_URL_TMPL.replace('0', bookingId), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token() }}' },
+        body: JSON.stringify(payload)
+    })
+        .then(function (r) { return r.json().then(function (d) {
+            if (r.ok && d && d.success) {
+                Swal.fire({ icon: 'success', title: 'บันทึกแล้ว', timer: 1800, showConfirmButton: false }).then(function () { location.reload(); });
+            } else if (d && d.needs_confirmation) {
+                Swal.fire({
+                    title: 'ยืนยันการจองทับซ้อน?',
+                    text: d.message,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'ยืนยันการจอง',
+                    cancelButtonText: 'กลับไปแก้ไข'
+                }).then(function (result) {
+                    if (result.isConfirmed) submitEditBooking(true);
+                });
+            } else {
+                Swal.fire('ไม่สำเร็จ', (d && d.message) || 'ลองใหม่', 'error');
+            }
+        }); })
+        .catch(function () { Swal.fire('ข้อผิดพลาด', 'เชื่อมต่อไม่ได้', 'error'); });
+}
+
+(function autoOpenEditModal() {
+    var autoId = {{ edit_booking_id|tojson if edit_booking_id else 'null' }};
+    if (!autoId) return;
+    document.querySelectorAll('[data-booking]').forEach(function (btn) {
+        try {
+            var d = JSON.parse(btn.getAttribute('data-booking'));
+            if (d && d.id === autoId) {
+                setTimeout(function () { openEditModalFromBtn(btn); }, 300);
+            }
+        } catch (e) { /* ignore */ }
+    });
+})();
+
+(function initEditBookingForm() {
+    document.querySelectorAll('input[name="edit_need_driver"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+            syncEditDriverNeedPanel();
+            scheduleEditAvailabilityCheck();
+        });
+    });
+    var dsd = document.getElementById('edit_driverShortageDecision');
+    if (dsd) dsd.addEventListener('change', function () {
+        document.getElementById('edit_tvop_driver_choice_field').value = dsd.value;
+        toggleEditHireExternalMapsField();
+    });
+    ['edit_start_time', 'edit_end_time'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('change', scheduleEditAvailabilityCheck);
+    });
+    var carSel = document.getElementById('edit_car_id');
+    if (carSel) carSel.addEventListener('change', function () {
+        editBookingState.selectedCarId = carSel.value;
+        toggleEditCustomCar();
+    });
+})();
+</script>
+{% endblock %}

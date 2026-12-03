@@ -1,0 +1,9 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='css/uniform.css', v='rptnote1') }}">
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+window.UF_PREFIX = {{ (request.script_root ~ '/uniform')|tojson }};
+try {
+    var ufShopView = localStorage.getItem('uf-shop-view') || 'compact';
+    if (ufShopView === 'card') document.documentElement.removeAttribute('data-uf-shop-view');
+    else document.documentElement.setAttribute('data-uf-shop-view', ufShopView);
+} catch (e) {}
+</script>

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "help/_figures.html" import screen %}
+{% block title %}{{ _('help.manual_title', name=manual.name) }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/help.css') }}">
+{% endblock %}
+{% block content %}
+<div class="hp-page hp-manual" data-help-root style="--hp-accent: {{ manual.color }}">
+    <header class="hp-man-hero">
+        <div class="hp-toolbar">
+            <a class="hp-back" href="{{ hub_url }}"><i class="fas fa-chevron-left"></i> {{ _('help.back_hub') }}</a>
+            {% set compact = true %}{% include 'portal/_lang_switch.html' %}
+        </div>
+        <p class="hp-kicker"><i class="{{ manual.icon }}"></i> {{ _('help.user_manual') }} · v{{ manual.version }}</p>
+        <h1>{{ branded_name({'id': manual.id, 'name': manual.name}) }}</h1>
+        <p class="hp-lead">{{ manual.tagline }}</p>
+        <div class="hp-hero-actions">
+            <a class="hp-btn hp-btn-primary" href="{{ pdf_url }}"><i class="fas fa-file-pdf"></i> {{ _('help.export_pdf') }}</a>
+            <button type="button" class="hp-btn hp-btn-ghost" data-help-print><i class="fas fa-print"></i> {{ _('help.print') }}</button>
+            <a class="hp-btn hp-btn-ghost" href="{{ open_url }}"><i class="fas fa-arrow-up-right-from-square"></i> {{ _('help.open') }}</a>
+            {% for link in extra_links %}
+            <a class="hp-btn hp-btn-ghost" href="{{ link.url }}"><i class="fas {{ link.icon }}"></i> {{ link.label }}</a>
+            {% endfor %}
+        </div>
+        {% if manual.tips %}
+        <div class="hp-tips">
+            {% for tip in manual.tips %}
+            <article class="hp-tip">
+                <i class="fas {{ tip.icon }}"></i>
+                <div><strong>{{ tip.title }}</strong><span>{{ tip.text }}</span></div>
+            </article>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </header>
+
+    <nav class="hp-toc-mobile" aria-label="{{ _('help.toc') }}">
+        {% for sec in manual.sections %}
+        <a href="#sec-{{ sec.id }}" data-toc="{{ sec.id }}">{{ sec.title }}</a>
+        {% endfor %}
+    </nav>
+
+    <div class="hp-layout">
+        <aside class="hp-toc" aria-label="{{ _('help.toc') }}">
+            <div class="hp-toc-head">
+                <strong><i class="fas fa-list"></i> {{ _('help.toc') }}</strong>
+                <label class="hp-search hp-search--toc">
+                    <i class="fas fa-magnifying-glass"></i>
+                    <input type="search" data-help-search placeholder="{{ _('help.search_manual') }}" autocomplete="off" aria-label="{{ _('help.search_manual') }}">
+                </label>
+            </div>
+            <nav class="hp-toc-nav">
+                {% for sec in manual.sections %}
+                <a href="#sec-{{ sec.id }}" data-toc="{{ sec.id }}">
+                    <i class="fas {{ sec.icon }}"></i>
+                    <span>{{ sec.title }}</span>
+                </a>
+                {% endfor %}
+            </nav>
+            <a class="hp-toc-pdf" href="{{ pdf_url }}"><i class="fas fa-file-pdf"></i> {{ _('help.download_pdf') }}</a>
+        </aside>
+
+        <div class="hp-article">
+            {% for sec in manual.sections %}
+            <section class="hp-sec" id="sec-{{ sec.id }}" data-help-sec>
+                <h2><i class="fas {{ sec.icon }}"></i> {{ sec.title }}</h2>
+                {% if sec.summary %}<p class="hp-sec-sum">{{ sec.summary }}</p>{% endif %}
+                {% for block in sec.blocks %}
+                    {% if block.type == 'p' %}
+                    <p>{{ block.text }}</p>
+                    {% elif block.type == 'ul' %}
+                    <ul>{% for e in block.entries %}<li>{{ e }}</li>{% endfor %}</ul>
+                    {% elif block.type == 'steps' %}
+                    <ol class="hp-steps">
+                        {% for e in block.entries %}
+                        <li>
+                            <div class="hp-step-body">
+                                <strong>{{ e.title }}</strong>
+                                <span>{{ e.text }}</span>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                    {% elif block.type == 'table' %}
+                    <div class="hp-table-wrap">
+                        <table>
+                            <thead><tr>{% for h in block.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+                            <tbody>
+                            {% for row in block.rows %}
+                            <tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% elif block.type == 'callout' %}
+                    <aside class="hp-call hp-call--{{ block.tone }}"><strong>{{ block.title }}</strong><p>{{ block.text }}</p></aside>
+                    {% elif block.type == 'faq' %}
+                    <div class="hp-faq">
+                        {% for item in block.entries %}
+                        <details>
+                            <summary>{{ item.q }}</summary>
+                            <p>{{ item.a }}</p>
+                        </details>
+                        {% endfor %}
+                    </div>
+                    {% elif block.type == 'figure' %}
+                    {{ screen(manual.id, block.kind, block.caption, figure_images.get(block.kind), manual.color) }}
+                    {% endif %}
+                {% endfor %}
+            </section>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/help.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}AI Analytics{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}">
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+        <div class="ai-admin-head">
+            <div>
+                <h1>คุณภาพคำตอบ</h1>
+                <p>โหวตถูกใจ โมเดลที่ใช้ และบทสนทนาที่ควรถูกเติมความรู้</p>
+            </div>
+            <a class="ai-btn ai-btn-ghost" href="{{ url_for('ai_bp.admin_dashboard', days=snap.days) }}"><i class="fas fa-chart-pie"></i> กลับภาพรวม</a>
+        </div>
+
+        <div class="ai-range" role="tablist" aria-label="ช่วงเวลา">
+            {% for d in (7, 30, 90) %}
+            <a class="{{ 'on' if snap.days == d else '' }}" href="{{ url_for('ai_bp.admin_analytics', days=d) }}">{{ d }} วัน</a>
+            {% endfor %}
+        </div>
+
+        <div class="ai-kpis">
+            <div class="ai-kpi">
+                <div class="n">{% if snap.helpful is not none %}{{ snap.helpful }}%{% else %}—{% endif %}</div>
+                <div class="l">สัดส่วนที่ถูกใจ</div>
+            </div>
+            <div class="ai-kpi">
+                <div class="n">{{ snap.thumbs_up }}</div>
+                <div class="l">โหวตถูกใจ</div>
+            </div>
+            <div class="ai-kpi">
+                <div class="n">{{ snap.thumbs_down }}</div>
+                <div class="l">โหวตไม่ถูกใจ</div>
+            </div>
+            <div class="ai-kpi">
+                <div class="n">{{ '{:,}'.format(snap.tokens) }}</div>
+                <div class="l">โทเคนที่ใช้ตอบ</div>
+            </div>
+        </div>
+
+        <div class="ai-two">
+            <div class="ai-card">
+                <h2>โมเดลที่ใช้ตอบ</h2>
+                {% for row in snap.providers %}
+                <div class="ai-q"><span>{{ row.name }}</span><strong>{{ row.n }}</strong></div>
+                {% else %}
+                <p class="ai-empty">ยังไม่มีคำตอบในช่วงนี้</p>
+                {% endfor %}
+            </div>
+            <div class="ai-card">
+                <h2>หัวข้อที่ถูกถาม</h2>
+                {% for row in snap.intents %}
+                <div class="ai-q"><span>{{ row.label }}</span><strong>{{ row.n }}</strong></div>
+                {% else %}
+                <p class="ai-empty">ช่วงนี้ยังไม่มีหัวข้อ</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="ai-card">
+            <h2>บทสนทนาที่ถูกโหวตไม่ถูกใจ</h2>
+            <p class="ai-empty" style="margin-bottom:8px">แสดงชื่อบทสนทนาเพื่อไปเปิดอ่านในหน้าบทสนทนา เนื้อหาแชทไม่อยู่ในรายการนี้</p>
+            {% for row in snap.weak %}
+            <div class="ai-q">
+                <a href="{{ url_for('ai_bp.admin_conversation_view', conv_id=row.conv_id) }}">{{ row.title }}</a>
+                <span style="color:var(--muted);white-space:nowrap">{{ row.when }}</span>
+            </div>
+            {% else %}
+            <p class="ai-empty">ช่วงนี้ยังไม่มีโหวตไม่ถูกใจ</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

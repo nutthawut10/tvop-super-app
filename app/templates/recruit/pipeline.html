@@ -1,0 +1,128 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<header class="rc-top">
+    <div>
+        <p class="rc-kicker">{{ rc_company }} · Candidate Pipeline</p>
+        <h1>{{ chosen.title if chosen else 'Pipeline ทั้งหมด' }}</h1>
+        {% if chosen %}
+        <p class="rc-note">
+            {{ chosen.req_no }} · แผนก {{ chosen.department }} ({{ chosen.jl }})
+            {% if chosen.skill_jd %}
+            · <a href="{{ url_for('skill_bp.jd_view', jd_id=chosen.skill_jd.id) }}" style="color:var(--rc-green-2);font-weight:600"><i class="fas fa-file-contract"></i> {{ chosen.skill_jd.jd_code }} ({{ chosen.skill_jd.position }})</a>
+            {% endif %}
+            · อัตราว่างคงเหลือ <b>{{ state.open_slots if state else 0 }} / {{ chosen.vacancy }}</b> · ผู้สมัคร {{ total_candidates }} คน (รับเข้าแล้ว {{ hired_candidates }})
+        </p>
+        {% else %}
+        <p class="rc-note">ลากการ์ดผู้สมัครข้ามคอลัมน์เพื่อย้ายขั้นตอน หรือเลือกจากเมนูบนการ์ด</p>
+        {% endif %}
+    </div>
+    <div class="rc-actions">
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.export', kind='candidates') }}"><i class="fas fa-file-excel"></i> Export</a>
+        <a class="rc-btn rc-btn-primary" href="{{ url_for('recruit_bp.candidate_new') }}"><i class="fas fa-plus"></i> เพิ่มผู้สมัคร</a>
+    </div>
+</header>
+
+<form method="get" class="rc-filters">
+    <select class="rc-select" name="req" onchange="this.form.submit()">
+        <option value="0" {% if not chosen %}selected{% endif %}>ทุกตำแหน่งที่เปิดรับ</option>
+        {% for req in reqs if req.status != 'closed' %}
+        <option value="{{ req.id }}" {% if chosen and chosen.id == req.id %}selected{% endif %}>{{ req.title }} ({{ req.req_no }})</option>
+        {% endfor %}
+    </select>
+    <select class="rc-select" name="source" onchange="this.form.submit()">
+        <option value="">ทุกแหล่งที่มา</option>
+        {% for s in rc_sources %}
+        <option value="{{ s }}" {% if source == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+    </select>
+    <input class="rc-input" name="q" value="{{ q }}" placeholder="ค้นหาชื่อผู้สมัครหรือทักษะ...">
+    <button class="rc-btn rc-btn-primary" type="submit">กรอง</button>
+    {% if source or q %}
+    <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.pipeline', req=chosen.id if chosen else 0) }}">ล้าง</a>
+    {% endif %}
+    <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.candidates', req=chosen.id if chosen else None) }}"><i class="fas fa-table"></i> มุมมองตาราง</a>
+</form>
+
+<div class="rc-board" aria-label="ขั้นของผู้สมัคร">
+    {% for col in columns %}
+    <section class="rc-col" data-stage-col="{{ col.key }}">
+        <header class="rc-col-head">
+            <div>
+                <b>{{ col.label }}</b>
+                <small>ถึงขั้นนี้ {{ col.conv_pct }}%</small>
+            </div>
+            <span data-col-count data-step-count="{{ col.key }}">{{ col.people|length }}</span>
+        </header>
+        <div class="rc-col-list">
+            {% for c in col.people %}
+            <article class="rc-ticket" draggable="true" data-cand-id="{{ c.id }}" data-move-url="{{ url_for('recruit_bp.move_stage', candidate_id=c.id) }}">
+                <a class="rc-ticket-who" href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}">
+                    <span class="rc-avatar">{{ rc_initials(c.full_name) }}</span>
+                    <span class="rc-ticket-id">
+                        <b>{{ c.full_name }}</b>
+                        <small>{{ c.source }}{% if c.is_duplicate %} · ซ้ำ{% endif %}</small>
+                    </span>
+                    <em class="{{ 'is-high' if c.jd_match >= 80 else '' }}" title="ตรง JD {{ c.jd_match }}%">{{ c.jd_match }}%</em>
+                </a>
+                <p class="rc-ticket-meta">
+                    <span>{{ rc_money(c.expected_salary) }}</span>
+                    <span>{{ rc_ago(c.last_activity_at) }}</span>
+                    <a href="{{ url_for('recruit_bp.interviews', cand=c.id) }}" title="นัดสัมภาษณ์"><i class="fas fa-calendar-plus"></i></a>
+                </p>
+                {% if c.offer_expires and c.stage == 'offer' %}
+                <p class="rc-ticket-flag">ข้อเสนอหมดเขต {{ c.offer_expires.strftime('%d %b') }}</p>
+                {% endif %}
+                {% if c.start_date and c.stage == 'hired' %}
+                <p class="rc-ticket-flag">เริ่มงาน {{ c.start_date.strftime('%d %b') }}</p>
+                {% endif %}
+                <form method="post" action="{{ url_for('recruit_bp.move_stage', candidate_id=c.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <select class="rc-select" name="stage" onchange="this.form.submit()" aria-label="ย้ายขั้นของ {{ c.full_name }}">
+                        {% for key, label in rc_stages %}
+                        <option value="{{ key }}" {% if c.stage == key %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                        <option value="talent_pool" {% if c.stage == 'talent_pool' %}selected{% endif %}>Talent Pool</option>
+                        <option value="rejected" {% if c.stage == 'rejected' %}selected{% endif %}>ไม่ผ่าน</option>
+                    </select>
+                </form>
+            </article>
+            {% endfor %}
+            <p class="rc-col-empty" {% if col.people %}hidden{% endif %}>วางการ์ดที่นี่</p>
+        </div>
+    </section>
+    {% endfor %}
+</div>
+
+{% if pool_people or rejected_people %}
+<section class="rc-grid-2">
+    <article class="rc-card">
+        <h2><span><i class="fas fa-database" style="color:var(--rc-green-2)"></i> Talent Pool ({{ pool_people|length }})</span></h2>
+        {% for c in pool_people %}
+        <div class="rc-list-item">
+            <div>
+                <a href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}"><b>{{ c.full_name }}</b></a>
+                <span class="rc-note"> · Match {{ c.jd_match }}% · {{ c.skills or '' }}</span>
+            </div>
+            <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}">ดูโปรไฟล์</a>
+        </div>
+        {% else %}
+        <p class="rc-note">ไม่มีผู้สมัครใน Talent Pool สำหรับตำแหน่งนี้</p>
+        {% endfor %}
+    </article>
+    <article class="rc-card">
+        <h2><span><i class="fas fa-ban" style="color:var(--rc-bad)"></i> ไม่ผ่านการคัดเลือก ({{ rejected_people|length }})</span></h2>
+        {% for c in rejected_people %}
+        <div class="rc-list-item">
+            <div>
+                <a href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}"><b>{{ c.full_name }}</b></a>
+                <span class="rc-note"> · {{ c.source }}</span>
+            </div>
+            <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}">ดูโปรไฟล์</a>
+        </div>
+        {% else %}
+        <p class="rc-note">ไม่มีรายการไม่ผ่านการคัดเลือก</p>
+        {% endfor %}
+    </article>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block title %}{{ 'เพิ่ม JD' if is_new else 'แก้ไข ' ~ (jd.jd_code or 'JD') }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app sk-admin">
+    {% include 'skill/_admin_nav.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>JD Index</p>
+            <h1>{{ 'เพิ่มใบกำหนดหน้าที่งาน' if is_new else 'แก้ไข ' ~ jd.jd_code }}</h1>
+            <p>บันทึกลงคลัง JD ได้จากหน้านี้ หรือนำเข้าทั้งชุดผ่าน Excel</p>
+        </div>
+        <div class="sk-hero-actions">
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_jds', **qs) }}"><i class="fas fa-arrow-left"></i> กลับคลัง</a>
+            {% if not is_new %}
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.jd_view', jd_id=jd.id) }}"><i class="fas fa-eye"></i> ดูเอกสาร</a>
+            {% endif %}
+        </div>
+    </section>
+
+    <form class="jd-form" method="post" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="sk-card">
+            <h2>รหัสและตำแหน่ง</h2>
+            <div class="jd-form-grid">
+                <label>รหัส JD *
+                    <input class="sk-input" name="jd_code" required maxlength="40" value="{{ jd.jd_code or '' }}" placeholder="JD-BIN-DSBI-001">
+                    {% if not is_new %}<span class="sk-tiny">ถ้าเปลี่ยนรหัส พนักงานที่ผูก JD นี้จะอัปเดตตาม</span>{% endif %}
+                </label>
+                <label>ชื่อตำแหน่ง *
+                    <input class="sk-input" name="position" required maxlength="200" value="{{ jd.position or '' }}" placeholder="เช่น Deputy Manager DSBI">
+                </label>
+                <label>JL
+                    <input class="sk-input" name="jl_uc" list="skJlList" maxlength="20" value="{{ jd.jl_uc or '' }}" placeholder="JL6">
+                </label>
+                <label>Track
+                    <input class="sk-input" name="track" list="skTrackList" maxlength="40" value="{{ jd.track or '' }}" placeholder="Managerial">
+                </label>
+                <label>สถานะโครงสร้าง
+                    <input class="sk-input" name="structure_status" maxlength="40" value="{{ jd.structure_status or '' }}">
+                </label>
+                <label>สถานะอนุมัติ
+                    <input class="sk-input" name="approval_status" maxlength="60" value="{{ jd.approval_status or '' }}" placeholder="Draft for validation">
+                </label>
+            </div>
+        </div>
+
+        <div class="sk-card">
+            <h2>หน่วยงาน</h2>
+            <div class="jd-form-grid">
+                <label>Line
+                    <input class="sk-input" name="line_name" maxlength="120" value="{{ jd.line_name or '' }}">
+                </label>
+                <label>Line Code
+                    <select class="sk-select" name="line_code">
+                        <option value="">—</option>
+                        {% if jd.line_code and jd.line_code not in lines %}
+                        <option value="{{ jd.line_code }}" selected>{{ jd.line_code }}</option>
+                        {% endif %}
+                        {% for c in lines %}<option value="{{ c }}" {{ 'selected' if jd.line_code==c else '' }}>{{ c }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label>Function
+                    <input class="sk-input" name="function_name" maxlength="160" value="{{ jd.function_name or '' }}">
+                </label>
+                <label>หน่วยงาน / แผนก
+                    <input class="sk-input" name="department" maxlength="160" value="{{ jd.department or '' }}">
+                </label>
+                <label>ส่วน / Section
+                    <input class="sk-input" name="section" maxlength="160" value="{{ jd.section or '' }}">
+                </label>
+                <label>Unit Code
+                    <select class="sk-select" name="unit_code">
+                        <option value="">—</option>
+                        {% if jd.unit_code and jd.unit_code not in units %}
+                        <option value="{{ jd.unit_code }}" selected>{{ jd.unit_code }}</option>
+                        {% endif %}
+                        {% for c in units %}<option value="{{ c }}" {{ 'selected' if jd.unit_code==c else '' }}>{{ c }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label>ผู้บังคับบัญชา (Reports to)
+                    <input class="sk-input" name="reports_to" maxlength="200" value="{{ jd.reports_to or '' }}">
+                </label>
+                <label>อัตรากำลัง
+                    <input class="sk-input" name="headcount" type="number" min="0" step="1" value="{{ jd.headcount or 0 }}">
+                </label>
+            </div>
+        </div>
+
+        <div class="sk-card">
+            <h2>บทบาทและหน้าที่</h2>
+            <label>วัตถุประสงค์ของตำแหน่ง
+                <textarea class="sk-input" name="role_purpose" rows="4">{{ jd.role_purpose or '' }}</textarea>
+            </label>
+            <label>หน้าที่หลัก (ขึ้นบรรทัดใหม่ได้)
+                <textarea class="sk-input" name="key_duties" rows="5">{{ jd.key_duties or '' }}</textarea>
+            </label>
+            <label>KRA / ตัวชี้วัด
+                <textarea class="sk-input" name="kra" rows="3">{{ jd.kra or '' }}</textarea>
+            </label>
+            <div class="jd-form-grid">
+                <label>ขอบเขตตัดสินใจ
+                    <textarea class="sk-input" name="decision_scope" rows="3">{{ jd.decision_scope or '' }}</textarea>
+                </label>
+                <label>ขอบเขตผลกระทบ
+                    <textarea class="sk-input" name="impact_scope" rows="3">{{ jd.impact_scope or '' }}</textarea>
+                </label>
+            </div>
+        </div>
+
+        <div class="sk-card">
+            <h2>สมรรถนะที่ตำแหน่งต้องการ</h2>
+            <p class="sk-sub">เลือกระดับ 1–5 ตาม Skill Matrix ของตำแหน่งนี้</p>
+            <div class="sk-req-list" id="skReqList">
+                {% for r in jd.requirements or [] %}
+                <div class="sk-req-row">
+                    <select class="sk-select" name="req_comp_id">
+                        {% for c in competencies %}
+                        <option value="{{ c.id }}" {{ 'selected' if r.competency_id==c.id else '' }}>{{ c.category }} · {{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <select class="sk-select" name="req_level">
+                        {% for n in range(1,6) %}<option value="{{ n }}" {{ 'selected' if r.required_level==n else '' }}>ระดับ {{ n }}</option>{% endfor %}
+                    </select>
+                    <input class="sk-input" name="req_behavior" value="{{ r.expected_behavior or '' }}" placeholder="พฤติกรรมที่คาดหวัง (ถ้ามี)">
+                    <button type="button" class="sk-act-btn is-danger" data-req-del title="ลบแถว"><i class="fas fa-xmark"></i></button>
+                </div>
+                {% endfor %}
+            </div>
+            <button type="button" class="sk-btn-lite" id="skReqAdd"><i class="fas fa-plus"></i> เพิ่มสมรรถนะ</button>
+        </div>
+
+        <details class="sk-card sk-jd-more">
+            <summary>รายละเอียดเพิ่มเติมของเอกสาร JD</summary>
+            <div class="jd-form-grid">
+                <label>สถานที่ปฏิบัติงาน
+                    <input class="sk-input" name="work_location" maxlength="160" value="{{ jd.work_location or '' }}">
+                </label>
+                <label>เวลาทำงาน
+                    <input class="sk-input" name="working_time" maxlength="160" value="{{ jd.working_time or '' }}">
+                </label>
+                <label>อำนาจตัดสินใจ
+                    <textarea class="sk-input" name="decision_authority" rows="3">{{ jd.decision_authority or '' }}</textarea>
+                </label>
+                <label>อำนาจปฏิบัติงาน
+                    <textarea class="sk-input" name="operational_authority" rows="3">{{ jd.operational_authority or '' }}</textarea>
+                </label>
+                <label>ความซับซ้อนของงาน
+                    <textarea class="sk-input" name="job_complexity" rows="3">{{ jd.job_complexity or '' }}</textarea>
+                </label>
+                <label>ขอบเขตคน
+                    <textarea class="sk-input" name="people_scope" rows="3">{{ jd.people_scope or '' }}</textarea>
+                </label>
+                <label>การศึกษา
+                    <textarea class="sk-input" name="education" rows="2">{{ jd.education or '' }}</textarea>
+                </label>
+                <label>ใบรับรอง
+                    <textarea class="sk-input" name="certificate" rows="2">{{ jd.certificate or '' }}</textarea>
+                </label>
+                <label>ประสบการณ์
+                    <textarea class="sk-input" name="experience" rows="2">{{ jd.experience or '' }}</textarea>
+                </label>
+                <label>ภาษา
+                    <input class="sk-input" name="language" maxlength="160" value="{{ jd.language or '' }}">
+                </label>
+                <label>Core
+                    <textarea class="sk-input" name="core_text" rows="2">{{ jd.core_text or '' }}</textarea>
+                </label>
+                <label>Leadership
+                    <textarea class="sk-input" name="leadership_text" rows="2">{{ jd.leadership_text or '' }}</textarea>
+                </label>
+                <label>Functional
+                    <textarea class="sk-input" name="functional_text" rows="2">{{ jd.functional_text or '' }}</textarea>
+                </label>
+                <label>ประสานงานภายใน
+                    <textarea class="sk-input" name="internal_coord" rows="2">{{ jd.internal_coord or '' }}</textarea>
+                </label>
+                <label>ประสานงานภายนอก
+                    <textarea class="sk-input" name="external_coord" rows="2">{{ jd.external_coord or '' }}</textarea>
+                </label>
+                <label>ความท้าทายภายใน
+                    <textarea class="sk-input" name="internal_challenges" rows="2">{{ jd.internal_challenges or '' }}</textarea>
+                </label>
+                <label>ความท้าทายภายนอก
+                    <textarea class="sk-input" name="external_challenges" rows="2">{{ jd.external_challenges or '' }}</textarea>
+                </label>
+                <label>Revision
+                    <input class="sk-input" name="revision" maxlength="40" value="{{ jd.revision or '' }}">
+                </label>
+                <label>Functional profile
+                    <input class="sk-input" name="functional_profile" maxlength="160" value="{{ jd.functional_profile or '' }}">
+                </label>
+                <label>รหัสเดิม (Legacy)
+                    <input class="sk-input" name="legacy_jd_id" maxlength="40" value="{{ jd.legacy_jd_id or '' }}">
+                </label>
+                <label>ตำแหน่งที่มา (source titles)
+                    <input class="sk-input" name="source_titles" value="{{ jd.source_titles or '' }}">
+                </label>
+                <label>เกณฑ์รายงาน
+                    <input class="sk-input" name="reporting_basis" maxlength="160" value="{{ jd.reporting_basis or '' }}">
+                </label>
+                <label>ผู้ทบทวน
+                    <input class="sk-input" name="reviewer" maxlength="120" value="{{ jd.reviewer or '' }}">
+                </label>
+                <label>วันที่อนุมัติ
+                    <input class="sk-input" name="approval_date" type="date" value="{{ jd.approval_date.strftime('%Y-%m-%d') if jd.approval_date else '' }}">
+                </label>
+            </div>
+        </details>
+
+        <div class="sk-form-actions">
+            <button class="sk-btn" type="submit"><i class="fas fa-floppy-disk"></i> {{ 'เพิ่ม JD' if is_new else 'บันทึกการแก้ไข' }}</button>
+            <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_jds', **qs) }}">ยกเลิก</a>
+        </div>
+    </form>
+</div>
+
+<datalist id="skTrackList">{% for t in tracks %}<option value="{{ t }}"></option>{% endfor %}</datalist>
+<datalist id="skJlList">{% for j in jls %}<option value="{{ j }}"></option>{% endfor %}</datalist>
+
+<template id="skReqTpl">
+    <div class="sk-req-row">
+        <select class="sk-select" name="req_comp_id">
+            <option value="0">เลือกสมรรถนะ</option>
+            {% for c in competencies %}
+            <option value="{{ c.id }}">{{ c.category }} · {{ c.name }}</option>
+            {% endfor %}
+        </select>
+        <select class="sk-select" name="req_level">
+            {% for n in range(1,6) %}<option value="{{ n }}" {{ 'selected' if n==3 else '' }}>ระดับ {{ n }}</option>{% endfor %}
+        </select>
+        <input class="sk-input" name="req_behavior" placeholder="พฤติกรรมที่คาดหวัง (ถ้ามี)">
+        <button type="button" class="sk-act-btn is-danger" data-req-del title="ลบแถว"><i class="fas fa-xmark"></i></button>
+    </div>
+</template>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var list = document.getElementById('skReqList');
+    var add = document.getElementById('skReqAdd');
+    var tpl = document.getElementById('skReqTpl');
+    if (!list || !add || !tpl) return;
+    add.addEventListener('click', function () {
+        list.appendChild(tpl.content.cloneNode(true));
+    });
+    list.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-req-del]');
+        if (!btn) return;
+        var row = btn.closest('.sk-req-row');
+        if (row) row.parentNode.removeChild(row);
+    });
+})();
+</script>
+{% endblock %}

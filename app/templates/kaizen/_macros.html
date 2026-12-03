@@ -1,0 +1,618 @@
+{% macro status_badge(status) %}
+
+{% set cfg = {
+
+    'pending': ('ส่งกลับแก้ไข', 'kz-badge-pending', 'fas fa-undo'),
+
+    'pending_supervisor': ('รอหัวหน้า', 'kz-badge-pending-supervisor', 'fas fa-user-tie'),
+
+    'pending_admin': ('รอ Admin', 'kz-badge-pending-admin', 'fas fa-shield-halved'),
+
+    'approved': ('อนุมัติ', 'kz-badge-approved', 'fas fa-check-circle'),
+
+    'rejected': ('ปฏิเสธ', 'kz-badge-rejected', 'fas fa-times-circle'),
+
+    'implemented': ('นำไปใช้', 'kz-badge-implemented', 'fas fa-cogs'),
+
+    'cancelled': ('ถอนการส่ง', 'kz-badge-cancelled', 'fas fa-ban'),
+
+    'draft': ('ร่าง', 'kz-badge-draft', 'fas fa-save')
+
+} %}
+
+{% set label, cls, icon = cfg.get(status, (status, 'kz-badge-pending', 'fas fa-circle')) %}
+
+<span class="kz-badge {{ cls }}"><i class="{{ icon }}"></i> {{ label }}</span>
+
+{% endmacro %}
+
+
+
+{% macro my_workflow_hero(submission) %}
+
+{% if submission.status == 'draft' %}
+
+<div class="kz-my-wf-hero kz-my-wf-hero--draft">
+
+    <div class="kz-my-wf-hero-inner">
+
+        <span class="kz-my-wf-hero-icon draft"><i class="fas fa-save"></i></span>
+
+        <div class="kz-my-wf-hero-text">
+
+            <strong>บันทึกร่างไว้</strong>
+
+            <span>ยังไม่ส่งเข้า workflow — กด「กรอกต่อ」ด้านล่างเพื่อส่งงาน</span>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% elif submission.status == 'cancelled' %}
+
+<div class="kz-my-wf-hero kz-my-wf-hero--cancelled">
+
+    <div class="kz-my-wf-hero-inner">
+
+        <span class="kz-my-wf-hero-icon cancelled"><i class="fas fa-ban"></i></span>
+
+        <div class="kz-my-wf-hero-text">
+
+            <strong>ถอนการส่งแล้ว</strong>
+
+            <span>งานออกจากคิวตรวจ — ไม่มี workflow ที่ดำเนินอยู่</span>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% elif submission.status in ['approved', 'implemented', 'rejected'] %}
+
+<div class="kz-my-wf-hero kz-my-wf-hero--final kz-my-wf-hero--{{ submission.status }}">
+
+    <div class="kz-my-wf-hero-inner">
+
+        <span class="kz-my-wf-hero-icon {{ submission.status }}"><i class="fas fa-{{ 'check-circle' if submission.status == 'approved' else ('cogs' if submission.status == 'implemented' else 'times-circle') }}"></i></span>
+
+        <div class="kz-my-wf-hero-text">
+
+            <strong>{{ 'อนุมัติแล้ว' if submission.status == 'approved' else ('นำไปใช้แล้ว' if submission.status == 'implemented' else 'ถูกปฏิเสธ') }}</strong>
+
+            <span>Workflow เสร็จสิ้น{% if submission.reviewed_at %} · {{ submission.reviewed_at.strftime('%d/%m/%Y %H:%M') }}{% endif %}</span>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% else %}
+
+{% set ns = namespace(open_step=none) %}
+
+{% for step in submission.workflow_steps %}
+
+    {% if not step.completed_at and ns.open_step is none %}
+
+        {% set ns.open_step = step %}
+
+    {% endif %}
+
+{% endfor %}
+
+<div class="kz-my-wf-hero kz-my-wf-hero--active kz-my-wf-hero--{{ submission.status }}"
+
+     {% if ns.open_step and ns.open_step.started_at %}data-started-ts="{{ (ns.open_step.started_at.timestamp() * 1000)|int }}"{% endif %}>
+
+    <div class="kz-my-wf-hero-inner">
+
+        <span class="kz-my-wf-hero-icon active"><span class="kz-my-wf-pulse"></span><i class="fas fa-{{ 'user-tie' if submission.status == 'pending_supervisor' else ('shield-halved' if submission.status == 'pending_admin' else 'edit') }}"></i></span>
+
+        <div class="kz-my-wf-hero-text">
+
+            <strong>{{ 'รอหัวหน้างานตรวจ' if submission.status == 'pending_supervisor' else ('รอ Admin ตรวจ' if submission.status == 'pending_admin' else 'ส่งกลับให้แก้ไข') }}</strong>
+
+            <span class="kz-my-wf-hero-wait">
+
+                {% if submission.status == 'pending_supervisor' %}
+
+                    {% set sups = submission.active_assignees %}
+
+                    {% if sups %}
+
+                    ติดอยู่ที่ {% for row in sups %}{{ row.user.name if row.user else '—' }}{% if not loop.last %}, {% endif %}{% endfor %}
+
+                    {% else %}
+
+                    รอมอบหมายหัวหน้า
+
+                    {% endif %}
+
+                {% elif submission.status == 'pending_admin' %}
+
+                    ติดอยู่ที่ทีม Admin
+
+                {% else %}
+
+                    แก้ไขแล้วส่งใหม่ได้ — กด「แก้ไขงาน」ด้านล่าง
+
+                {% endif %}
+
+            </span>
+
+        </div>
+
+        {% if ns.open_step and ns.open_step.started_at %}
+
+        <div class="kz-my-wf-hero-time">
+
+            <span class="kz-my-wf-hero-time-label">รอมาแล้ว</span>
+
+            <span class="kz-wf-dur is-live kz-my-wf-elapsed" data-started-ts="{{ (ns.open_step.started_at.timestamp() * 1000)|int }}">
+
+                <i class="far fa-stopwatch"></i> …
+
+            </span>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endif %}
+
+{% endmacro %}
+
+
+
+{% macro my_workflow_status_compact(submission) %}
+
+<div class="kz-my-status-line status-{{ submission.status }}">
+
+    {% if submission.status == 'draft' %}
+
+    <i class="fas fa-save"></i><span>ร่าง · ยังไม่ส่งเข้า workflow</span>
+
+    {% elif submission.status == 'cancelled' %}
+
+    <i class="fas fa-ban"></i><span>ถอนการส่งแล้ว</span>
+
+    {% elif submission.status == 'approved' %}
+
+    <i class="fas fa-check-circle"></i><span>อนุมัติแล้ว{% if submission.reviewed_at %} · {{ submission.reviewed_at.strftime('%d/%m/%Y') }}{% endif %}</span>
+
+    {% elif submission.status == 'implemented' %}
+
+    <i class="fas fa-cogs"></i><span>นำไปใช้แล้ว{% if submission.reviewed_at %} · {{ submission.reviewed_at.strftime('%d/%m/%Y') }}{% endif %}</span>
+
+    {% elif submission.status == 'rejected' %}
+
+    <i class="fas fa-times-circle"></i><span>ถูกปฏิเสธ{% if submission.reviewed_at %} · {{ submission.reviewed_at.strftime('%d/%m/%Y') }}{% endif %}</span>
+
+    {% elif submission.status == 'pending_supervisor' %}
+
+    {% set ns = namespace(open_step=none) %}
+
+    {% for step in submission.workflow_steps %}{% if not step.completed_at and ns.open_step is none %}{% set ns.open_step = step %}{% endif %}{% endfor %}
+
+    <i class="fas fa-user-tie"></i>
+
+    <span>รอหัวหน้า · {% set sups = submission.active_assignees %}{% if sups %}{% for row in sups %}{{ row.user.name if row.user else '—' }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}รอมอบหมาย{% endif %}</span>
+
+    {% if ns.open_step and ns.open_step.started_at %}<em class="kz-my-status-time kz-wf-dur is-live" data-started-ts="{{ (ns.open_step.started_at.timestamp() * 1000)|int }}"><i class="far fa-stopwatch"></i> …</em>{% endif %}
+
+    {% elif submission.status == 'pending_admin' %}
+
+    {% set ns = namespace(open_step=none) %}
+
+    {% for step in submission.workflow_steps %}{% if not step.completed_at and ns.open_step is none %}{% set ns.open_step = step %}{% endif %}{% endfor %}
+
+    <i class="fas fa-shield-halved"></i><span>รอ Admin ตรวจ</span>
+
+    {% if ns.open_step and ns.open_step.started_at %}<em class="kz-my-status-time kz-wf-dur is-live" data-started-ts="{{ (ns.open_step.started_at.timestamp() * 1000)|int }}"><i class="far fa-stopwatch"></i> …</em>{% endif %}
+
+    {% elif submission.status == 'pending' %}
+
+    <i class="fas fa-undo"></i><span>ส่งกลับแก้ไข · แก้แล้วส่งใหม่ได้</span>
+
+    {% else %}
+
+    <i class="fas fa-circle"></i><span>{{ submission.status }}</span>
+
+    {% endif %}
+
+</div>
+
+{% endmacro %}
+
+
+
+{% macro my_workflow_actions(submission) %}
+
+<div class="kz-my-actions-bar">
+
+    {% if submission.status == 'draft' %}
+
+    <a href="{{ url_for('kaizen_bp.kaizen_submit_draft', submission_id=submission.id) }}" class="kz-my-action kz-my-action-primary">
+
+        <i class="fas fa-pen"></i><span>กรอกต่อ</span>
+
+    </a>
+
+    <button type="button" class="kz-my-action kz-my-action-danger kz-btn-delete-draft"
+
+            data-id="{{ submission.id }}" data-code="{{ submission.code }}" data-title="{{ submission.title }}">
+
+        <i class="fas fa-trash-alt"></i><span>ลบร่าง</span>
+
+    </button>
+
+    {% elif submission.status == 'pending' %}
+
+    <a href="{{ url_for('kaizen_bp.kaizen_edit', submission_id=submission.id) }}" class="kz-my-action kz-my-action-primary">
+
+        <i class="fas fa-pen"></i><span>แก้ไขงาน</span>
+
+    </a>
+
+    <button type="button" class="kz-my-action kz-my-action-danger kz-btn-withdraw"
+
+            data-id="{{ submission.id }}" data-code="{{ submission.code }}" data-title="{{ submission.title }}">
+
+        <i class="fas fa-ban"></i><span>ถอนการส่ง</span>
+
+    </button>
+
+    {% elif submission.status in ['pending_supervisor', 'pending_admin'] %}
+
+    <button type="button" class="kz-my-action kz-my-action-danger kz-btn-withdraw"
+
+            data-id="{{ submission.id }}" data-code="{{ submission.code }}" data-title="{{ submission.title }}">
+
+        <i class="fas fa-ban"></i><span>ถอนการส่ง</span>
+
+    </button>
+
+    {% elif submission.status in ['approved', 'implemented', 'rejected'] %}
+
+    <a href="{{ url_for('kaizen_bp.kaizen_view', submission_id=submission.id) }}" class="kz-my-action">
+
+        <i class="fas fa-external-link-alt"></i><span>ดูหน้างาน</span>
+
+    </a>
+
+    {% endif %}
+
+</div>
+
+{% endmacro %}
+
+
+
+{% macro idea_timeline(submission) %}
+
+<div class="kz-steps-inline kz-wf-steps-inline">
+
+    <div class="kz-step-chip done"><i class="fas fa-paper-plane"></i> ส่งแล้ว</div>
+
+    {% if submission.status == 'pending_supervisor' %}
+
+    <div class="kz-step-chip current"><i class="fas fa-user-tie"></i> รอหัวหน้า</div>
+
+    {% elif submission.supervisor_id or submission.status in ['pending_admin', 'approved', 'implemented', 'rejected'] %}
+
+    <div class="kz-step-chip done"><i class="fas fa-user-tie"></i> หัวหน้าตรวจแล้ว</div>
+
+    {% endif %}
+
+    {% if submission.status == 'pending_admin' %}
+
+    <div class="kz-step-chip current"><i class="fas fa-shield-halved"></i> รอ Admin</div>
+
+    {% elif submission.reviewer_id or submission.status in ['approved', 'implemented', 'rejected'] %}
+
+    <div class="kz-step-chip done"><i class="fas fa-shield-halved"></i> Admin ตรวจแล้ว</div>
+
+    {% elif submission.status == 'pending' and submission.reviewer_id %}
+
+    <div class="kz-step-chip current"><i class="fas fa-undo"></i> ส่งกลับแก้ไข</div>
+
+    {% elif submission.status == 'pending' %}
+
+    <div class="kz-step-chip current"><i class="fas fa-edit"></i> แก้ไขแล้วส่งใหม่</div>
+
+    {% endif %}
+
+    {% if submission.status == 'approved' %}
+
+    <div class="kz-step-chip done"><i class="fas fa-check"></i> อนุมัติ</div>
+
+    {% elif submission.status == 'implemented' %}
+
+    <div class="kz-step-chip done"><i class="fas fa-cogs"></i> นำไปใช้</div>
+
+    {% elif submission.status == 'rejected' %}
+
+    <div class="kz-step-chip rejected"><i class="fas fa-times"></i> ปฏิเสธ</div>
+
+    {% elif submission.status == 'cancelled' %}
+
+    <div class="kz-step-chip rejected"><i class="fas fa-ban"></i> ถอนการส่ง</div>
+
+    {% elif submission.status == 'draft' %}
+
+    <div class="kz-step-chip current"><i class="fas fa-save"></i> ร่าง — ยังไม่ส่ง</div>
+
+    {% endif %}
+
+</div>
+
+{% endmacro %}
+
+
+
+{% macro lightbox_thumb(src, caption, group, alt=none) %}
+
+<button type="button" class="kz-ba-thumb kz-lightbox-trigger"
+
+        data-src="{{ src }}"
+
+        data-caption="{{ caption }}"
+
+        data-group="{{ group }}"
+
+        aria-label="เปิดดู {{ caption }}">
+
+    <img src="{{ src }}" alt="{{ alt if alt is not none else caption }}" loading="lazy">
+
+    <span class="kz-ba-zoom" aria-hidden="true"><i class="fas fa-search-plus"></i></span>
+
+</button>
+
+{% endmacro %}
+
+
+
+{% macro author_avatar(user, size='sm') %}
+
+{% set name = user.name if user else '—' %}
+
+{% set initial = (name[0] if name and name != '—' else '?') | upper %}
+
+{% if user and user.profile_picture %}
+
+<img loading="lazy" decoding="async" src="{{ url_for('static', filename=user.profile_picture) }}" alt="{{ name }}"
+
+     class="kz-work-avatar-img{% if size == 'lg' %} lg{% endif %}"
+
+     onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
+
+<span class="kz-work-avatar{% if size == 'lg' %} lg{% endif %}" style="display:none;">{{ initial }}</span>
+
+{% else %}
+
+<span class="kz-work-avatar{% if size == 'lg' %} lg{% endif %}">{{ initial }}</span>
+
+{% endif %}
+
+{% endmacro %}
+
+
+
+{% macro engagement_bar(s, eng, compact=false, viewer=none) %}
+{% set eng = eng or {'likes': 0, 'dislikes': 0, 'comments': 0, 'user_reaction': none} %}
+<div class="kz-work-engage{% if compact %} kz-work-engage-compact{% endif %}"
+     data-submission-id="{{ s.id }}"
+     data-viewer-id="{{ viewer.id if viewer else '' }}"
+     data-user-reaction="{{ eng.user_reaction or '' }}"
+     {% if compact %}data-comment-mode="drawer"{% endif %}>
+    <div class="kz-react-bar">
+        <button type="button" class="kz-react-btn like{% if eng.user_reaction == 'like' %} active{% endif %}"
+                data-reaction="like" aria-pressed="{{ 'true' if eng.user_reaction == 'like' else 'false' }}"
+                aria-label="ชอบ">
+            <i class="{% if eng.user_reaction == 'like' %}fas{% else %}far{% endif %} fa-thumbs-up"></i>
+            <span class="kz-react-count" data-count="likes">{{ eng.likes or 0 }}</span>
+        </button>
+        <button type="button" class="kz-react-btn dislike{% if eng.user_reaction == 'dislike' %} active{% endif %}"
+                data-reaction="dislike" aria-pressed="{{ 'true' if eng.user_reaction == 'dislike' else 'false' }}"
+                aria-label="ไม่ชอบ">
+            <i class="{% if eng.user_reaction == 'dislike' %}fas{% else %}far{% endif %} fa-thumbs-down"></i>
+            <span class="kz-react-count" data-count="dislikes">{{ eng.dislikes or 0 }}</span>
+        </button>
+        <button type="button" class="kz-react-btn comment-toggle" data-action="comments"
+                aria-label="ความคิดเห็น" aria-expanded="false"
+                {% if compact %}aria-haspopup="dialog" aria-controls="kzCommentDrawer"{% endif %}>
+            <i class="far fa-comment-dots"></i>
+            <span class="kz-react-count" data-count="comments">{{ eng.comments or 0 }}</span>
+        </button>
+    </div>
+    {% if not compact %}
+    {# แบบเต็ม (หน้ารายละเอียด): แผงความคิดเห็นอยู่ในหน้าเดียวกัน #}
+    <div class="kz-work-comment-panel" hidden>
+        <div class="kz-comment-panel-head">
+            <span><i class="fas fa-comments"></i> ความคิดเห็น</span>
+            <span class="kz-comment-panel-count" data-panel-count="{{ eng.comments or 0 }}">{{ eng.comments or 0 }}</span>
+        </div>
+        <div class="kz-comment-list" aria-live="polite"></div>
+        {{ comment_compose(viewer) }}
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+
+
+{% macro comment_compose(viewer) %}
+<form class="kz-comment-form" autocomplete="off">
+    <div class="kz-comment-compose">
+        {{ author_avatar(viewer, 'sm') }}
+        <div class="kz-comment-input-wrap">
+            <input type="text" class="kz-comment-input" placeholder="พิมพ์ความคิดเห็น..." maxlength="500" required aria-label="พิมพ์ความคิดเห็น">
+            <button type="submit" class="kz-comment-send" aria-label="ส่ง">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+</form>
+{% endmacro %}
+
+
+
+{# Drawer กลางสำหรับความคิดเห็นของการ์ดในแกลเลอรี (แบบ compact) — ใส่ครั้งเดียวต่อหน้า
+   เดสก์ท็อป: เลื่อนเข้าจากขวา · มือถือ: bottom sheet #}
+{% macro comment_drawer(viewer) %}
+<div class="kz-comment-drawer" id="kzCommentDrawer" hidden>
+    <div class="kz-comment-drawer-backdrop" data-drawer-close></div>
+    <aside class="kz-comment-drawer-panel kz-work-engage kz-comment-drawer-engage"
+           role="dialog" aria-modal="true" aria-labelledby="kzCommentDrawerTitle"
+           data-submission-id="" data-viewer-id="{{ viewer.id if viewer else '' }}">
+        <header class="kz-comment-drawer-head">
+            <span class="kz-comment-drawer-grip" aria-hidden="true"></span>
+            <div class="kz-comment-drawer-heading">
+                <span class="kz-comment-drawer-kicker">
+                    <i class="fas fa-comments"></i> ความคิดเห็น
+                    <span class="kz-comment-panel-count" data-panel-count="0">0</span>
+                </span>
+                <h3 class="kz-comment-drawer-title" id="kzCommentDrawerTitle">—</h3>
+                <p class="kz-comment-drawer-meta">
+                    <span class="kz-feed-code" data-drawer-code></span>
+                    <span data-drawer-author></span>
+                </p>
+            </div>
+            <div class="kz-comment-drawer-tools">
+                <a class="kz-comment-drawer-tool" data-drawer-link href="#" aria-label="เปิดหน้าผลงาน" title="เปิดหน้าผลงาน">
+                    <i class="fas fa-up-right-from-square"></i>
+                </a>
+                <button type="button" class="kz-comment-drawer-tool" data-drawer-close aria-label="ปิด" title="ปิด">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </header>
+        <div class="kz-work-comment-panel kz-comment-drawer-body">
+            <div class="kz-comment-list" aria-live="polite"></div>
+            {{ comment_compose(viewer) }}
+        </div>
+    </aside>
+</div>
+{% endmacro %}
+
+
+
+{% macro work_card(s, viewer_id=none, eng=none, viewer=none) %}
+
+{% set dept = s.submitter_department or (s.user.department if s.user else '') or 'ไม่ระบุ' %}
+
+{% set cat_name = s.category.name if s.category else 'ไม่ระบุ' %}
+
+{% set cat_color = s.category.color if s.category else '#94a3b8' %}
+
+{% set cover = s.photos.filter_by(photo_type='after').first() or s.photos.filter_by(photo_type='before').first() %}
+
+{% set author = s.user.name if s.user else '—' %}
+
+<article class="kz-work-card{% if s.is_pinned %} is-pinned{% endif %}{% if viewer_id is not none and s.user_id == viewer_id %} is-mine{% endif %}"
+
+         data-id="{{ s.id }}"
+
+         data-status="{{ s.status }}"
+
+         data-category="{{ cat_name }}"
+
+         data-category-color="{{ cat_color }}"
+
+         data-department="{{ dept }}"
+
+         data-ts="{{ s.created_at.timestamp() if s.created_at else 0 }}"
+
+         data-points="{{ s.points or 0 }}"
+
+         data-pinned="{{ '1' if s.is_pinned else '0' }}"
+
+         data-pin-ts="{{ s.pinned_at.timestamp() if s.pinned_at else 0 }}"
+
+         data-search="{{ (s.title ~ ' ' ~ s.code ~ ' ' ~ author ~ ' ' ~ dept ~ ' ' ~ cat_name) | lower }}">
+
+    <a href="{{ url_for('kaizen_bp.kaizen_view', submission_id=s.id) }}" class="kz-work-card-link">
+
+        <div class="kz-work-thumb">
+
+            {% if cover %}
+
+            <img src="{{ url_for('static', filename=cover.file_path) }}" alt="" loading="lazy">
+
+            {% else %}
+
+            <div class="kz-work-thumb-placeholder"><i class="fas fa-lightbulb"></i></div>
+
+            {% endif %}
+
+            {% if s.category %}
+
+            <span class="kz-work-cat" style="--cat-color: {{ cat_color }}">{{ s.category.name }}</span>
+
+            {% endif %}
+
+            {% if s.points %}<span class="kz-work-pts">{{ s.points }} pts</span>{% endif %}
+
+            {% if s.is_pinned %}<span class="kz-pin-flag"><i class="fas fa-thumbtack"></i> ปักหมุด</span>{% endif %}
+
+        </div>
+
+        <div class="kz-work-body">
+
+            <span class="kz-feed-code">{{ s.code }}</span>
+
+            <h3 class="kz-work-title">{{ s.title }}</h3>
+
+            <div class="kz-work-author">
+
+                {{ author_avatar(s.user, 'sm') }}
+
+                <span>{{ author }} · {{ dept }}</span>
+
+            </div>
+
+            <div class="kz-work-foot">
+
+                {{ status_badge(s.status) }}
+
+                <span class="kz-work-meta">
+
+                    {{ s.created_at.strftime('%d/%m/%Y') if s.created_at else '' }}
+
+                </span>
+
+            </div>
+
+        </div>
+
+    </a>
+
+    {% if viewer and viewer.has_kaizen_access %}
+    <button type="button" class="kz-pin-btn{% if s.is_pinned %} is-on{% endif %}"
+            data-kz-pin="{{ s.id }}"
+            data-kz-pin-url="{{ url_for('kaizen_bp.api_admin_pin', submission_id=s.id) }}"
+            aria-pressed="{{ 'true' if s.is_pinned else 'false' }}"
+            aria-label="{{ 'เลิกปักหมุด' if s.is_pinned else 'ปักหมุดงานนี้' }}">
+        <i class="fas fa-thumbtack" aria-hidden="true"></i>
+    </button>
+    {% endif %}
+
+    {% if s.status in ['approved', 'implemented'] %}
+    {{ engagement_bar(s, eng, compact=true, viewer=viewer) }}
+    {% else %}
+    <div class="kz-work-engage kz-work-engage-compact kz-work-engage-pending">
+        <span><i class="fas fa-hourglass-half"></i> รอตรวจสอบ — เปิด like/comment หลังอนุมัติ</span>
+    </div>
+    {% endif %}
+</article>
+
+{% endmacro %}
+

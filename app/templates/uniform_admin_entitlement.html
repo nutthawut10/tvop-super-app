@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}สิทธิ์ชุดยูนิฟอร์ม{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+{% block content %}
+{% set cat_label = {'shirt':'เสื้อ','pants':'กางเกง','set':'ชุดเซ็ต'} %}
+<div class="uf-app uf-admin-page">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin</p>
+            <h1>สิทธิ์การเลือกชุด</h1>
+            <p class="uf-note" style="margin-top:4px">ค้นหาพนักงาน แล้วกดสั่งแทนได้เลย ตะกร้าและคำขอจะบันทึกในชื่อของพนักงานคนนั้น ตามสิทธิ์ชุดของเขา</p>
+        </div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+
+    <section class="uf-ent-zone">
+        <div class="uf-ent-zone-copy">
+            <p class="uf-kicker">ค้นหาพนักงาน</p>
+            <h2>เลือกคนที่จะดูสิทธิ์หรือสั่งแทน</h2>
+        </div>
+        <form class="uf-ent-search" method="get" action="{{ url_for('uniform_bp.admin_entitlement') }}">
+            {% if person %}<input type="hidden" name="user" value="{{ person.id }}">{% endif %}
+            <label class="uf-field">
+                <span>ชื่อ รหัสพนักงาน แผนก หรือตำแหน่ง</span>
+                <input class="uf-input" type="search" name="q" value="{{ q }}" placeholder="เช่น สมชาย หรือรหัสพนักงาน" autofocus>
+            </label>
+            <button class="uf-btn uf-btn-primary" type="submit">ค้นหา</button>
+        </form>
+        {% if q and not people %}
+        <p class="uf-ent-hint">ไม่พบพนักงานที่ตรงกับ “{{ q }}”</p>
+        {% elif not q %}
+        <p class="uf-ent-hint">พิมพ์ชื่อหรือรหัสพนักงานเพื่อเริ่มดูสิทธิ์</p>
+        {% endif %}
+    </section>
+
+    {% if q and people %}
+    <div class="uf-ent-people">
+        {% for u in people %}
+        <a class="uf-ent-person{% if person and person.id == u.id %} on{% endif %}" href="{{ url_for('uniform_bp.admin_entitlement', q=q, user=u.id) }}">
+            <b>{{ u.thai_name or u.name }}</b>
+            <span>{{ u.employee_id }} · {{ u.department or '—' }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if person and profile %}
+    <section class="uf-ent-profile">
+        <div>
+            <p class="uf-kicker" style="margin:0">พนักงานที่เลือก</p>
+            <h2>{{ person.thai_name or person.name }}</h2>
+            <p class="uf-note">{{ person.employee_id }} · {{ person.job_title or 'ไม่ระบุตำแหน่ง' }} · {{ person.department or '—' }}{% if person.org_unit_l3 %} · {{ person.org_unit_l3 }}{% endif %}</p>
+        </div>
+        <div class="uf-ent-actions">
+            <div class="uf-ent-badges">
+                <span>{{ profile.track }}</span>
+                <span>{{ profile.badge }}</span>
+                {% if plant %}<span>ฝ่ายผลิต / โรงงาน</span>{% endif %}
+                {% if their_cart %}<span>ในตะกร้า {{ their_cart }} รายการ</span>{% endif %}
+            </div>
+            {% if their_order %}
+            <a class="uf-btn uf-btn-primary uf-ent-go" href="{{ url_for('uniform_bp.order_view', order_id=their_order.id) }}">ดูคำขอ {{ their_order.order_no }}</a>
+            {% elif campaign_open %}
+            <form method="post" action="{{ url_for('uniform_bp.admin_entitlement_act') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="user" value="{{ person.id }}">
+                <button class="uf-btn uf-btn-primary uf-ent-go" type="submit">สั่งแทนคนนี้</button>
+            </form>
+            {% else %}
+            <p class="uf-note">ยังไม่เปิดรอบเลือกชุด จึงยังส่งคำขอแทนไม่ได้</p>
+            {% endif %}
+        </div>
+    </section>
+    {% if their_order %}
+    <p class="uf-note">คนนี้ส่งคำขอในรอบนี้แล้ว ถ้าจะเลือกชุดใหม่ ให้ยกเลิกคำขอนั้นก่อน</p>
+    {% endif %}
+
+    <section class="uf-ent-block">
+        <h2>เลือกได้ {{ allowed|length }} รายการ</h2>
+        <div class="uf-ent-grid">
+            {% for row in allowed %}
+            <article class="uf-ent-card">
+                <div class="uf-cart-thumb">
+                    {% if row.image %}<img src="{{ url_for('static', filename=row.image) }}" alt="">{% else %}<i class="{{ row.icon }}"></i>{% endif %}
+                </div>
+                <div>
+                    <div class="uf-card-cat">{{ cat_label.get(row.category, row.category) }} · {{ row.sku }}</div>
+                    <strong>{{ row.name }}</strong>
+                    {% if campaign_open and not their_order %}
+                    <form method="post" action="{{ url_for('uniform_bp.admin_entitlement_act') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="user" value="{{ person.id }}">
+                        <input type="hidden" name="slug" value="{{ row.slug }}">
+                        <button class="uf-btn uf-btn-primary uf-ent-order" type="submit">สั่งชิ้นนี้</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </article>
+            {% else %}
+            <p class="uf-note">ยังไม่มีสินค้าที่เปิดให้คนนี้</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if locked %}
+    <section class="uf-ent-block">
+        <h2>ยังไม่เปิด {{ locked|length }} รายการ</h2>
+        <div class="uf-ent-grid">
+            {% for row in locked %}
+            <article class="uf-ent-card is-lock">
+                <div class="uf-cart-thumb">
+                    {% if row.image %}<img src="{{ url_for('static', filename=row.image) }}" alt="">{% else %}<i class="{{ row.icon }}"></i>{% endif %}
+                </div>
+                <div>
+                    <div class="uf-card-cat">{{ cat_label.get(row.category, row.category) }} · {{ row.sku }}</div>
+                    <strong>{{ row.name }}</strong>
+                    <p>{{ row.reason }}</p>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+    <p class="uf-note">แบบกางเกงซิปของชุดเอวจั๊มและซาฟารีระบุว่าเฉพาะแผนก แอดมินตรวจอีกครั้งตอนยืนยันคำขอ</p>
+    {% endif %}
+</div>
+{% endblock %}

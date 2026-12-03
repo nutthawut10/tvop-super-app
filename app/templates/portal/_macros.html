@@ -1,0 +1,32 @@
+{% macro status_tag(status) %}
+{% if status == 'testing' %}
+<span class="sa-tag sa-tag-beta"><i class="fas fa-bolt"></i> {{ _('status.beta') }}</span>
+{% elif status == 'maintenance' %}
+<span class="sa-tag sa-tag-off"><i class="fas fa-wrench"></i> {{ _('status.off') }}</span>
+{% else %}
+<span class="sa-tag sa-tag-on"><i class="fas fa-circle"></i> {{ _('status.ready') }}</span>
+{% endif %}
+{% endmacro %}
+
+{% macro app_tile(id, name, desc, icon, color, url, status, enabled, cat='', extra_class='', badge='', logo_url='') %}
+{% if enabled %}
+<a href="{{ url }}" class="sa-app {{ extra_class }}" style="--app-color:{{ color }}" data-cat="{{ cat }}" data-fav-id="{{ id }}" data-fav-name="{{ name }}" data-fav-icon="{{ icon }}" data-fav-color="{{ color }}" data-fav-url="{{ url }}"{% if logo_url %} data-fav-logo="{{ logo_url }}"{% endif %}>
+{% else %}
+<div class="sa-app sa-app-off {{ extra_class }}" style="--app-color:{{ color }}" data-cat="{{ cat }}" data-fav-id="{{ id }}" data-fav-name="{{ name }}" data-fav-icon="{{ icon }}" data-fav-color="{{ color }}" data-fav-url="{{ url }}"{% if logo_url %} data-fav-logo="{{ logo_url }}"{% endif %}>
+{% endif %}
+    {% if badge %}<span class="sa-app-badge">{{ badge|safe }}</span>{% endif %}
+    <button type="button" class="sa-fav-btn" data-fav-toggle title="{{ _('portal.fav_toggle') }}" aria-label="{{ _('portal.fav_toggle') }}" aria-pressed="false"><i class="far fa-star"></i></button>
+    <div class="sa-app-icon{% if logo_url %} sa-app-icon--logo{% endif %}" style="--app-color:{{ color }}">
+        {% if logo_url %}
+        <img loading="lazy" decoding="async" src="{{ logo_url }}" alt="" class="sa-app-logo">
+        {% else %}
+        <i class="{{ icon }}"></i>
+        {% endif %}
+    </div>
+    <div class="sa-app-body">
+        <span class="sa-app-name">{{ name }}</span>
+        <span class="sa-app-desc">{{ desc }}</span>
+    </div>
+    {{ status_tag(status) }}
+{% if enabled %}</a>{% else %}</div>{% endif %}
+{% endmacro %}

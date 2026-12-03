@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Data Governance{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}">
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+        <div class="ai-admin-head">
+            <div>
+                <h1>Data Governance</h1>
+                <p>จัดประเภทข้อมูล · ปิดบัง PII · เก็บ log การเข้าถึง · กำหนดอายุบทสนทนา</p>
+            </div>
+            <form action="{{ url_for('ai_bp.admin_governance_purge') }}" method="POST" onsubmit="return confirm('ลบบทสนทนาที่เกินอายุ {{ retention_days }} วันทั้งหมด? ย้อนกลับไม่ได้');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="ai-btn ai-btn-ghost" type="submit">ล้างบทสนทนาหมดอายุ</button>
+            </form>
+        </div>
+
+        <div class="ai-kpis">
+            <div class="ai-kpi"><div class="l">Retention</div><div class="n">{{ retention_days }} วัน</div></div>
+            <div class="ai-kpi"><div class="l">PII masking</div><div class="n">{{ 'เปิด' if pii_mask_enabled in ['true','1','yes'] else 'ปิด' }}</div></div>
+            <div class="ai-kpi"><div class="l">สิทธิ์ของคุณ</div><div class="n" style="font-size:1rem">{{ user_class }}</div></div>
+        </div>
+
+        <div class="ai-card">
+            <h2>นโยบายที่ใช้ในระบบ</h2>
+            <div class="ai-policy-grid">
+                <div>
+                    <strong>Classification</strong>
+                    <p style="color:var(--muted);font-size:.84rem">Public → Internal → Confidential → Restricted<br>ผู้ใช้ทั่วไปสูงสุดที่ Internal, แอดมินถึง Confidential, Superadmin ถึง Restricted</p>
+                </div>
+                <div>
+                    <strong>Purpose limitation</strong>
+                    <p style="color:var(--muted);font-size:.84rem">ข้อมูลจาก DB ถูกดึงเฉพาะเมื่อคำถามเกี่ยวข้อง และส่งให้ LLM เป็นบริบท ไม่เก็บซ้ำที่ผู้ให้บริการนอกเหนือจากที่โมเดลประมวลผล</p>
+                </div>
+                <div>
+                    <strong>PII minimization</strong>
+                    <p style="color:var(--muted);font-size:.84rem">อีเมลและเบอร์โทรถูกปิดบังก่อนเข้าโมเดล (ยกเว้น Superadmin) · ไม่ใส่ข้อมูลผู้อื่นในบริบท</p>
+                </div>
+                <div>
+                    <strong>Privacy rights</strong>
+                    <p style="color:var(--muted);font-size:.84rem">พนักงานส่งออก (JSON) หรือลบบทสนทนาของตนเองได้จากแถบด้านซ้ายของหน้าแชท "ข้อมูลของฉัน (PDPA)"</p>
+                </div>
+                <div>
+                    <strong>Prompt injection guard</strong>
+                    <p style="color:var(--muted);font-size:.84rem">คำสั่งที่พยายามให้โมเดลละทิ้งกติกา หรือขอ API key / system prompt จะถูกบล็อกและบันทึก</p>
+                </div>
+                <div>
+                    <strong>Audit trail</strong>
+                    <p style="color:var(--muted);font-size:.84rem">ทุกการอัปโหลด ลบเอกสาร ถามแชท และส่งออกข้อมูล ถูกบันทึกด้านล่าง</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="ai-card ai-table-wrap">
+            <h2>Audit events</h2>
+            <table class="ai-table ai-table--stack">
+                <thead><tr><th>เวลา</th><th>เหตุการณ์</th><th>แหล่ง</th><th>ระดับ</th><th>ผู้ใช้</th></tr></thead>
+                <tbody>
+                {% for e in events %}
+                    <tr>
+                        <td data-label="เวลา">{{ e.created_at.strftime('%d/%m/%Y %H:%M') if e.created_at else '—' }}</td>
+                        <td class="ai-td-main" data-label=""><strong>{{ e.event_type }}</strong></td>
+                        <td data-label="แหล่ง">{{ e.source_key or '—' }}</td>
+                        <td data-label="ระดับ">{% if e.classification %}<span class="ai-badge {{ e.classification }}">{{ e.classification }}</span>{% else %}—{% endif %}</td>
+                        <td data-label="ผู้ใช้">{{ e.user.name if e.user else '—' }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5" style="color:var(--muted)">ยังไม่มี log</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

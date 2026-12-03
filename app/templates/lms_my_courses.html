@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('page.lms_mine') }}{% endblock %}
+
+{% block content %}
+<div class="lms-hero mc-hero">
+    <div class="lms-hero-content">
+        <h1 class="lms-hero-title">หลักสูตรของฉัน</h1>
+        <p class="lms-hero-subtitle">ติดตามความก้าวหน้า หลักสูตรที่มอบหมาย และใบประกาศ</p>
+        {% include "lms_user_nav.html" %}
+    </div>
+</div>
+
+<div class="lms-page mc-page">
+    {% if assigned_in_progress or self_in_progress %}
+    {% set first = assigned_in_progress[0] if assigned_in_progress else self_in_progress[0] %}
+    {% set is_assigned_banner = assigned_in_progress|length > 0 %}
+    <section class="mc-resume" aria-label="เรียนต่อ">
+        <div class="mc-resume-visual">
+            {% if first.course.display_thumbnail_url %}
+            <img loading="lazy" decoding="async" src="{{ first.course.display_thumbnail_url|lms_media_url }}" alt="">
+            {% else %}
+            <span class="mc-resume-icon"><i class="{{ first.course.category.icon if first.course.category else 'fas fa-book' }}"></i></span>
+            {% endif %}
+        </div>
+        <div class="mc-resume-body">
+            <span class="mc-resume-label">
+                {% if is_assigned_banner %}<i class="fas fa-bullseye"></i> ต้องทำก่อน{% else %}<i class="fas fa-play-circle"></i> เรียนต่อ{% endif %}
+            </span>
+            <h2 class="mc-resume-title lms-text-clamp-2">{{ first.course.title }}</h2>
+            <p class="mc-resume-meta">
+                {% if is_assigned_banner %}มอบหมาย {{ assigned_in_progress|length }} หลักสูตร · {% endif %}
+                ความคืบหน้า {{ first.progress_percent }}%
+            </p>
+            <div class="mc-resume-progress">
+                <div class="mc-resume-progress-bar" style="width: {{ first.progress_percent }}%;"></div>
+            </div>
+        </div>
+        <a href="{{ resume_urls.get(first.id) or url_for('lms_bp.course_detail', course_id=first.course.id) }}" class="mc-resume-btn">
+            <i class="fas fa-play"></i>
+            <span>เรียนต่อทันที</span>
+        </a>
+    </section>
+    {% endif %}
+
+    <section class="mc-stats" aria-label="สรุปการเรียน">
+        <button type="button" class="mc-stat{% if default_tab == 'assigned' %} is-active{% endif %}" data-bs-toggle="tab" data-bs-target="#tabAssigned">
+            <span class="mc-stat-icon assigned"><i class="fas fa-bullseye"></i></span>
+            <span class="mc-stat-num">{{ assigned_in_progress|length }}</span>
+            <span class="mc-stat-label">ต้องทำ</span>
+        </button>
+        <button type="button" class="mc-stat{% if default_tab == 'self' %} is-active{% endif %}" data-bs-toggle="tab" data-bs-target="#tabSelf">
+            <span class="mc-stat-icon learning"><i class="fas fa-book-open"></i></span>
+            <span class="mc-stat-num">{{ self_in_progress|length }}</span>
+            <span class="mc-stat-label">กำลังเรียน</span>
+        </button>
+        <button type="button" class="mc-stat{% if default_tab == 'completed' %} is-active{% endif %}" data-bs-toggle="tab" data-bs-target="#tabCompleted">
+            <span class="mc-stat-icon done"><i class="fas fa-check-circle"></i></span>
+            <span class="mc-stat-num">{{ completed|length }}</span>
+            <span class="mc-stat-label">เรียนจบ</span>
+        </button>
+        <button type="button" class="mc-stat{% if default_tab == 'certs' %} is-active{% endif %}" data-bs-toggle="tab" data-bs-target="#tabCerts">
+            <span class="mc-stat-icon cert"><i class="fas fa-award"></i></span>
+            <span class="mc-stat-num">{{ certificates|length }}</span>
+            <span class="mc-stat-label">ใบประกาศ</span>
+        </button>
+    </section>
+
+    {% if badges %}
+    <section class="mc-badges">
+        <h2 class="mc-section-label">เหรียญตรา</h2>
+        <div class="mc-badge-scroll">
+            {% for ub in badges %}
+            <div class="mc-badge-chip" title="{{ ub.badge.description }}">
+                <span class="mc-badge-chip-icon" style="color: {{ ub.badge.color }}; background: {{ ub.badge.color }}18;">
+                    <i class="{{ ub.badge.icon }}"></i>
+                </span>
+                <span class="mc-badge-chip-name">{{ ub.badge.name }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="mc-panel">
+        <ul class="mc-tabs nav" role="tablist" aria-label="หมวดหลักสูตรของฉัน">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link{% if default_tab == 'assigned' %} active{% endif %}" id="tabAssignedBtn" data-bs-toggle="tab" data-bs-target="#tabAssigned" type="button" role="tab" aria-controls="tabAssigned" aria-selected="{{ 'true' if default_tab == 'assigned' else 'false' }}">
+                    ต้องทำ <span class="mc-tab-count">{{ assigned_in_progress|length }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link{% if default_tab == 'self' %} active{% endif %}" id="tabSelfBtn" data-bs-toggle="tab" data-bs-target="#tabSelf" type="button" role="tab" aria-controls="tabSelf" aria-selected="{{ 'true' if default_tab == 'self' else 'false' }}">
+                    ลงทะเบียนเอง <span class="mc-tab-count">{{ self_in_progress|length }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link{% if default_tab == 'completed' %} active{% endif %}" id="tabCompletedBtn" data-bs-toggle="tab" data-bs-target="#tabCompleted" type="button" role="tab" aria-controls="tabCompleted" aria-selected="{{ 'true' if default_tab == 'completed' else 'false' }}">
+                    เรียนจบ <span class="mc-tab-count">{{ completed|length }}</span>
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link{% if default_tab == 'certs' %} active{% endif %}" id="tabCertsBtn" data-bs-toggle="tab" data-bs-target="#tabCerts" type="button" role="tab" aria-controls="tabCerts" aria-selected="{{ 'true' if default_tab == 'certs' else 'false' }}">
+                    ใบประกาศ <span class="mc-tab-count">{{ certificates|length }}</span>
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content mc-tab-content">
+            <div class="tab-pane fade{% if default_tab == 'assigned' %} show active{% endif %}" id="tabAssigned" role="tabpanel" aria-labelledby="tabAssignedBtn" tabindex="0">
+                <p class="mc-tab-desc">หลักสูตรที่ผู้ดูแลมอบหมาย — ควรทำให้เสร็จตามลำดับความสำคัญ</p>
+                {% if assigned_in_progress %}
+                <div class="row g-3">
+                    {% for e in assigned_in_progress %}
+                    {% with enrollment=e, resume_url=resume_urls.get(e.id), show_assigned_badge=true %}
+                    {% include 'lms_enrollment_card.html' %}
+                    {% endwith %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="mc-empty">
+                    <div class="mc-empty-icon"><i class="fas fa-bullseye"></i></div>
+                    <h3>ไม่มีหลักสูตรที่มอบหมาย</h3>
+                    <p>เมื่อ admin มอบหมายหลักสูตร จะแสดงที่นี่และแจ้งเตือนที่ไอคอนกระดิ่ง LMS ในเมนูด้านบน</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade{% if default_tab == 'self' %} show active{% endif %}" id="tabSelf" role="tabpanel" aria-labelledby="tabSelfBtn" tabindex="0">
+                <p class="mc-tab-desc">หลักสูตรที่คุณเลือกลงทะเบียนเองจากแคตตาล็อก</p>
+                {% if self_in_progress %}
+                <div class="row g-3">
+                    {% for e in self_in_progress %}
+                    {% with enrollment=e, resume_url=resume_urls.get(e.id), show_assigned_badge=false %}
+                    {% include 'lms_enrollment_card.html' %}
+                    {% endwith %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="mc-empty">
+                    <div class="mc-empty-icon"><i class="fas fa-book-open"></i></div>
+                    <h3>ยังไม่ได้ลงทะเบียนหลักสูตรเอง</h3>
+                    <p>ค้นหาหลักสูตรที่สนใจและเริ่มเรียนได้ทันที</p>
+                    <a href="{{ url_for('lms_bp.catalog') }}" class="lms-btn-primary">ค้นหาหลักสูตร</a>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade{% if default_tab == 'completed' %} show active{% endif %}" id="tabCompleted" role="tabpanel" aria-labelledby="tabCompletedBtn" tabindex="0">
+                <p class="mc-tab-desc">หลักสูตรที่เรียนจบครบ 100% แล้ว</p>
+                {% if completed %}
+                <div class="row g-3">
+                    {% for e in completed %}
+                    {% with enrollment=e, resume_url=resume_urls.get(e.id), show_assigned_badge=false %}
+                    {% include 'lms_enrollment_card.html' %}
+                    {% endwith %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="mc-empty">
+                    <div class="mc-empty-icon"><i class="fas fa-graduation-cap"></i></div>
+                    <h3>ยังไม่มีหลักสูตรที่เรียนจบ</h3>
+                    <p>เรียนจบหลักสูตรเพื่อรับใบประกาศและเหรียญตรา</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="tab-pane fade{% if default_tab == 'certs' %} show active{% endif %}" id="tabCerts" role="tabpanel" aria-labelledby="tabCertsBtn" tabindex="0">
+                <p class="mc-tab-desc">ใบประกาศนียบัตรเมื่อเรียนจบและผ่านเกณฑ์แล้ว</p>
+                {% if certificates %}
+                <div class="row g-3">
+                    {% for cert in certificates %}
+                    <div class="col-md-6 col-lg-4">
+                        <article class="mc-cert-card">
+                            <div class="mc-cert-card-top">
+                                <span class="mc-cert-card-emblem"><i class="fas fa-award"></i></span>
+                                <div>
+                                    <h3 class="mc-cert-card-title lms-text-clamp-2">{{ cert.course.title if cert.course else 'หลักสูตร' }}</h3>
+                                    <p class="mc-cert-card-date">ออกเมื่อ {{ cert.issue_date.strftime('%d/%m/%Y') }}</p>
+                                </div>
+                            </div>
+                            <p class="mc-cert-card-code">{{ cert.cert_code }}</p>
+                            <div class="mc-cert-card-actions">
+                                <a href="{{ url_for('lms_bp.certificate_view', cert_code=cert.cert_code) }}" class="mc-cert-btn ghost">ดูใบประกาศ</a>
+                                <a href="{{ url_for('lms_bp.certificate_print', cert_code=cert.cert_code, auto=1) }}" class="mc-cert-btn primary" target="_blank" rel="noopener">
+                                    <i class="fas fa-file-pdf"></i> PDF
+                                </a>
+                            </div>
+                        </article>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="mc-empty">
+                    <div class="mc-empty-icon"><i class="fas fa-certificate"></i></div>
+                    <h3>ยังไม่มีใบประกาศ</h3>
+                    <p>เรียนจบหลักสูตร 100% และผ่าน Post-Test (ถ้ามี) เพื่อรับใบประกาศ</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+(function () {
+    var stats = document.querySelectorAll('.mc-stat[data-bs-target]');
+    var tabs = document.querySelectorAll('.mc-tabs .nav-link');
+    function syncStat(target) {
+        if (!target) return;
+        stats.forEach(function (s) {
+            s.classList.toggle('is-active', s.getAttribute('data-bs-target') === target);
+        });
+    }
+    tabs.forEach(function (tab) {
+        tab.addEventListener('shown.bs.tab', function () {
+            syncStat(tab.getAttribute('data-bs-target'));
+        });
+    });
+    stats.forEach(function (stat) {
+        stat.addEventListener('click', function () {
+            var target = stat.getAttribute('data-bs-target');
+            var tab = document.querySelector('.mc-tabs .nav-link[data-bs-target="' + target + '"]');
+            if (tab) bootstrap.Tab.getOrCreateInstance(tab).show();
+        });
+    });
+})();
+</script>
+{% endblock %}

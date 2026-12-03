@@ -1,0 +1,52 @@
+# Environment variables (contains secrets!)
+.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environment
+venv/
+.venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Database
+*.db
+*.sqlite
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Sensitive credentials & local instance data (do not commit to public repo)
+MS AD.txt
+create_db.py
+instance/
+information/
+One chat notify/
+
+# Temporary / scratch files
+temp_srs_extracted/
+temp_srs.zip
+_jd_peek.py
+_jd_peek.txt
+_migrate_tmp.py
+
+# User-uploaded runtime files (PII / slips / resumes / profiles)
+app/static/uploads/profiles/
+app/static/uploads/recruit/
+app/static/uploads/oil_sales/slips/
+app/static/uploads/kaizen/
+app/static/uploads/lms/

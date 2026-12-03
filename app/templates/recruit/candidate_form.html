@@ -1,0 +1,164 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<header class="rc-top">
+    <div>
+        <p class="rc-kicker"><a href="{{ url_for('recruit_bp.candidates') }}"><i class="fas fa-arrow-left"></i> ฐานผู้สมัคร</a> / {{ 'แก้ไขประวัติ' if cand else 'เพิ่มผู้สมัครใหม่' }}</p>
+        <h1>{{ 'แก้ไขข้อมูลผู้สมัคร: ' ~ cand.full_name if cand else 'เพิ่มผู้สมัครและสกัดเรซูเม่ด้วย AI' }}</h1>
+        <p class="rc-note">อัปโหลดไฟล์เรซูเม่เพื่อให้ AI LLM ({{ ai_status.groq_model if ai_status and ai_status.groq_ready else (ai_status.gemini_model if ai_status and ai_status.gemini_ready else 'Smart Parser') }}) อ่านและกรอกข้อมูลลงในฟอร์มอัตโนมัติ</p>
+    </div>
+</header>
+
+<div class="rc-ai-layout" style="max-width:1080px">
+    <!-- AI Resume Dropzone Banner -->
+    {% set box_class = 'rc-card' %}
+    {% set parse_url = url_for('recruit_bp.api_parse_resume') %}
+    {% set lock_req = false %}
+    {% set file_name = '' %}
+    {% set show_badge = false %}
+    {% include 'recruit/_resume_box.html' %}
+
+    <form class="rc-card rc-form" id="rcCandidateForm" method="post" enctype="multipart/form-data" style="margin-top:12px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="uploaded_resume_path" id="rcUploadedResumePath" value="{{ cand.resume_path if cand and cand.resume_path else '' }}">
+        <input type="hidden" name="uploaded_resume_name" id="rcUploadedResumeName" value="{{ cand.resume_name if cand and cand.resume_name else '' }}">
+        <input type="hidden" name="sensitive_hidden" id="f_sensitive_hidden" value="{{ cand.sensitive_hidden if cand and cand.sensitive_hidden else 0 }}">
+        <input type="hidden" name="education" id="f_education" value="{{ cand.education if cand and cand.education else '' }}">
+
+        <h2>
+            <span><i class="fas fa-user-pen" style="color:var(--rc-green-2)"></i> ข้อมูลผู้สมัคร (ตรวจสอบหรือแก้ไขก่อนบันทึกได้)</span>
+            <span class="rc-subhead" id="rcFilledCountHint"></span>
+        </h2>
+
+        <div class="rc-two">
+            <label>ชื่อ-นามสกุล *
+                <input class="rc-input" name="full_name" id="f_full_name" required value="{{ cand.full_name if cand else '' }}" placeholder="เช่น Kittipong W.">
+            </label>
+            <label>ตำแหน่งที่สมัคร *
+                <select class="rc-select" name="requisition_id" id="f_requisition_id" required>
+                    {% for req in reqs %}
+                    <option value="{{ req.id }}" {% if cand and cand.requisition_id == req.id %}selected{% endif %}>{{ req.title }} · {{ req.req_no }} ({{ req.department }})</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>อีเมล
+                <input class="rc-input" type="email" name="email" id="f_email" value="{{ cand.email if cand and cand.email else '' }}" placeholder="name@email.com">
+            </label>
+            <label>เบอร์โทรศัพท์
+                <input class="rc-input" name="phone" id="f_phone" value="{{ cand.phone if cand and cand.phone else '' }}" placeholder="08X-XXX-XXXX">
+            </label>
+            <label>ที่อยู่ / จังหวัด
+                <input class="rc-input" name="location" id="f_location" value="{{ cand.location if cand and cand.location else '' }}" placeholder="ระบุเมื่อมีในเรซูเม่">
+            </label>
+            <label>แหล่งที่มา (Source)
+                <select class="rc-select" name="source" id="f_source">
+                    {% for s in rc_sources %}
+                    <option value="{{ s }}" {% if cand and cand.source == s %}selected{% endif %}>{{ s }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>วุฒิ
+                <input class="rc-input" name="degree" id="f_degree" value="{{ cand.degree if cand and cand.degree else '' }}" placeholder="เช่น ปริญญาตรี">
+            </label>
+            <label>สาขา
+                <input class="rc-input" name="major" id="f_major" value="{{ cand.major if cand and cand.major else '' }}" placeholder="เช่น การตลาด">
+            </label>
+            <label>สถาบัน
+                <input class="rc-input" name="university" id="f_university" value="{{ cand.university if cand and cand.university else '' }}">
+            </label>
+            <label>ปีที่จบ
+                <input class="rc-input" name="graduation_year" id="f_graduation_year" value="{{ cand.graduation_year if cand and cand.graduation_year else '' }}">
+            </label>
+            <label>ประกาศนียบัตร
+                <input class="rc-input" name="certificate" id="f_certificate" value="{{ cand.certificate if cand and cand.certificate else '' }}">
+            </label>
+            <label>เกรดเฉลี่ย (GPA)
+                <input class="rc-input" name="gpa" id="f_gpa" value="{{ cand.gpa if cand and cand.gpa else '' }}" placeholder="ระบุเมื่อมีในเรซูเม่">
+            </label>
+            <label>ตำแหน่งงานปัจจุบัน / ล่าสุด
+                <input class="rc-input" name="current_title" id="f_current_title" value="{{ cand.current_title if cand and cand.current_title else '' }}" placeholder="เช่น Production Engineer">
+            </label>
+            <label>บริษัทปัจจุบัน / ล่าสุด
+                <input class="rc-input" name="current_company" id="f_current_company" value="{{ cand.current_company if cand and cand.current_company else '' }}" placeholder="เช่น ABC Manufacturing">
+            </label>
+            <label>ช่วงเวลาตำแหน่งล่าสุด
+                <input class="rc-input" name="employment_period" id="f_employment_period" value="{{ cand.employment_period if cand and cand.employment_period else '' }}">
+            </label>
+            <label>ตำแหน่งก่อนหน้า
+                <input class="rc-input" name="previous_title" id="f_previous_title" value="{{ cand.previous_title if cand and cand.previous_title else '' }}">
+            </label>
+            <label>บริษัทก่อนหน้า
+                <input class="rc-input" name="previous_company" id="f_previous_company" value="{{ cand.previous_company if cand and cand.previous_company else '' }}">
+            </label>
+            <label>ช่วงเวลาก่อนหน้า
+                <input class="rc-input" name="previous_period" id="f_previous_period" value="{{ cand.previous_period if cand and cand.previous_period else '' }}">
+            </label>
+            <label>ประสบการณ์ทำงาน (ปี)
+                <input class="rc-input" type="number" min="0" name="experience_years" id="f_experience_years" value="{{ cand.experience_years if cand else 0 }}">
+            </label>
+            <label>พร้อมเริ่มงานภายใน (วัน)
+                <input class="rc-input" type="number" min="0" name="available_days" id="f_available_days" value="{{ cand.available_days if cand else 30 }}">
+            </label>
+            <label>เงินเดือนปัจจุบัน (฿)
+                <input class="rc-input" type="number" min="0" name="current_salary" id="f_current_salary" value="{{ cand.current_salary if cand else 0 }}">
+            </label>
+            <label>เงินเดือนที่คาดหวัง (฿)
+                <input class="rc-input" type="number" min="0" name="expected_salary" id="f_expected_salary" value="{{ cand.expected_salary if cand else 0 }}">
+            </label>
+            <label>ทักษะสำคัญ (คั่นด้วยจุลภาค ,)
+                <input class="rc-input" name="skills" id="f_skills" value="{{ cand.skills if cand and cand.skills else '' }}" placeholder="PLC, Lean, AutoCAD, OEE">
+            </label>
+            <label>ความตรงกับ JD (% คำนวณอัตโนมัติ)
+                <div style="display:flex;gap:6px">
+                    <input class="rc-input" type="number" min="0" max="100" name="jd_match" id="f_jd_match" value="{{ cand.jd_match if cand else 0 }}" style="min-width:0;flex:1">
+                    <button type="button" class="rc-btn rc-btn-ghost rc-btn-sm" id="rcCalcMatchBtn" data-url="{{ url_for('recruit_bp.api_score_preview') }}"><i class="fas fa-wand-magic-sparkles"></i> คำนวณ</button>
+                </div>
+            </label>
+        </div>
+
+        <label>ผลงานที่มีในเรซูเม่
+            <textarea class="rc-textarea" name="achievements" id="f_achievements" rows="3" placeholder="หนึ่งผลงานต่อหนึ่งบรรทัด">{{ cand.achievements if cand and cand.achievements else '' }}</textarea>
+        </label>
+        <label>สรุปหน้าที่ที่เหลือ
+            <textarea class="rc-textarea rc-summary" name="summary" id="f_summary" rows="4" placeholder="หน้าที่ความรับผิดชอบที่ไม่ได้แยกไว้ในช่องด้านบน">{{ cand.summary if cand and cand.summary else '' }}</textarea>
+        </label>
+
+        <div class="rc-two">
+            <div>
+                <button type="button" id="rcAttachedResumeBadge" class="rc-attached-file" data-rc-view-doc
+                    data-url="{{ url_for('static', filename=cand.resume_path) if cand and cand.resume_path else '' }}"
+                    data-path="{{ cand.resume_path if cand and cand.resume_path else '' }}"
+                    data-name="{{ cand.resume_name if cand and cand.resume_name else '' }}"
+                    data-ext="{{ (cand.resume_name or cand.resume_path or '').rsplit('.', 1)[-1]|lower if cand and cand.resume_path else '' }}"
+                    {% if not (cand and cand.resume_path) %}hidden{% endif %}>
+                    <i class="fas fa-file-circle-check" style="color:var(--rc-green-2)"></i>
+                    <span id="rcAttachedResumeText">แนบแล้ว: {{ cand.resume_name if cand and cand.resume_name else '' }}</span>
+                    <span class="rc-view-hint"><i class="fas fa-eye"></i> ดูเอกสาร</span>
+                </button>
+                <div id="rcInlinePreview" class="rc-inline-preview" {% if not (cand and cand.resume_path) %}hidden{% endif %}>
+                    {% if cand and cand.resume_path %}
+                    {% set saved_ext = (cand.resume_name or cand.resume_path).rsplit('.', 1)[-1]|lower %}
+                    {% if saved_ext in ['png', 'jpg', 'jpeg', 'gif', 'webp'] %}
+                    <img src="{{ url_for('static', filename=cand.resume_path) }}" alt="{{ cand.resume_name or 'เอกสารแนบ' }}">
+                    {% elif saved_ext != 'doc' %}
+                    <iframe src="{{ url_for('static', filename=cand.resume_path) }}" title="{{ cand.resume_name or 'เอกสารแนบ' }}"></iframe>
+                    {% endif %}
+                    {% endif %}
+                </div>
+                <label>ไฟล์เรซูเม่ที่แนบมากับใบสมัคร
+                    <input class="rc-input" type="file" name="resume_file" id="rcManualResumeInput" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg">
+                    <small class="rc-note">หากอัปโหลดผ่านกล่อง AI ด้านบนแล้ว ไม่ต้องเลือกไฟล์ซ้ำ ระบบแนบไฟล์ให้เรียบร้อยแล้ว</small>
+                </label>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;padding-top:20px">
+                <input type="checkbox" name="pdpa" value="valid" {% if not cand or cand.pdpa == 'valid' %}checked{% endif %}>
+                <span>ผู้สมัครให้ความยินยอมตามกฎหมาย PDPA แล้ว</span>
+            </label>
+        </div>
+
+        <div class="rc-actions" style="margin-top:6px">
+            <button class="rc-btn rc-btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> บันทึกข้อมูลผู้สมัคร</button>
+            <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.profile', candidate_id=cand.id) if cand else url_for('recruit_bp.candidates') }}">ยกเลิก</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

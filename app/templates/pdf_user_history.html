@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>{{ _('oil.pdf_title') }} - {{ current_user.name }}</title>
+    <style>
+        /* Use system fonts available in browser */
+        body {
+            font-family: 'Sarabun', 'Tahoma', 'Leelawadee UI', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #000;
+        }
+
+        @page {
+            size: A4;
+            margin: 1cm;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 15px;
+        }
+
+        h2 {
+            margin: 0;
+            padding: 0;
+            font-size: 22px;
+            font-weight: bold;
+        }
+
+        h3 {
+            margin: 5px 0;
+            font-size: 16px;
+            color: #555;
+        }
+
+        .user-info {
+            margin-bottom: 20px;
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+
+        .user-info p {
+            margin: 0 0 5px 0;
+        }
+
+        .user-info strong {
+            width: 120px;
+            display: inline-block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th,
+        td {
+            border: 1px solid #000;
+            padding: 10px;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        th {
+            background-color: #f0f0f0 !important;
+            font-weight: bold;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        /* Hide elements during print if needed */
+        @media print {
+            .no-print {
+                display: none;
+            }
+        }
+
+        .toolbar {
+            text-align: right;
+            padding: 10px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+            margin-bottom: 20px;
+        }
+    </style>
+    <script>
+        window.onload = function () {
+            window.print();
+        }
+    </script>
+</head>
+
+<body>
+    <div class="toolbar no-print">
+        <button onclick="window.print()" style="padding: 5px 15px; cursor: pointer;">{{ _('oil.pdf_print') }}</button>
+        <button onclick="window.close()" style="padding: 5px 15px; cursor: pointer;">{{ _('oil.pdf_close') }}</button>
+    </div>
+
+    <div class="header">
+        <h2>{{ _('oil.pdf_title') }}</h2>
+    </div>
+
+    <div class="user-info">
+        <p><strong>{{ _('oil.pdf_name') }}:</strong> {{ current_user.name }}</p>
+        <p><strong>{{ _('oil.pdf_emp') }}:</strong> {{ current_user.employee_id }}</p>
+        <p><strong>{{ _('oil.pdf_printed') }}:</strong> {{ print_date }}</p>
+    </div>
+
+    <h3>{{ _('oil.pdf_list') }}</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 10%;" class="text-center">#</th>
+                <th style="width: 25%;">{{ _('oil.pdf_round') }}</th>
+                <th style="width: 30%;">{{ _('oil.pdf_when') }}</th>
+                <th style="width: 20%;">{{ _('oil.pdf_place') }}</th>
+                <th style="width: 15%;" class="text-center">{{ _('oil.pdf_qty') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if history %}
+            {% for item in history %}
+            <tr>
+                <td class="text-center">{{ loop.index }}</td>
+                <td>{{ item.period_month }}</td>
+                <td>{{ item.timestamp|thaidate(True) }}</td>
+                <td>{{ item.location_info or '—' }}</td>
+                <td class="text-center">{{ _('oil.bottles3') }}</td>
+            </tr>
+            {% endfor %}
+            {% else %}
+            <tr>
+                <td colspan="5" class="text-center" style="padding: 20px; color: #777;">{{ _('oil.pdf_empty') }}</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</body>
+
+</html>

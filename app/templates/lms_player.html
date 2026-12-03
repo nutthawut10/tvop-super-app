@@ -1,0 +1,2488 @@
+{% extends "base.html" %}
+{% block title %}{{ lesson.title }} - LMS{% endblock %}
+{% block head %}
+{% if lms_settings.ac_print_block == 'true' %}
+<style>
+@media print {
+    body * { display: none !important; }
+    body::after {
+        content: 'การพิมพ์หน้านี้ถูกบล็อก';
+        display: block;
+        font-size: 2rem;
+        text-align: center;
+        padding: 100px;
+        color: #999;
+    }
+}
+</style>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="lp-page">
+<div class="lp-wrap">
+
+    <div class="lp-topbar">
+        <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="cd-back"><i class="fas fa-arrow-left"></i> กลับหลักสูตร</a>
+        {% include "lms_user_nav.html" %}
+    </div>
+
+    <div class="lp-context">
+        <div class="lp-course-name">
+            <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}">{{ course.title }}</a>
+        </div>
+        <div class="lp-context-actions">
+            {% if current_user.is_authenticated and current_user.has_lms_access %}
+            <a href="{{ url_for('lms_bp.admin_lessons', course_id=course.id, edit=lesson.id) }}"
+               class="lp-admin-edit-btn" title="แก้ไขเนื้อหาบทเรียนนี้ในหน้าจัดการ LMS">
+                <i class="fas fa-pen"></i>
+                <span>แก้ไขเนื้อหา</span>
+            </a>
+            {% endif %}
+            <div class="fs-hb-status lp-hb-status">
+                <span class="fs-status-dot" id="heartbeatDot"></span>
+                <span id="heartbeatStatus">เชื่อมต่อแล้ว</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- DNS Block Alert -->
+    <div class="alert alert-warning alert-dismissible fade d-none lp-alert-dns" id="dnsBlockAlert" role="alert">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        <span>ตรวจพบการบล็อกการเชื่อมต่อ (DNS Blocked) กรุณาตรวจสอบ Pi-hole หรือ Ad-blocker ของคุณ</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Overlays -->
+    <div id="multiTabOverlay">
+        <div class="fs-overlay-icon danger"><i class="fas fa-exclamation-triangle"></i></div>
+        <div class="fs-overlay-title">ตรวจพบการเปิดหลายหน้าต่าง</div>
+        <p class="fs-overlay-desc">ระบบไม่อนุญาตให้เปิดเรียนเนื้อหาพร้อมกันหลายแท็บ
+            กรุณาปิดแท็บนี้และกลับไปเรียนที่หน้าต่างเดิม</p>
+        <button type="button" class="fs-btn fs-btn-primary" onclick="location.reload()">
+            <i class="fas fa-redo me-2"></i>รีโหลดหน้าใหม่
+        </button>
+    </div>
+    <div id="blurOverlay">
+        <div class="fs-overlay-icon warning"><i class="fas fa-eye-slash"></i></div>
+        <div class="fs-overlay-title">วิดีโอถูกหยุดชั่วคราว</div>
+        <p class="fs-overlay-desc">ระบบตรวจพบการสลับหน้าจอ วิดีโอได้ถูกหยุดชั่วคราวเพื่อความถูกต้องของการเรียน</p>
+        <button type="button" class="fs-btn fs-btn-primary" onclick="resumeFocus()">
+            <i class="fas fa-play me-2"></i>กลับเข้าสู่การเรียน
+        </button>
+    </div>
+
+
+
+    <!-- Idle Overlay -->
+    <div id="idleOverlay">
+        <div class="fs-overlay-icon warning"><i class="fas fa-moon"></i></div>
+        <div class="fs-overlay-title">คุณไม่ได้ขยับเมาส์มาสักพัก</div>
+        <p class="fs-overlay-desc">วิดีโอถูกหยุดชั่วคราว กรุณาขยับเมาส์หรือกดปุ่มเพื่อยืนยันว่าคุณยังดูอยู่</p>
+        <button type="button" class="fs-btn fs-btn-primary" onclick="resumeIdle()"><i class="fas fa-play me-2"></i>ดูต่อ</button>
+    </div>
+
+    <div id="devtoolsOverlay">
+        <div class="fs-overlay-icon danger"><i class="fas fa-code"></i></div>
+        <div class="fs-overlay-title">ตรวจพบ Developer Tools</div>
+        <p class="fs-overlay-desc">กรุณาปิด DevTools (F12) เพื่อกลับเข้าสู่การเรียน — วิดีโอถูกหยุดชั่วคราว</p>
+        <button type="button" class="fs-btn fs-btn-primary" id="devtoolsResumeBtn">
+            <i class="fas fa-redo me-2"></i>ตรวจสอบอีกครั้ง
+        </button>
+    </div>
+
+    <div class="row g-4">
+        <!-- Main Content -->
+        <div class="col-lg-8 col-xl-9 fs-anim">
+
+            {% if preview_only %}
+            <div class="fs-preview-banner" role="status">
+                <i class="fas fa-eye me-2"></i>
+                <strong>โหมดตัวอย่าง</strong> — เปิดลิงก์แล้วนับเวลาบนหน้าจอได้ แต่ไม่บันทึกความคืบหน้าจริง
+            </div>
+            {% endif %}
+
+            <!-- Video Player -->
+            {% set ctype = lesson.content_type or 'video' %}
+            {% if ctype == 'article' and lesson.article_body %}
+            <div class="fs-text-lesson-panel">
+                <div class="fs-article-body">{{ lesson.article_body|sanitize_lms_html }}</div>
+                {% if not preview_only %}
+                <button type="button" class="fs-btn fs-btn-primary mt-3" id="startTextLessonBtn"><i class="fas fa-play me-2"></i>เริ่มนับเวลาเรียน</button>
+                {% endif %}
+            </div>
+            {% elif ctype == 'document' and lesson.document_path %}
+            <div class="fs-text-lesson-panel">
+                <a href="{{ url_for('static', filename=lesson.document_path) }}" target="_blank" rel="noopener" class="fs-btn fs-btn-primary" id="openDocumentBtn"><i class="fas fa-file-pdf me-2"></i>เปิดเอกสาร</a>
+                {% if not preview_only %}
+                <p class="mt-3 mb-2 opacity-75">เปิดเอกสารแล้วระบบจะเริ่มนับเวลา หรือกดปุ่มด้านล่างเพื่อเริ่มจับเวลาเรียน</p>
+                <button type="button" class="fs-btn fs-btn-primary" id="startTextLessonBtn">
+                    <i class="fas fa-play me-2"></i>เริ่มนับเวลาเรียน
+                </button>
+                {% endif %}
+            </div>
+            {% elif ctype == 'link' and lesson.external_url %}
+            {% set lcfg = link_cfg or {} %}
+            {% set embed_hint = lcfg.get('embed_hint', 'unknown') %}
+            <div class="fs-link-lesson" id="linkLessonPanel" data-embed-hint="{{ embed_hint }}">
+                <div class="fs-link-launch" id="linkLaunchScreen">
+                    <div class="fs-link-hero">
+                        <div class="fs-link-icon"><i class="fas fa-book-reader"></i></div>
+                        <h3 class="fs-link-title">อ่านเนื้อหาภายนอก</h3>
+                        <p class="fs-link-lead" id="linkLessonLead">
+                            {% if lcfg.get('iframe_enabled', True) and embed_hint != 'unlikely' %}
+                            อ่านในหน้า LMS ได้เลย ระบบวัดเวลาขณะที่คุณอยู่หน้านี้
+                            {% elif embed_hint == 'unlikely' %}
+                            เว็บนี้อาจบล็อกการฝังในหน้า — แนะนำเปิดแท็บใหม่ ระบบยังนับเวลาให้อัตโนมัติ
+                            {% else %}
+                            เปิดเนื้อหาเพื่อเริ่มเรียน ระบบบันทึกการเปิดและวัดเวลาอ่าน
+                            {% endif %}
+                        </p>
+                        <div class="fs-link-host" id="linkLessonHost"></div>
+                        <div class="fs-link-badges" id="linkModeBadges">
+                            {% if lcfg.get('iframe_enabled', True) %}
+                            <span class="fs-link-badge"><i class="fas fa-window-maximize"></i> อ่านในหน้า</span>
+                            {% endif %}
+                            <span class="fs-link-badge"><i class="fas fa-external-link-alt"></i> แท็บใหม่</span>
+                            {% if lcfg.get('enabled', True) %}
+                            <span class="fs-link-badge is-track"><i class="fas fa-stopwatch"></i> วัดเวลาอ่าน</span>
+                            {% endif %}
+                        </div>
+                        {% set prefer_iframe = lcfg.get('iframe_enabled', True) and embed_hint != 'unlikely' %}
+                        {% if preview_only %}
+                        <div class="fs-link-actions">
+                            {% if prefer_iframe %}
+                            <button type="button" class="fs-btn fs-btn-primary" id="startLinkIframeBtn">
+                                <i class="fas fa-play me-2"></i>ลองอ่านในหน้า
+                            </button>
+                            <a href="{{ lesson.external_url }}" target="_blank" rel="noopener noreferrer" class="fs-btn fs-btn-ghost" id="openExternalLinkBtn">
+                                <i class="fas fa-external-link-alt me-2"></i><span id="openExternalLinkLabel">เปิดแท็บใหม่</span>
+                            </a>
+                            {% else %}
+                            <a href="{{ lesson.external_url }}" target="_blank" rel="noopener noreferrer" class="fs-btn fs-btn-primary" id="openExternalLinkBtn">
+                                <i class="fas fa-external-link-alt me-2"></i><span id="openExternalLinkLabel">เปิดอ่านในแท็บใหม่</span>
+                            </a>
+                            {% if lcfg.get('iframe_enabled', True) %}
+                            <button type="button" class="fs-btn fs-btn-ghost" id="startLinkIframeBtn">
+                                <i class="fas fa-window-maximize me-2"></i>ลองฝังในหน้า
+                            </button>
+                            {% endif %}
+                            {% endif %}
+                        </div>
+                        <p class="fs-link-note" id="linkLessonNote">โหมดตัวอย่าง: เปิดลิงก์แล้วนับเวลาบนหน้าจอได้ — ไม่บันทึกความคืบหน้าจริง{% if embed_hint == 'unlikely' %} · เว็บนี้บล็อกการฝัง iframe{% endif %}</p>
+                        {% else %}
+                        <div class="fs-link-actions">
+                            {% if prefer_iframe %}
+                            <button type="button" class="fs-btn fs-btn-primary" id="startLinkIframeBtn">
+                                <i class="fas fa-play me-2"></i><span>เริ่มอ่านในหน้านี้</span>
+                            </button>
+                            <button type="button" class="fs-btn fs-btn-ghost" id="openExternalLinkBtn">
+                                <i class="fas fa-external-link-alt me-2"></i><span id="openExternalLinkLabel">เปิดแท็บใหม่</span>
+                            </button>
+                            {% else %}
+                            <button type="button" class="fs-btn fs-btn-primary" id="openExternalLinkBtn">
+                                <i class="fas fa-external-link-alt me-2"></i><span id="openExternalLinkLabel">เปิดอ่านในแท็บใหม่</span>
+                            </button>
+                            {% if lcfg.get('iframe_enabled', True) %}
+                            <button type="button" class="fs-btn fs-btn-ghost" id="startLinkIframeBtn">
+                                <i class="fas fa-window-maximize me-2"></i>ลองฝังในหน้า
+                            </button>
+                            {% endif %}
+                            {% endif %}
+                        </div>
+                        <p class="fs-link-note" id="linkLessonNote">ระบบวัดการเปิดเนื้อหา + เวลาที่ใช้บนหน้า LMS — ไม่สามารถยืนยันว่าอ่านครบทุกบรรทัด</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="fs-link-reader d-none" id="linkReaderShell">
+                    <div class="fs-link-reader-bar">
+                        <div class="fs-link-reader-meta">
+                            <span class="fs-link-pill" id="linkPresencePill"><i class="fas fa-eye"></i> <span id="linkPresenceLabel">กำลังอ่าน</span></span>
+                            <span class="fs-link-pill is-time" id="linkReaderTimePill"><i class="fas fa-clock"></i> <span id="linkReaderTime">0:00</span></span>
+                            <span class="fs-link-host fs-link-host-inline" id="linkReaderHost"></span>
+                        </div>
+                        <div class="fs-link-reader-actions">
+                            <button type="button" class="fs-link-tool-btn" id="linkReloadIframeBtn" title="โหลดใหม่"><i class="fas fa-sync-alt"></i></button>
+                            <button type="button" class="fs-link-tool-btn" id="linkSwitchTabBtn" title="สลับไปแท็บใหม่"><i class="fas fa-external-link-alt"></i> แท็บใหม่</button>
+                        </div>
+                    </div>
+                    <div class="fs-link-iframe-wrap" id="linkIframeWrap">
+                        {# No sandbox: many academy sites blank out inside sandboxed iframes #}
+                        <iframe id="linkReaderFrame" title="เนื้อหาภายนอก"
+                            referrerpolicy="no-referrer-when-downgrade"
+                            allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+                        <div class="fs-link-iframe-overlay" id="linkIframeLoading">
+                            <i class="fas fa-circle-notch fa-spin"></i>
+                            <span>กำลังโหลดเนื้อหา...</span>
+                            <small class="fs-link-loading-hint">ถ้าไม่ขึ้นภายในไม่กี่วินาที ระบบจะสลับไปแท็บใหม่อัตโนมัติ</small>
+                        </div>
+                        <div class="fs-link-iframe-soft d-none" id="linkIframeSoftHint">
+                            <span>ไม่เห็นเนื้อหาในกรอบ?</span>
+                            <button type="button" class="fs-btn fs-btn-primary fs-btn-sm" id="linkSoftTabBtn">
+                                <i class="fas fa-external-link-alt me-1"></i>เปิดแท็บใหม่
+                            </button>
+                        </div>
+                        <div class="fs-link-iframe-overlay is-fallback d-none" id="linkIframeFallback">
+                            <i class="fas fa-shield-alt"></i>
+                            <strong id="linkFallbackTitle">เว็บนี้ไม่ให้ฝังในหน้า LMS</strong>
+                            <p id="linkFallbackText">ไซต์อย่าง Google Sites บล็อก iframe — เปิดแท็บใหม่เพื่ออ่านได้ปกติ ระบบยังวัดเวลาให้อ่าน</p>
+                            <button type="button" class="fs-btn fs-btn-primary" id="linkFallbackTabBtn">
+                                <i class="fas fa-external-link-alt me-2"></i>เปิดแท็บใหม่เลย
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fs-link-tab-active d-none" id="linkTabActivePanel">
+                    <div class="fs-link-tab-card">
+                        <div class="fs-link-icon"><i class="fas fa-external-link-alt"></i></div>
+                        <h3 class="fs-link-title">กำลังอ่านในแท็บใหม่</h3>
+                        <p class="fs-link-lead" id="linkTabActiveLead">เปิดเนื้อหาแล้ว — กลับมาที่หน้านี้ได้ทุกเมื่อ ระบบนับเวลาตามการตั้งค่า</p>
+                        <div class="fs-link-live" id="linkTabLive">
+                            <span class="fs-link-live-dot"></span>
+                            <span id="linkTabLiveLabel">กำลังนับเวลา</span>
+                            <strong id="linkTabLiveTime">0:00</strong>
+                        </div>
+                        <div class="fs-link-actions">
+                            <button type="button" class="fs-btn fs-btn-primary" id="linkReopenTabBtn">
+                                <i class="fas fa-external-link-alt me-2"></i>เปิดอีกครั้ง
+                            </button>
+                            {% if lcfg.get('iframe_enabled', True) %}
+                            <button type="button" class="fs-btn fs-btn-ghost" id="linkTryIframeBtn">
+                                <i class="fas fa-window-maximize me-2"></i>ลองอ่านในหน้า
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                {% if not preview_only %}
+                <ol class="fs-link-steps" id="linkStepsList">
+                    <li class="fs-link-step" id="linkStepOpen">
+                        <span class="fs-link-step-num">1</span>
+                        <div>
+                            <strong>เปิดเนื้อหา</strong>
+                            <span class="fs-link-step-meta" id="linkStepOpenMeta">ยังไม่ได้เปิด</span>
+                        </div>
+                    </li>
+                    <li class="fs-link-step" id="linkStepTime">
+                        <span class="fs-link-step-num">2</span>
+                        <div>
+                            <strong>ใช้เวลาอ่าน</strong>
+                            <span class="fs-link-step-meta" id="linkStepTimeMeta">0:00 / 0:00</span>
+                            <div class="fs-link-mini-bar"><span id="linkMiniBar"></span></div>
+                        </div>
+                    </li>
+                    <li class="fs-link-step" id="linkStepDone">
+                        <span class="fs-link-step-num">3</span>
+                        <div>
+                            <strong>จบบทเรียน</strong>
+                            <span class="fs-link-step-meta" id="linkStepDoneMeta">รอครบเงื่อนไข</span>
+                        </div>
+                    </li>
+                </ol>
+                {% endif %}
+            </div>
+            {% elif ctype == 'checklist' and lesson.checklist_json %}
+            <div class="fs-text-lesson-panel" id="lessonChecklist" data-checklist="{{ lesson.checklist_json|from_json|tojson }}">
+                <p class="mb-2">ทำรายการให้ครบ:</p>
+                <ul class="list-unstyled" id="checklistItems"></ul>
+                <button type="button" class="fs-btn fs-btn-primary mt-2" id="checklistDoneBtn" disabled>ยืนยันครบแล้ว</button>
+            </div>
+            {% else %}
+            <div class="fs-video-wrap" id="videoContainer">
+                {% if has_video %}
+
+                {% if video_info.video_type == 'youtube' and youtube_id %}
+                <div class="fs-iframe-box" id="ytPlayerWrap" style="position: relative;">
+                    <div class="fs-video-loading" id="ytLoading">
+                        <i class="fas fa-circle-notch fa-spin fa-lg"></i>
+                        <span>กำลังโหลดวิดีโอ YouTube...</span>
+                    </div>
+                    <div id="ytPlayerDiv" data-yt-id="{{ youtube_id }}"></div>
+                    {% if lms_settings.ac_watermark == 'true' %}
+                    <div class="fs-watermark" id="videoWatermark"></div>
+                    {% endif %}
+                </div>
+
+                {% elif video_info.video_type == 'youtube' %}
+                <div class="fs-text-lesson-panel">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <h4 class="mb-2">ไม่สามารถโหลดวิดีโอ YouTube</h4>
+                    <p class="mb-3 opacity-75">ตรวจสอบลิงก์วิดีโอในระบบ Admin หรือเริ่มนับเวลาจากเนื้อหาด้านล่าง</p>
+                    {% if not preview_only %}
+                    <button type="button" class="fs-btn fs-btn-primary" id="startTextLessonBtn">
+                        <i class="fas fa-play me-2"></i>เริ่มเรียน
+                    </button>
+                    {% endif %}
+                </div>
+
+                {% elif video_info.video_type == 'direct' and direct_stream_url %}
+                <video id="html5Player" class="fs-html5-video" controls preload="auto" playsinline
+                    controlslist="nodownload noplaybackrate" disablepictureinpicture oncontextmenu="return false;">
+                    <source src="{{ direct_stream_url }}" type="video/mp4">
+                    <p>กรุณาเปิดใช้งาน JavaScript</p>
+                </video>
+                {% if lms_settings.ac_watermark == 'true' %}
+                <div class="fs-watermark" id="videoWatermark"></div>
+                {% endif %}
+
+                {% elif video_info.video_type == 'direct' %}
+                <div class="fs-text-lesson-panel">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <h4 class="mb-2">ไม่สามารถโหลดวิดีโอ MP4</h4>
+                    <p class="mb-0 opacity-75">ตรวจสอบไฟล์วิดีโอในระบบ Admin</p>
+                </div>
+
+                {% elif video_info.is_iframe %}
+                <div class="fs-iframe-box" id="iframePlayerBox" style="position:relative;"
+                    data-canva="{{ '1' if video_info.is_canva else '0' }}">
+                    <div class="fs-video-loading" id="iframeLoading">
+                        <i class="fas fa-circle-notch fa-spin fa-lg"></i>
+                        <span>กำลังโหลดวิดีโอ{% if video_info.is_canva %} Canva{% endif %}...</span>
+                    </div>
+                    {# Canva official video embed uses /watch?embed + allow=fullscreen #}
+                    <iframe id="embedPlayer"
+                        src="{{ video_info.iframe_src or video_info.embed_url }}"
+                        allowfullscreen="allowfullscreen"
+                        allow="fullscreen; autoplay; encrypted-media"
+                        loading="eager"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        title="{{ lesson.title }}"></iframe>
+                    {% if video_info.is_sharepoint_family %}
+                    <div class="fs-sp-overlay" id="spStartOverlay">
+                        <span class="fs-sp-badge"><i class="fab fa-microsoft"></i> {{ video_info.platform }}</span>
+                        <i class="fas fa-play-circle main-icon"></i>
+                        <div class="fs-sp-title">คลิกเพื่อเริ่มเรียน</div>
+                        <div class="fs-sp-sub">วิดีโอจาก {{ video_info.platform }} — ต้องลงชื่อเข้าใช้ Microsoft 365 ขององค์กร (ถ้ายังไม่ได้ login)</div>
+                    </div>
+                    {% elif video_info.is_canva %}
+                    {# Soft chip — do NOT cover the Canva player (opaque overlay was blocking playback) #}
+                    <button type="button" class="fs-canva-start-chip" id="spStartOverlay" title="เริ่มนับเวลาเรียน">
+                        <i class="fas fa-play"></i>
+                        <span>เริ่มนับเวลาเรียน</span>
+                    </button>
+                    {% endif %}
+                    {% if lms_settings.ac_watermark == 'true' %}
+                    <div class="fs-watermark" id="videoWatermark"></div>
+                    {% endif %}
+                </div>
+
+                {% else %}
+                <div class="fs-iframe-box">
+                    <iframe id="embedPlayer" src="{{ video_info.embed_url }}" allowfullscreen
+                        allow="autoplay; encrypted-media; fullscreen"></iframe>
+                </div>
+                {% endif %}
+
+                {% else %}
+                <div class="fs-text-lesson-panel" id="textLessonPanel">
+                    <i class="fas fa-book-open"></i>
+                    <h4 class="mb-2">บทเรียนแบบอ่านเนื้อหา</h4>
+                    <p class="mb-3 opacity-75">ไม่มีวิดีโอ — กดปุ่มด้านล่างเพื่อเริ่มนับเวลาเรียน</p>
+                    {% if not preview_only %}
+                    <button type="button" class="fs-btn fs-btn-primary" id="startTextLessonBtn">
+                        <i class="fas fa-play me-2"></i>เริ่มเรียน
+                    </button>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <button class="fs-expand-btn" id="fsExpandBtn" onclick="toggleVideoFullscreen()" title="ขยาย/ย่อหน้าจอ">
+                    <i class="fas fa-expand" id="fsExpandIcon"></i>
+                </button>
+            </div>
+            {% endif %}
+
+            {% if has_video and video_info.is_sharepoint_family and lesson.video_url %}
+            <div class="fs-sp-hint">
+                <i class="fas fa-info-circle mt-1"></i>
+                <div>
+                    <strong>วิดีโอ {{ video_info.platform }}</strong> — หากวิดีโอไม่แสดง ให้ตรวจสอบว่าลงชื่อเข้า Microsoft 365 แล้ว และมีสิทธิ์เข้าถึงไฟล์นี้
+                    {% if video_info.original_url %}
+                    · <a href="{{ video_info.original_url }}" target="_blank" rel="noopener" class="fs-open-external"><i class="fas fa-external-link-alt"></i> เปิดใน {{ video_info.platform }}</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% elif has_video and video_info.is_canva and lesson.video_url %}
+            <div class="fs-sp-hint">
+                <i class="fas fa-info-circle mt-1"></i>
+                <div>
+                    <strong>วิดีโอ Canva</strong> — ฝังด้วย <code>watch?embed</code> กดเล่นในหน้าต่างด้านบนได้เลย
+                    · เวลาเรียนซิงค์กับความยาวคลิปจริง · นับเมื่อกดเล่น · สลับแท็บจะหยุดนับ
+                    {% if video_info.original_url %}
+                    · <a href="{{ video_info.original_url }}" target="_blank" rel="noopener" class="fs-open-external"><i class="fas fa-external-link-alt"></i> เปิดใน Canva</a>
+                    {% endif %}
+                    {% if video_info.iframe_src %}
+                    · <a href="{{ video_info.iframe_src }}" target="_blank" rel="noopener" class="fs-open-external"><i class="fas fa-external-link-alt"></i> เปิดโหมด embed</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Lesson Info & Progress -->
+            <div class="fs-card fs-anim-d1">
+                <div class="lp-progress-head">
+                    <div class="min-width-0 flex-grow-1">
+                        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                            {% if video_info.valid and video_info.video_type == 'youtube' %}
+                            <span class="fs-tag fs-tag-yt"><i class="fab fa-youtube"></i> YouTube</span>
+                            {% endif %}
+                            {% if video_info.valid and video_info.is_canva %}
+                            <span class="lms-canva-badge" title="วิดีโอ Canva">
+                                <span class="lms-canva-badge__mark" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none">
+                                        <path d="M15 5.4a7 7 0 1 0 0 13.2" stroke="#7a6a9c" stroke-width="2.6" stroke-linecap="round"/>
+                                    </svg>
+                                </span>
+                                <span class="lms-canva-badge__text">Canva</span>
+                            </span>
+                            {% endif %}
+                            {% if video_info.valid and video_info.is_sharepoint_family %}
+                            <span class="fs-tag fs-tag-ms"><i class="fab fa-microsoft"></i> {{ video_info.platform }}</span>
+                            {% endif %}
+                            <span class="fs-tag fs-tag-purple"><i class="fas fa-clock"></i> <span id="lessonDurationMin">{{ lesson.display_duration_label }}</span></span>
+                            {% if video_info.valid and video_info.is_canva %}
+                            <span class="fs-tag fs-tag-green">เรียนจบเมื่อดูครบความยาวคลิป</span>
+                            {% else %}
+                            <span class="fs-tag fs-tag-green">เรียนจบที่ <span id="autoCompleteThreshold">{{ lms_settings.auto_complete_percent }}</span>%</span>
+                            {% endif %}
+                            {% if lms_settings.verify_enabled == 'true' and not preview_only %}
+                            <span class="fs-tag fs-tag-verify" id="verifyStatusTag" title="ระบบจะถามคำถามสั้นๆ ระหว่างเรียน">
+                                <i class="fas fa-shield-alt"></i> ตรวจสอบตัวตน
+                            </span>
+                            {% endif %}
+                        </div>
+                        <h1 class="fs-lesson-title">{{ lesson.title }}</h1>
+                        <p class="fs-watch-info mb-0">
+                            เรียนแล้ว <strong id="watchedTime">0:00</strong>
+                            จากเป้าหมาย <strong id="requiredTime">0:00</strong>
+                            {% if has_video and video_info.video_type in ('youtube', 'direct', 'canva') %}
+                            <span class="lp-clip-progress">
+                                · ตำแหน่งในคลิป <strong id="clipPosition">0:00</strong> / <strong id="clipDuration">0:00</strong>
+                            </span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="lp-progress-pct position-relative">
+                        <div id="completeArea">
+                            {% if progress and progress.status == 'completed' %}
+                            <div class="fs-pct done">100%</div>
+                            <div class="fs-pct-label"><i class="fas fa-check-circle me-1"></i> จบบทเรียนแล้ว</div>
+                            {% elif preview_only %}
+                            <div class="fs-pct text-muted">—</div>
+                            {% else %}
+                            <div class="fs-pct" id="watchPercentText">0%</div>
+                            {% endif %}
+                        </div>
+                        <div id="saveIndicator" class="fs-save-ind position-absolute" style="bottom:-18px;right:0;white-space:nowrap;">
+                            <i class="fas fa-cloud-upload-alt me-1"></i> บันทึกแล้ว
+                        </div>
+                    </div>
+                </div>
+                <div class="fs-progress-track">
+                    <div class="fs-progress-fill" id="watchProgressBar"></div>
+                </div>
+                {% if lesson.description %}
+                <hr class="fs-desc-divider">
+                <p class="fs-lesson-desc">{{ lesson.description }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4 col-xl-3 fs-anim fs-anim-d2">
+            <div class="fs-card fs-sidebar">
+                <div class="fs-sidebar-head">
+                    <div class="fs-sidebar-title">บทเรียนในหลักสูตร</div>
+                    <div class="fs-sidebar-sub">{{ all_lessons|length }} บทเรียนทั้งหมด</div>
+                </div>
+                <div class="fs-sidebar-scroll" role="list">
+                    {% for l in all_lessons %}
+                    {% set is_completed = lesson_fully_complete.get(l.id, false) if lesson_fully_complete is defined else (lesson_progresses.get(l.id) and lesson_progresses[l.id].status == 'completed') %}
+                    {% set is_locked = lesson_locked.get(l.id, false) if lesson_locked is defined else false %}
+                    {% if is_locked and not is_completed %}
+                    <span class="fs-lesson-item {% if l.id == lesson.id %}active{% endif %} locked"
+                        role="listitem" aria-disabled="true" title="กรุณาเรียนบทเรียนก่อนหน้าให้เสร็จก่อน">
+                    {% else %}
+                    <a href="{{ url_for('lms_bp.lesson_player', lesson_id=l.id) }}"
+                        class="fs-lesson-item {% if l.id == lesson.id %}active{% endif %} {% if is_completed %}completed{% endif %}"
+                        role="listitem">
+                    {% endif %}
+                        <div class="fs-lesson-index" aria-hidden="true">{{ '%02d'|format(loop.index) }}</div>
+                        <div class="fs-lesson-num {% if l.display_thumbnail_url %}has-thumb{% endif %}">
+                            {% if l.display_thumbnail_url %}
+                            <img loading="lazy" decoding="async" src="{{ l.display_thumbnail_url|lms_media_url }}" alt="" class="fs-lesson-thumb">
+                            {% endif %}
+                            {% if is_completed %}
+                            <i class="fas fa-check"></i>
+                            {% elif is_locked and not is_completed %}
+                            <i class="fas fa-lock" style="font-size:.72em;"></i>
+                            {% elif l.id == lesson.id %}
+                            <i class="fas fa-play" style="font-size:.72em;margin-left:2px;"></i>
+                            {% elif not l.display_thumbnail_url %}<i class="fas fa-book-open" style="font-size:.7em;opacity:.5;"></i>{% endif %}
+                        </div>
+                        <div style="flex:1;min-width:0;">
+                            <div class="fs-lesson-name text-truncate"><span class="fs-lesson-no">{{ loop.index }}.</span> {{ l.title }}</div>
+                            <div class="fs-lesson-dur"><i class="far fa-clock"></i> {{ l.display_duration_label }}</div>
+                        </div>
+                    {% if is_locked and not is_completed %}</span>{% else %}</a>{% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- Verification Modal (Math Popup) -->
+<div class="modal fade fs-modal fs-verify-modal" id="verificationModal" data-bs-backdrop="static" data-bs-keyboard="false"
+    tabindex="-1" aria-labelledby="verifyModalTitle">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content fv-card">
+            <div class="fv-header">
+                <div class="fv-timer" aria-hidden="true">
+                    <svg class="fv-timer-ring" viewBox="0 0 120 120">
+                        <circle class="fv-timer-track" cx="60" cy="60" r="52"></circle>
+                        <circle class="fv-timer-progress" id="verifyRing" cx="60" cy="60" r="52"></circle>
+                    </svg>
+                    <div class="fv-timer-inner">
+                        <span id="verifyCountdown" class="fv-timer-num">60</span>
+                        <span class="fv-timer-unit">วินาที</span>
+                    </div>
+                </div>
+                <div class="fv-header-text">
+                    <span class="fv-badge"><i class="fas fa-shield-alt me-1"></i> ตรวจสอบการเข้าเรียน</span>
+                    <h3 class="fv-title" id="verifyModalTitle">ยืนยันว่าคุณยังอยู่หน้าจอ</h3>
+                    <p class="fv-sub mb-0">
+                        รอบ <strong id="verifyRoundLabel">1</strong> จาก <strong id="verifyRoundTotal">{{ lms_settings.verify_rounds }}</strong>
+                    </p>
+                </div>
+            </div>
+            <div class="modal-body fv-body">
+                <p class="fv-hint">ตอบคำถามคณิตศาสตร์ง่ายๆ เพื่อยืนยันว่าคุณกำลังเรียนอยู่</p>
+                <div class="fv-math-panel">
+                    <div class="fv-math-label">คำถาม</div>
+                    <div class="fv-math-q" id="mathQuestion" aria-live="polite"></div>
+                    <label class="fv-math-label" for="mathAnswer">คำตอบของคุณ</label>
+                    <input type="number" id="mathAnswer" class="fv-math-input" placeholder="พิมพ์ตัวเลข"
+                        inputmode="numeric" autocomplete="off" aria-label="คำตอบ">
+                </div>
+                <div class="fv-error d-none" id="mathError" role="alert">
+                    <i class="fas fa-times-circle"></i>
+                    <span>คำตอบไม่ถูกต้อง ลองอีกครั้ง</span>
+                </div>
+                <button type="button" class="fv-submit" onclick="confirmPresence()">
+                    <i class="fas fa-check-circle"></i>
+                    <span>ยืนยันคำตอบ</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Certificate Modal -->
+<div class="modal fade fs-modal" id="certModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center">
+            <div class="modal-body lp-cert-body text-center">
+                <div class="lp-cert-emoji">🏆</div>
+                <h2 class="fw-bold mb-2 lp-cert-title">จบบทเรียนแล้ว!</h2>
+                <p id="certModalText" class="lp-cert-text mb-4">
+                    คุณเรียนจบบทเรียนนี้ในหลักสูตร <strong>{{ course.title }}</strong>
+                </p>
+                <a href="#" id="certLink" class="fs-btn fs-btn-success px-5 lp-cert-link" target="_blank">
+                    <i class="fas fa-award me-2"></i> รับใบ Certificate
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Config Data -->
+<div id="lmsConfig" style="display:none;" data-verify-enabled="{{ lms_settings.verify_enabled }}"
+    data-verify-rounds="{{ lms_settings.verify_rounds }}" data-verify-min="{{ lms_settings.verify_interval_min }}"
+    data-verify-max="{{ lms_settings.verify_interval_max }}" data-verify-timeout="{{ lms_settings.verify_timeout }}"
+    data-auto-pct="{{ lms_settings.auto_complete_percent }}" data-duration="{{ effective_duration }}"
+    data-duration-seconds="{{ duration_seconds }}"
+    data-required-watch="{{ required_watch_seconds }}"
+    data-last-pos="{% if progress %}{{ progress.last_position or 0 }}{% else %}0{% endif %}"
+    data-max-pos="{% if progress %}{{ progress.max_position or 0 }}{% else %}0{% endif %}"
+    data-status="{% if progress %}{{ progress.status }}{% else %}preview{% endif %}"
+    data-watch-seconds="{% if progress %}{{ progress.watch_seconds or 0 }}{% else %}0{% endif %}"
+    data-preview-only="{{ 'true' if preview_only else 'false' }}"
+    data-has-video="{{ 'true' if has_video else 'false' }}"
+    data-lesson-id="{{ lesson.id }}" data-course-id="{{ lesson.course_id }}" data-video-type="{{ video_info.video_type }}" data-session-token="{{ session_token }}"
+    data-heartbeat-url="{{ url_for('lms_bp.video_heartbeat') }}"
+    data-ac-event-url="{{ url_for('lms_bp.api_anticheat_event') }}"
+    data-save-url="{{ url_for('lms_bp.update_progress', lesson_id=lesson.id) }}"
+    data-sync-duration-url="{{ url_for('lms_bp.sync_lesson_duration', lesson_id=lesson.id) }}"
+    data-stream-token-url="{{ url_for('lms_bp.lesson_stream_token_refresh', lesson_id=lesson.id) }}"
+    data-ac-tab-switch="{{ lms_settings.ac_tab_switch }}" data-ac-multi-tab="{{ lms_settings.ac_multi_tab }}"
+    data-ac-idle-detection="{{ lms_settings.ac_idle_detection }}"
+    data-ac-idle-timeout="{{ lms_settings.ac_idle_timeout }}"
+    data-ac-anti-skip="{{ lms_settings.ac_anti_skip }}"
+    data-ac-rate-lock="{{ lms_settings.ac_rate_lock }}" data-ac-devtools-block="{{ lms_settings.ac_devtools_block }}"
+    data-ac-context-block="{{ lms_settings.ac_context_block }}"
+    data-ac-clipboard-block="{{ lms_settings.ac_clipboard_block }}"
+    data-ac-print-block="{{ lms_settings.ac_print_block }}" data-ac-pip-block="{{ lms_settings.ac_pip_block }}"
+    data-ac-watermark="{{ lms_settings.ac_watermark }}"
+    data-content-type="{{ ctype }}"
+    data-link-url="{{ (lesson.external_url or '')|e }}"
+    data-link-opened="{% if progress and progress.link_opened_at %}true{% else %}false{% endif %}"
+    data-link-track="{{ 'true' if link_cfg and link_cfg.enabled else 'false' }}"
+    data-link-require-open="{{ 'true' if link_cfg and link_cfg.require_open else 'false' }}"
+    data-link-count-away="{{ 'true' if link_cfg and link_cfg.count_while_away else 'false' }}"
+    data-link-iframe="{{ 'true' if link_cfg and link_cfg.iframe_enabled else 'false' }}"
+    data-link-iframe-fallback="{{ 'true' if link_cfg and link_cfg.iframe_auto_fallback else 'false' }}"
+    data-link-require-presence="{{ 'true' if link_cfg and link_cfg.require_presence else 'false' }}"
+    data-link-idle-pause="{{ (link_cfg.idle_pause_seconds if link_cfg else 90) }}"
+    data-link-embed-hint="{{ (link_cfg.embed_hint if link_cfg else 'unknown') }}"
+    data-link-open-url="{{ url_for('lms_bp.mark_link_open', lesson_id=lesson.id) }}"
+    data-link-embed-probe-url="{{ url_for('lms_bp.link_embed_probe', lesson_id=lesson.id) }}"
+    data-cert-url-base="{{ cert_url_base }}">
+</div>
+
+<script>
+    // ── Fullscreen Toggle (global, before IIFE) ──
+    let _isVideoFS = false;
+    function toggleVideoFullscreen() {
+        const container = document.getElementById('videoContainer');
+        const icon = document.getElementById('fsExpandIcon');
+        if (!container) return;
+
+        if (!_isVideoFS) {
+            // Enter fullscreen via Fullscreen API on the container
+            const reqFS = container.requestFullscreen || container.webkitRequestFullscreen || container.msRequestFullscreen;
+            if (reqFS) {
+                reqFS.call(container).catch(() => {
+                    // Fallback: CSS-only fullscreen
+                    container.classList.add('is-fullscreen');
+                    _isVideoFS = true;
+                    if (icon) { icon.className = 'fas fa-compress'; }
+                });
+            } else {
+                // No API: CSS fallback
+                container.classList.add('is-fullscreen');
+                _isVideoFS = true;
+                if (icon) { icon.className = 'fas fa-compress'; }
+            }
+        } else {
+            // Exit fullscreen
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                (document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen).call(document);
+            } else {
+                container.classList.remove('is-fullscreen');
+                _isVideoFS = false;
+                if (icon) { icon.className = 'fas fa-expand'; }
+            }
+        }
+    }
+
+    // Sync state when user exits via ESC or browser controls
+    document.addEventListener('fullscreenchange', function () {
+        const container = document.getElementById('videoContainer');
+        const icon = document.getElementById('fsExpandIcon');
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (container) container.classList.remove('is-fullscreen');
+            if (icon) icon.className = 'fas fa-expand';
+            _isVideoFS = false;
+        } else {
+            if (container) container.classList.add('is-fullscreen');
+            if (icon) icon.className = 'fas fa-compress';
+            _isVideoFS = true;
+        }
+    });
+
+    (function () {
+        'use strict';
+
+        // ── 1. Config & State ──
+        const cfg = document.getElementById('lmsConfig').dataset;
+        const _b = (v) => String(v).toLowerCase() === 'true';
+        const S = {
+            verifyEnabled: _b(cfg.verifyEnabled),
+            verifyRounds: parseInt(cfg.verifyRounds) || 3,
+            verifyMin: parseInt(cfg.verifyMin) || 8,
+            verifyMax: parseInt(cfg.verifyMax) || 15,
+            verifyTimeout: parseInt(cfg.verifyTimeout) || 60,
+            autoPct: parseInt(cfg.autoPct) || 70,
+            durSec: Math.max(parseInt(cfg.durationSeconds) || (parseInt(cfg.duration) || 1) * 60, 1),
+            requiredWatch: parseInt(cfg.requiredWatch) || 0,
+            lessonId: parseInt(cfg.lessonId),
+            courseId: parseInt(cfg.courseId) || 0,
+            vType: cfg.videoType || 'sharepoint',
+            token: cfg.sessionToken,
+            hbUrl: cfg.heartbeatUrl,
+            acEventUrl: cfg.acEventUrl || '',
+            saveUrl: cfg.saveUrl,
+            syncDurationUrl: cfg.syncDurationUrl || '',
+            streamTokenUrl: cfg.streamTokenUrl || '',
+            lastPos: parseInt(cfg.lastPos) || 0,
+            maxPos: parseInt(cfg.maxPos) || 0,
+            watchSec: parseInt(cfg.watchSeconds) || 0,
+            status: cfg.status,
+            done: cfg.status === 'completed',
+            hasVideo: _b(cfg.hasVideo),
+            acTabSwitch: _b(cfg.acTabSwitch),
+            acMultiTab: _b(cfg.acMultiTab),
+            acIdleDetection: _b(cfg.acIdleDetection),
+            acIdleTimeout: Math.max(1, parseInt(cfg.acIdleTimeout) || 5),
+            acAntiSkip: _b(cfg.acAntiSkip),
+            acRateLock: _b(cfg.acRateLock),
+            acDevtoolsBlock: _b(cfg.acDevtoolsBlock),
+            acContextBlock: _b(cfg.acContextBlock),
+            acClipboardBlock: _b(cfg.acClipboardBlock),
+            acPrintBlock: _b(cfg.acPrintBlock),
+            acPipBlock: _b(cfg.acPipBlock),
+            acWatermark: _b(cfg.acWatermark),
+            previewOnly: _b(cfg.previewOnly),
+            isLink: (cfg.contentType || '') === 'link',
+            linkUrl: cfg.linkUrl || '',
+            linkOpened: _b(cfg.linkOpened),
+            linkTrack: _b(cfg.linkTrack),
+            linkRequireOpen: _b(cfg.linkRequireOpen),
+            linkCountAway: _b(cfg.linkCountAway),
+            linkIframeEnabled: _b(cfg.linkIframe),
+            linkIframeFallback: _b(cfg.linkIframeFallback),
+            linkRequirePresence: _b(cfg.linkRequirePresence),
+            linkIdlePause: Math.max(30, parseInt(cfg.linkIdlePause) || 90),
+            linkEmbedHint: (cfg.linkEmbedHint || 'unknown').toLowerCase(),
+            linkOpenUrl: cfg.linkOpenUrl || '',
+            linkEmbedProbeUrl: cfg.linkEmbedProbeUrl || '',
+            linkMode: null,
+            linkIdle: false,
+            linkLastActivity: Date.now()
+        };
+        const serverWatchSec = parseInt(cfg.watchSeconds) || 0;
+        if (!S.isLink && S.vType === 'canva' && S.durSec > 0) {
+            S.requiredWatch = S.durSec;
+        } else if (!S.isLink && !S.requiredWatch) {
+            S.requiredWatch = Math.floor(S.durSec * S.autoPct / 100);
+        }
+        const isIframe = S.hasVideo && (S.vType === 'sharepoint' || S.vType === 'google_drive' || S.vType === 'canva');
+        const usePositionWatch = S.hasVideo && (S.vType === 'youtube' || S.vType === 'direct');
+        const LSK = 'lmsp_' + S.lessonId;
+        const LS_RECOVERY_GRACE = 30;
+
+        // Define early — link UI init must not run before this (TDZ / ReferenceError)
+        const fmt = (s) => {
+            s = Math.max(0, Math.floor(s));
+            const h = Math.floor(s / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            const sec = s % 60;
+            if (h > 0) {
+                return h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+            }
+            return m + ':' + String(sec).padStart(2, '0');
+        };
+
+        let ui = {
+            playing: false,
+            focused: !document.hidden && document.hasFocus(),
+            canvaIframeFocus: false,
+            lastTick: Date.now(),
+            vRound: 0,
+            vTimer: null,
+            vScheduleTimer: null,
+            vLeft: 0,
+            vAns: 0,
+            hbBusy: false,
+            verifyInitDone: false,
+            verifyModal: null,
+            _verifyHiddenBlur: false,
+            _verifyHiddenIdle: false,
+        };
+        let completing = false;
+
+        // SharePoint / iframe: loading + start overlay
+        const embedIframe = document.getElementById('embedPlayer');
+        const iframeLoading = document.getElementById('iframeLoading');
+        const spOverlay = document.getElementById('spStartOverlay');
+
+        const _iframeBox = document.getElementById('iframePlayerBox');
+        const isCanvaPlayer = S.vType === 'canva' || !!( _iframeBox && _iframeBox.dataset && _iframeBox.dataset.canva === '1');
+
+        function startIframeLearning(opts) {
+            opts = opts || {};
+            if (S.done || ui.playing) return;
+            ui.playing = true;
+            ui.lastTick = Date.now();
+            if (spOverlay) {
+                spOverlay.classList.add('hidden');
+                spOverlay.classList.add('is-started');
+            }
+            if (!opts.silent) showToast('เริ่มนับเวลาเรียนแล้ว');
+            onLearningActive();
+        }
+
+        if (embedIframe) {
+            embedIframe.addEventListener('load', () => {
+                if (iframeLoading) iframeLoading.classList.add('hidden');
+            });
+            setTimeout(() => {
+                if (iframeLoading) iframeLoading.classList.add('hidden');
+            }, 4000);
+        }
+        if (isCanvaPlayer) {
+            window.addEventListener('blur', () => {
+                if (document.hidden || S.done || S.previewOnly) return;
+                setTimeout(() => {
+                    if (document.hidden) return;
+                    const ae = document.activeElement;
+                    if (ae && (ae.id === 'embedPlayer' || (ae.tagName === 'IFRAME' && ae.closest('#iframePlayerBox')))) {
+                        if (!ui.playing) startIframeLearning({ silent: true });
+                        ui.canvaIframeFocus = true;
+                        ui.focused = true;
+                    }
+                }, 0);
+            });
+        }
+        if (spOverlay) {
+            spOverlay.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                startIframeLearning();
+            });
+        } else if (isIframe && S.hasVideo) {
+            const vc = document.getElementById('videoContainer');
+            if (vc) {
+                vc.addEventListener('click', () => {
+                    if (!S.done && !ui.playing) startIframeLearning();
+                });
+            }
+        }
+
+        const startTextBtn = document.getElementById('startTextLessonBtn');
+        if (!S.hasVideo && !S.isLink && startTextBtn) {
+            startTextBtn.addEventListener('click', () => {
+                if (S.done || S.previewOnly) return;
+                ui.playing = true;
+                ui.lastTick = Date.now();
+                startTextBtn.disabled = true;
+                startTextBtn.innerHTML = '<i class="fas fa-check me-2"></i>กำลังเรียน...';
+                showToast('เริ่มนับเวลาเรียนแล้ว');
+                onLearningActive();
+            });
+            if (S.watchSec > 0 && !S.done) {
+                ui.playing = true;
+                ui.lastTick = Date.now();
+                startTextBtn.disabled = true;
+                startTextBtn.innerHTML = '<i class="fas fa-check me-2"></i>กำลังเรียน...';
+            }
+        }
+        const openDocBtn = document.getElementById('openDocumentBtn');
+        if (openDocBtn && startTextBtn && !S.previewOnly) {
+            openDocBtn.addEventListener('click', () => {
+                if (!ui.playing && !S.done) startTextBtn.click();
+            });
+        }
+
+        // CSRF token from base.html meta tag
+        const CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+        const postHeaders = { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF };
+
+        function openExternalLesson(url) {
+            const dest = url || S.linkUrl;
+            if (!dest) return null;
+            const w = window.open(dest, '_blank', 'noopener,noreferrer');
+            if (!w) showToast('เบราว์เซอร์บล็อกป๊อปอัป — อนุญาตแล้วกดเปิดอีกครั้ง');
+            return w;
+        }
+
+        function setLinkView(mode) {
+            S.linkMode = mode;
+            const launch = document.getElementById('linkLaunchScreen');
+            const reader = document.getElementById('linkReaderShell');
+            const tabPanel = document.getElementById('linkTabActivePanel');
+            if (launch) launch.classList.toggle('d-none', mode === 'iframe' || mode === 'tab');
+            if (reader) reader.classList.toggle('d-none', mode !== 'iframe');
+            if (tabPanel) tabPanel.classList.toggle('d-none', mode !== 'tab');
+            updateLinkPanel();
+        }
+
+        function touchLinkActivity() {
+            S.linkLastActivity = Date.now();
+            if (S.linkIdle) {
+                S.linkIdle = false;
+                updateLinkPanel();
+            }
+        }
+
+        function linkShouldCount() {
+            if (!S.isLink || !S.linkOpened || S.done) return false;
+            if (S.linkMode === 'iframe') {
+                if (S.linkIdle) return false;
+                // Preview: keep counting while the LMS tab is open (demo-friendly)
+                if (S.previewOnly) return !document.hidden;
+                if (S.linkRequirePresence && (document.hidden || !ui.focused)) return false;
+                return true;
+            }
+            if (S.linkMode === 'tab' || !S.linkMode) {
+                // Preview always counts after open (including while reading the external tab)
+                if (S.linkCountAway || S.previewOnly) return true;
+                return !document.hidden && ui.focused;
+            }
+            return false;
+        }
+
+        function beginPreviewLinkSession(mode) {
+            S.linkOpened = true;
+            S.linkMode = mode || S.linkMode || 'tab';
+            ui.playing = true;
+            ui.lastTick = Date.now();
+            touchLinkActivity();
+            updateDOM();
+            updateLinkPanel();
+        }
+
+        async function markLinkOpened(mode) {
+            if (S.previewOnly) {
+                beginPreviewLinkSession(mode || 'tab');
+                return { ok: true, preview: true };
+            }
+            if (!S.linkOpenUrl) return { ok: false };
+            let d = null;
+            try {
+                const r = await fetch(S.linkOpenUrl, {
+                    method: 'POST',
+                    headers: postHeaders,
+                    body: JSON.stringify({ session_token: S.token, mode: mode || 'tab' }),
+                });
+                d = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    showToast((d && d.error) ? String(d.error) : 'บันทึกความคืบหน้าไม่สำเร็จ กรุณาลองใหม่');
+                    return { ok: false };
+                }
+            } catch (e) {
+                console.error('markLinkOpened network', e);
+                showToast('เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ');
+                return { ok: false };
+            }
+            // Keep open-flow usable even if UI helpers throw
+            try {
+                d = d || {};
+                d.ok = true;
+                applyProgressResponse(d);
+                S.linkOpened = true;
+                ui.playing = true;
+                ui.lastTick = Date.now();
+                touchLinkActivity();
+                updateLinkPanel();
+                if (d.is_completed && !S.done) showCompletedUI(d);
+            } catch (e) {
+                console.error('markLinkOpened UI', e);
+                S.linkOpened = true;
+                ui.playing = true;
+            }
+            return d || { ok: true };
+        }
+
+        let _iframeProbeTimer = null;
+        let _iframeSoftTimer = null;
+        let _iframeFallbackBusy = false;
+        let _iframeLoadGen = 0;
+
+        function clearIframeTimers() {
+            if (_iframeProbeTimer) {
+                clearTimeout(_iframeProbeTimer);
+                _iframeProbeTimer = null;
+            }
+            if (_iframeSoftTimer) {
+                clearTimeout(_iframeSoftTimer);
+                _iframeSoftTimer = null;
+            }
+        }
+
+        function setIframeFallbackCopy(reason) {
+            const title = document.getElementById('linkFallbackTitle');
+            const text = document.getElementById('linkFallbackText');
+            const host = linkHost(S.linkUrl) || 'เว็บปลายทาง';
+            if (reason === 'unlikely' || reason === 'blocked') {
+                if (title) title.textContent = 'เว็บนี้ไม่รองรับการฝังในหน้า LMS';
+                if (text) text.textContent = 'ตรวจพบว่า ' + host + ' บล็อกการฝังในกรอบ — เปิดแท็บใหม่เพื่ออ่านได้ปกติ ระบบยังนับเวลาให้อัตโนมัติ';
+            } else if (reason === 'empty') {
+                if (title) title.textContent = 'โหลดเนื้อหาในกรอบไม่สำเร็จ';
+                if (text) text.textContent = host + ' เปิดในกรอบแล้วแต่ไม่แสดงเนื้อหา — สลับไปแท็บใหม่จะอ่านได้ชัดกว่า';
+            } else {
+                if (title) title.textContent = 'เนื้อหาในกรอบไม่พร้อมใช้งาน';
+                if (text) text.textContent = 'ลองเปิด ' + host + ' ในแท็บใหม่ — ระบบยังวัดเวลาอ่านตามการตั้งค่า';
+            }
+        }
+
+        function showIframeSoftHint(show) {
+            const soft = document.getElementById('linkIframeSoftHint');
+            if (soft) soft.classList.toggle('d-none', !show);
+        }
+
+        function showIframeFallback(autoSwitch, reason) {
+            const loading = document.getElementById('linkIframeLoading');
+            const fallback = document.getElementById('linkIframeFallback');
+            const frame = document.getElementById('linkReaderFrame');
+            clearIframeTimers();
+            showIframeSoftHint(false);
+            if (loading) loading.classList.add('d-none');
+            setIframeFallbackCopy(reason || S.linkEmbedHint || 'timeout');
+            if (fallback) fallback.classList.remove('d-none');
+            // Stop a blank/blocked frame from sitting there
+            if (frame) {
+                try { frame.removeAttribute('src'); } catch (e) { }
+            }
+            const shouldSwitch = !!autoSwitch && !!S.linkIframeFallback;
+            if (shouldSwitch && !_iframeFallbackBusy) {
+                _iframeFallbackBusy = true;
+                showToast('โหลดในหน้าไม่สำเร็จ — เปิดแท็บใหม่ให้แล้ว');
+                startLinkTabMode(false).finally(() => { _iframeFallbackBusy = false; });
+            }
+        }
+
+        function iframeLooksBroken(frame) {
+            try {
+                const win = frame.contentWindow;
+                const doc = frame.contentDocument || (win && win.document);
+                if (!doc) return true;
+                let href = '';
+                try { href = String(win.location.href || ''); } catch (e) { href = ''; }
+                if (!href || href === 'about:blank') return true;
+                const body = doc.body;
+                if (!body) return true;
+                const text = (body.innerText || '').replace(/\s+/g, ' ').trim();
+                const html = (body.innerHTML || '').trim();
+                if (html.length < 40 && text.length < 12) return true;
+                // Browser error / empty embed pages
+                if (/chrome-error|about:neterror|ไม่สามารถเข้าถึงหน้านี้|This page could not be loaded/i.test(text)) {
+                    return true;
+                }
+                return false;
+            } catch (e) {
+                // Cross-origin: opaque — cannot inspect
+                return null;
+            }
+        }
+
+        async function probeLinkEmbedHint() {
+            if (S.linkEmbedHint === 'unlikely') return 'unlikely';
+            if (!S.linkEmbedProbeUrl || S.previewOnly) return S.linkEmbedHint || 'unknown';
+            try {
+                const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+                const r = await fetch(S.linkEmbedProbeUrl, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    signal: ctrl ? ctrl.signal : undefined,
+                });
+                if (timer) clearTimeout(timer);
+                if (!r.ok) return S.linkEmbedHint || 'unknown';
+                const d = await r.json().catch(() => ({}));
+                const hint = String((d && d.embed_hint) || '').toLowerCase();
+                if (hint === 'unlikely' || hint === 'likely' || hint === 'unknown') {
+                    S.linkEmbedHint = hint;
+                    return hint;
+                }
+            } catch (e) { /* keep static hint */ }
+            return S.linkEmbedHint || 'unknown';
+        }
+
+        function linkPreferTabKey() {
+            return 'lms_link_prefer_tab_' + S.lessonId;
+        }
+        function rememberPreferTab() {
+            try { sessionStorage.setItem(linkPreferTabKey(), '1'); } catch (e) { }
+        }
+        function shouldPreferTabMode() {
+            if (S.linkEmbedHint === 'unlikely') return true;
+            try { return sessionStorage.getItem(linkPreferTabKey()) === '1'; } catch (e) { return false; }
+        }
+
+        function loadLinkIframe() {
+            const frame = document.getElementById('linkReaderFrame');
+            const loading = document.getElementById('linkIframeLoading');
+            const fallback = document.getElementById('linkIframeFallback');
+            const hostEl = document.getElementById('linkReaderHost');
+            const gen = ++_iframeLoadGen;
+            clearIframeTimers();
+            showIframeSoftHint(false);
+
+            if (!frame || !S.linkUrl) {
+                showIframeFallback(!!S.linkIframeFallback, 'timeout');
+                return;
+            }
+            if (hostEl) hostEl.textContent = linkHost(S.linkUrl);
+
+            // Known blockers: never wait on a forever spinner
+            if (S.linkEmbedHint === 'unlikely') {
+                setLinkView('iframe');
+                if (loading) loading.classList.add('d-none');
+                setIframeFallbackCopy('unlikely');
+                if (fallback) fallback.classList.remove('d-none');
+                if (S.linkIframeFallback) {
+                    _iframeProbeTimer = setTimeout(() => {
+                        if (gen !== _iframeLoadGen) return;
+                        rememberPreferTab();
+                        showIframeFallback(true, 'unlikely');
+                    }, 450);
+                }
+                return;
+            }
+
+            if (fallback) fallback.classList.add('d-none');
+            if (loading) loading.classList.remove('d-none');
+
+            let loadEventFired = false;
+            let settled = false;
+            const finishLoad = () => {
+                if (settled) return;
+                settled = true;
+                if (loading) loading.classList.add('d-none');
+            };
+
+            const failToTab = (reason) => {
+                if (gen !== _iframeLoadGen || S.linkMode !== 'iframe') return;
+                finishLoad();
+                rememberPreferTab();
+                showIframeFallback(!!S.linkIframeFallback, reason);
+            };
+
+            frame.onload = function () {
+                if (gen !== _iframeLoadGen) return;
+                loadEventFired = true;
+                finishLoad();
+                const broken = iframeLooksBroken(frame);
+                if (broken === true) {
+                    failToTab('empty');
+                    return;
+                }
+                // Same-origin with real content → keep iframe
+                if (broken === false) {
+                    showIframeSoftHint(false);
+                    return;
+                }
+                // Cross-origin opaque: show escape hatch; hard timer decides auto-tab
+                showIframeSoftHint(true);
+            };
+            frame.onerror = function () {
+                if (gen !== _iframeLoadGen) return;
+                failToTab('blocked');
+            };
+
+            try {
+                frame.src = S.linkUrl;
+            } catch (e) {
+                failToTab('blocked');
+                return;
+            }
+
+            _iframeSoftTimer = setTimeout(() => {
+                if (gen !== _iframeLoadGen || S.linkMode !== 'iframe') return;
+                if (iframeLooksBroken(frame) !== false) showIframeSoftHint(true);
+            }, 1200);
+
+            // Brief iframe try → auto tab when empty / never loaded / opaque unknown
+            _iframeProbeTimer = setTimeout(() => {
+                if (gen !== _iframeLoadGen || S.linkMode !== 'iframe') return;
+                finishLoad();
+                const broken = iframeLooksBroken(frame);
+                if (broken === false) {
+                    showIframeSoftHint(false);
+                    return; // real content visible
+                }
+                if (broken === true || !loadEventFired) {
+                    failToTab(broken === true ? 'empty' : 'timeout');
+                    return;
+                }
+                // Opaque cross-origin after brief wait — cannot verify paint; auto-tab if enabled
+                if (S.linkIframeFallback) {
+                    failToTab('timeout');
+                } else {
+                    showIframeSoftHint(true);
+                    setIframeFallbackCopy('timeout');
+                    if (fallback) fallback.classList.remove('d-none');
+                    showToast('ถ้าไม่เห็นเนื้อหาในกรอบ กด «เปิดแท็บใหม่»');
+                }
+            }, 2800);
+        }
+
+        async function startLinkIframeMode() {
+            if (!S.linkIframeEnabled) {
+                await startLinkTabMode(false);
+                return;
+            }
+            const hint = await probeLinkEmbedHint();
+            if (hint === 'unlikely') {
+                showToast('เว็บนี้บล็อกการฝังในหน้า — เปิดแท็บใหม่แทน');
+                await startLinkTabMode(false);
+                return;
+            }
+            if (S.previewOnly) {
+                beginPreviewLinkSession('iframe');
+                setLinkView('iframe');
+                loadLinkIframe();
+                showToast('โหมดตัวอย่าง: เริ่มนับเวลาบนหน้าจอ (ไม่บันทึก)');
+                return;
+            }
+            const d = await markLinkOpened('iframe');
+            if (!d || d.ok === false) return;
+            setLinkView('iframe');
+            loadLinkIframe();
+            showToast('กำลังลองอ่านในหน้า LMS — ถ้าไม่ขึ้นจะเปิดแท็บใหม่อัตโนมัติ');
+        }
+
+        async function startLinkTabMode(skipOpen) {
+            clearIframeTimers();
+            showIframeSoftHint(false);
+            _iframeLoadGen += 1;
+            const frame = document.getElementById('linkReaderFrame');
+            if (frame) {
+                try { frame.removeAttribute('src'); } catch (e) { }
+            }
+            const fallback = document.getElementById('linkIframeFallback');
+            const loading = document.getElementById('linkIframeLoading');
+            if (fallback) fallback.classList.add('d-none');
+            if (loading) loading.classList.add('d-none');
+
+            if (S.previewOnly) {
+                if (!skipOpen) openExternalLesson(S.linkUrl);
+                beginPreviewLinkSession('tab');
+                setLinkView('tab');
+                showToast('โหมดตัวอย่าง: เปิดลิงก์แล้ว — นับเวลาบนหน้าจอ (ไม่บันทึก)');
+                return;
+            }
+            const d = await markLinkOpened('tab');
+            if (!d || d.ok === false) return;
+            if (!skipOpen) openExternalLesson(S.linkUrl);
+            setLinkView('tab');
+            showToast(
+                S.linkCountAway
+                    ? 'เปิดแท็บใหม่แล้ว — ระบบนับเวลาต่อเนื่องขณะอ่าน'
+                    : 'เปิดแท็บใหม่แล้ว — กลับมาที่หน้า LMS เพื่อให้นับเวลาต่อ'
+            );
+        }
+
+        async function markLinkOpenedAndOpen() {
+            await startLinkTabMode(false);
+        }
+
+        if (S.isLink) {
+            const openLinkBtn = document.getElementById('openExternalLinkBtn');
+            const iframeBtn = document.getElementById('startLinkIframeBtn');
+            const reloadBtn = document.getElementById('linkReloadIframeBtn');
+            const switchTabBtn = document.getElementById('linkSwitchTabBtn');
+            const fallbackBtn = document.getElementById('linkFallbackTabBtn');
+            const reopenBtn = document.getElementById('linkReopenTabBtn');
+            const tryIframeBtn = document.getElementById('linkTryIframeBtn');
+
+            if (openLinkBtn) openLinkBtn.addEventListener('click', (ev) => {
+                // Preview uses <a target=_blank> — browser opens the URL; we only start the local timer
+                if (openLinkBtn.tagName === 'A' && S.previewOnly) {
+                    beginPreviewLinkSession('tab');
+                    setLinkView('tab');
+                    showToast('โหมดตัวอย่าง: เปิดลิงก์แล้ว — นับเวลาบนหน้าจอ (ไม่บันทึก)');
+                    return;
+                }
+                ev.preventDefault();
+                startLinkTabMode(false);
+            });
+            if (iframeBtn) iframeBtn.addEventListener('click', (ev) => { ev.preventDefault(); startLinkIframeMode(); });
+            if (reloadBtn) reloadBtn.addEventListener('click', () => {
+                if (S.linkEmbedHint === 'unlikely') {
+                    showToast('เว็บนี้บล็อกการฝัง — ใช้แท็บใหม่แทน');
+                    startLinkTabMode(false);
+                    return;
+                }
+                loadLinkIframe();
+            });
+            if (switchTabBtn) switchTabBtn.addEventListener('click', () => startLinkTabMode(false));
+            if (fallbackBtn) fallbackBtn.addEventListener('click', () => startLinkTabMode(false));
+            const softTabBtn = document.getElementById('linkSoftTabBtn');
+            if (softTabBtn) softTabBtn.addEventListener('click', () => startLinkTabMode(false));
+            if (reopenBtn) reopenBtn.addEventListener('click', () => {
+                openExternalLesson(S.linkUrl);
+                if (!S.linkOpened) {
+                    if (S.previewOnly) beginPreviewLinkSession('tab');
+                    else markLinkOpened('tab');
+                }
+            });
+            if (tryIframeBtn) tryIframeBtn.addEventListener('click', () => {
+                try { sessionStorage.removeItem(linkPreferTabKey()); } catch (e) { }
+                startLinkIframeMode();
+            });
+
+            ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach((evt) => {
+                document.addEventListener(evt, () => {
+                    if (S.linkMode === 'iframe') touchLinkActivity();
+                }, { passive: true });
+            });
+
+            // Resume + panel refresh happen in INIT (after fmt / updateDOM exist)
+            S._linkResumePending = !!(S.linkOpened && !S.done && !S.previewOnly);
+        }
+
+        const _acReported = {};
+        function reportAc(type, details, severity) {
+            if (S.previewOnly || !S.acEventUrl || S.done) return;
+            const key = type;
+            const now = Date.now();
+            if (_acReported[key] && now - _acReported[key] < 25000) return;
+            _acReported[key] = now;
+            fetch(S.acEventUrl, {
+                method: 'POST',
+                headers: postHeaders,
+                body: JSON.stringify({
+                    session_token: S.token,
+                    lesson_id: S.lessonId,
+                    event_type: type,
+                    details: details || {},
+                    severity: severity || 'warning',
+                }),
+                keepalive: true,
+            }).catch(() => { });
+        }
+
+        // LocalStorage recovery — cap ahead of server baseline to avoid inflated UI
+        try {
+            const c = JSON.parse(localStorage.getItem(LSK) || '{}');
+            if (c.ts && (Date.now() - c.ts) < 86400000) {
+                const maxRecoverWatch = serverWatchSec + LS_RECOVERY_GRACE;
+                if ((c.p || 0) > S.lastPos) S.lastPos = c.p;
+                if ((c.mp || 0) > S.maxPos) S.maxPos = c.mp;
+                if ((c.ws || 0) > S.watchSec) {
+                    S.watchSec = Math.min(c.ws, maxRecoverWatch);
+                }
+                if (usePositionWatch) {
+                    S.watchSec = Math.max(S.watchSec, S.maxPos);
+                }
+                if (isIframe && S.acAntiSkip) {
+                    S.maxPos = Math.min(S.maxPos, S.watchSec);
+                    S.lastPos = Math.min(S.lastPos, S.watchSec);
+                }
+            }
+        } catch (e) { }
+
+        if (usePositionWatch) {
+            S.watchSec = Math.max(S.watchSec, S.maxPos, S.lastPos);
+        }
+
+        // ── 2. UI Helpers ──
+        function applyDurationSync(d) {
+            if (!d) return;
+            if (typeof d.duration_seconds === 'number' && d.duration_seconds > 0) {
+                S.durSec = d.duration_seconds;
+            }
+            if (isCanvaPlayer && S.durSec > 0) {
+                S.requiredWatch = S.durSec;
+            } else if (typeof d.required_watch_seconds === 'number' && d.required_watch_seconds > 0) {
+                S.requiredWatch = d.required_watch_seconds;
+            } else if (S.durSec > 0) {
+                S.requiredWatch = Math.floor(S.durSec * S.autoPct / 100);
+            }
+            const tag = document.getElementById('lessonDurationMin');
+            if (tag) {
+                tag.textContent = (isCanvaPlayer || (S.durSec > 0 && S.vType === 'canva'))
+                    ? fmt(S.durSec)
+                    : (d.duration_minutes || Math.max(1, Math.ceil(S.durSec / 60))) + ' นาที';
+            }
+            const clipDur = document.getElementById('clipDuration');
+            if (clipDur) clipDur.innerText = fmt(S.durSec);
+            updateDOM();
+        }
+        async function syncClipDuration(durationSeconds) {
+            if (!durationSeconds || durationSeconds < 30 || S.previewOnly) return;
+            const drift = Math.abs(durationSeconds - S.durSec);
+            if (drift <= 15) {
+                applyDurationSync({
+                    duration_seconds: durationSeconds,
+                    duration_minutes: Math.max(1, Math.ceil(durationSeconds / 60)),
+                    required_watch_seconds: Math.floor(durationSeconds * S.autoPct / 100),
+                });
+                return;
+            }
+            if (!S.syncDurationUrl || !S.token) {
+                applyDurationSync({
+                    duration_seconds: durationSeconds,
+                    duration_minutes: Math.max(1, Math.ceil(durationSeconds / 60)),
+                    required_watch_seconds: Math.floor(durationSeconds * S.autoPct / 100),
+                });
+                return;
+            }
+            try {
+                const r = await fetch(S.syncDurationUrl, {
+                    method: 'POST',
+                    headers: postHeaders,
+                    body: JSON.stringify({ session_token: S.token, duration_seconds: durationSeconds }),
+                });
+                if (r.ok) applyDurationSync(await r.json());
+            } catch (e) {
+                applyDurationSync({
+                    duration_seconds: durationSeconds,
+                    duration_minutes: Math.max(1, Math.ceil(durationSeconds / 60)),
+                    required_watch_seconds: Math.floor(durationSeconds * S.autoPct / 100),
+                });
+            }
+        }
+        const updateDOM = () => {
+            const pct = S.requiredWatch > 0
+                ? Math.min(100, Math.round((S.watchSec / S.requiredWatch) * 100))
+                : 0;
+            const wt = document.getElementById('watchedTime');
+            if (wt) wt.innerText = fmt(S.watchSec);
+            const rt = document.getElementById('requiredTime');
+            if (rt) rt.innerText = fmt(S.requiredWatch);
+            const clipPos = document.getElementById('clipPosition');
+            const clipDur = document.getElementById('clipDuration');
+            if (clipPos && (usePositionWatch || isCanvaPlayer)) {
+                clipPos.innerText = fmt(usePositionWatch ? S.lastPos : S.watchSec);
+            }
+            if (clipDur && (usePositionWatch || isCanvaPlayer)) clipDur.innerText = fmt(S.durSec);
+            const bar = document.getElementById('watchProgressBar'); if (bar) bar.style.width = pct + '%';
+            const txt = document.getElementById('watchPercentText'); if (txt && !S.done) txt.innerText = pct + '%';
+            updateLinkPanel();
+            if (S.watchSec >= S.requiredWatch && !S.done && !S.previewOnly && canCompleteLink()) handleCompletion();
+        };
+
+        function canCompleteLink() {
+            if (!S.isLink) return true;
+            if (S.linkRequireOpen && !S.linkOpened) return false;
+            return true;
+        }
+
+        function linkHost(url) {
+            try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url || ''; }
+        }
+
+        function setLinkStep(el, state) {
+            if (!el) return;
+            el.classList.toggle('is-done', state === 'done');
+            el.classList.toggle('is-active', state === 'active');
+        }
+
+        function updateLinkPanel() {
+            if (!S.isLink) return;
+            const hostEl = document.getElementById('linkLessonHost');
+            if (hostEl && S.linkUrl) hostEl.textContent = linkHost(S.linkUrl);
+            const counting = linkShouldCount();
+            const req = Math.max(S.requiredWatch || 0, 0);
+            const pct = req > 0 ? Math.min(100, Math.round((S.watchSec / req) * 100)) : (S.linkOpened ? 100 : 0);
+            const timeMeta = document.getElementById('linkStepTimeMeta');
+            if (timeMeta) {
+                timeMeta.textContent = req > 0
+                    ? (fmt(S.watchSec) + ' / ' + fmt(req))
+                    : (S.linkOpened ? 'เปิดแล้ว' : 'รอเปิดเนื้อหา');
+            }
+            // Also sync the main progress numbers for link lessons
+            const wt = document.getElementById('watchedTime');
+            const rt = document.getElementById('requiredTime');
+            if (wt) wt.textContent = fmt(S.watchSec);
+            if (rt) rt.textContent = fmt(req);
+            const mini = document.getElementById('linkMiniBar');
+            if (mini) mini.style.width = pct + '%';
+            setLinkStep(document.getElementById('linkStepOpen'), S.linkOpened || S.done ? 'done' : 'active');
+            const openMeta = document.getElementById('linkStepOpenMeta');
+            if (openMeta) {
+                if (!(S.linkOpened || S.done)) openMeta.textContent = 'ยังไม่ได้เปิด';
+                else if (S.linkMode === 'iframe') openMeta.textContent = 'อ่านในหน้า LMS';
+                else if (S.linkMode === 'tab') openMeta.textContent = 'เปิดแท็บใหม่แล้ว';
+                else openMeta.textContent = 'เปิดแล้ว';
+            }
+            const timeState = S.done || (S.linkOpened && req > 0 && S.watchSec >= req) ? 'done' : (S.linkOpened ? 'active' : '');
+            setLinkStep(document.getElementById('linkStepTime'), timeState || undefined);
+            setLinkStep(document.getElementById('linkStepDone'), S.done ? 'done' : '');
+            const doneMeta = document.getElementById('linkStepDoneMeta');
+            if (doneMeta) doneMeta.textContent = S.done ? 'เรียนจบแล้ว' : (canCompleteLink() && req > 0 && S.watchSec >= req ? 'กำลังบันทึก…' : 'รอครบเงื่อนไข');
+
+            const presenceLabel = document.getElementById('linkPresenceLabel');
+            const presencePill = document.getElementById('linkPresencePill');
+            if (presenceLabel && presencePill) {
+                if (S.done) {
+                    presenceLabel.textContent = 'เรียนจบ';
+                    presencePill.className = 'fs-link-pill is-done';
+                } else if (S.linkIdle) {
+                    presenceLabel.textContent = 'หยุดชั่วคราว (ไม่ใช้งาน)';
+                    presencePill.className = 'fs-link-pill is-paused';
+                } else if (counting) {
+                    presenceLabel.textContent = 'กำลังอ่าน';
+                    presencePill.className = 'fs-link-pill is-live';
+                } else {
+                    presenceLabel.textContent = 'หยุดนับ (ออกจากหน้า)';
+                    presencePill.className = 'fs-link-pill is-paused';
+                }
+            }
+            const readerTime = document.getElementById('linkReaderTime');
+            if (readerTime) readerTime.textContent = req > 0 ? (fmt(S.watchSec) + ' / ' + fmt(req)) : fmt(S.watchSec);
+            const tabLiveTime = document.getElementById('linkTabLiveTime');
+            if (tabLiveTime) tabLiveTime.textContent = req > 0 ? (fmt(S.watchSec) + ' / ' + fmt(req)) : fmt(S.watchSec);
+            const tabLiveLabel = document.getElementById('linkTabLiveLabel');
+            if (tabLiveLabel) {
+                if (counting) tabLiveLabel.textContent = S.previewOnly ? 'กำลังนับ (ตัวอย่าง)' : 'กำลังนับเวลา';
+                else tabLiveLabel.textContent = S.linkOpened ? 'หยุดนับชั่วคราว' : 'รอเปิดเนื้อหา';
+            }
+            const tabLive = document.getElementById('linkTabLive');
+            if (tabLive) tabLive.classList.toggle('is-paused', !counting && S.linkOpened && !S.done);
+
+            const note = document.getElementById('linkLessonNote');
+            if (note) {
+                if (S.previewOnly) {
+                    if (S.linkOpened) note.textContent = 'โหมดตัวอย่าง: นับเวลาบนหน้าจอหลังเปิดลิงก์ — ไม่บันทึกความคืบหน้าจริง';
+                    else note.textContent = 'โหมดตัวอย่าง: กดเปิดลิงก์เพื่อทดลองนับเวลา (ไม่บันทึก)';
+                } else if (S.done) note.textContent = 'บทเรียนนี้จบแล้ว สามารถเปิดเนื้อหาซ้ำเพื่อทบทวนได้';
+                else if (S.linkMode === 'iframe') note.textContent = 'อ่านในกรอบด้านบน — ระบบนับเมื่อแท็บ LMS อยู่ด้านหน้า' + (S.linkRequirePresence ? ' และมีการใช้งานหน้า' : '');
+                else if (S.linkMode === 'tab' && S.linkCountAway) note.textContent = 'โหมดแท็บใหม่: นับเวลาต่อเนื่องหลังเปิด รวมช่วงที่ไปอ่านแท็บนอก';
+                else if (S.linkMode === 'tab') note.textContent = 'โหมดแท็บใหม่: กลับมาที่หน้า LMS เพื่อให้นับเวลาต่อ';
+                else if (S.linkIframeEnabled && S.linkEmbedHint !== 'unlikely') note.textContent = 'แนะนำเริ่มอ่านในหน้านี้ หรือเปิดแท็บใหม่ได้ — ระบบวัดเวลาอัตโนมัติ';
+                else note.textContent = 'เว็บนี้อาจบล็อกการฝัง — เปิดแท็บใหม่ได้เลย ระบบยังวัดเวลาให้อ่าน';
+            }
+        }
+
+        function applyProgressResponse(d) {
+            if (!d) return;
+            if (typeof d.watch_seconds === 'number') {
+                if (S.isLink) S.watchSec = Math.max(S.watchSec, d.watch_seconds);
+                else if (d.watch_seconds < S.watchSec) S.watchSec = d.watch_seconds;
+                else S.watchSec = Math.max(S.watchSec, d.watch_seconds);
+            }
+            if (typeof d.max_position === 'number') {
+                if (d.max_position < S.maxPos) S.maxPos = d.max_position;
+                else S.maxPos = Math.max(S.maxPos, d.max_position);
+            }
+            if (isIframe && S.acAntiSkip) {
+                S.maxPos = Math.min(S.maxPos, S.watchSec);
+                S.lastPos = Math.min(S.lastPos, S.watchSec);
+            }
+            if (typeof d.required_watch_seconds === 'number' && d.required_watch_seconds >= 0) {
+                S.requiredWatch = d.required_watch_seconds;
+            }
+            if (typeof d.link_opened === 'boolean') S.linkOpened = d.link_opened;
+            if (usePositionWatch) {
+                S.watchSec = Math.max(S.watchSec, S.maxPos);
+            }
+            updateDOM();
+            return d;
+        }
+
+        function showCompletedUI(d) {
+            S.done = true;
+            S.status = 'completed';
+            const doneArea = document.getElementById('completeArea');
+            if (doneArea) doneArea.innerHTML =
+                '<div class="fs-pct done">100%</div>' +
+                '<div style="color:var(--fs-success);font-weight:700;"><i class="fas fa-check-circle me-1"></i> จบบทเรียนแล้ว</div>';
+            const doneBar = document.getElementById('watchProgressBar');
+            if (doneBar) doneBar.style.width = '100%';
+            try { localStorage.removeItem(LSK); } catch (e) { }
+            updateLinkPanel();
+            if (d && d.certificate_issued && d.cert_code) {
+                const certBase = document.getElementById('lmsConfig').dataset.certUrlBase || '';
+                const certLink = document.getElementById('certLink');
+                if (certLink) certLink.href = certBase.replace('__CERT__', d.cert_code);
+                const certText = document.getElementById('certModalText');
+                if (certText) {
+                    certText.innerHTML = 'คุณเรียนจบครบทุกบทเรียนในหลักสูตร <strong style="color:var(--fs-text);">{{ course.title|e }}</strong> และได้รับใบประกาศแล้ว';
+                }
+                const certModal = document.getElementById('certModal');
+                if (certModal && window.bootstrap) {
+                    new bootstrap.Modal(certModal).show();
+                }
+            }
+        }
+
+        function showToast(msg) {
+            const el = document.createElement('div');
+            el.style.cssText = 'position:fixed;top:20px;right:20px;z-index:99999;background:linear-gradient(135deg,#ef4444,#f87171);color:white;padding:14px 24px;border-radius:14px;font-weight:bold;box-shadow:0 10px 25px rgba(239,68,68,0.3);transform:translateY(-20px);opacity:0;transition:all 0.3s;font-family:Prompt,sans-serif;';
+            el.textContent = msg;
+            document.body.appendChild(el);
+            setTimeout(() => { el.style.transform = 'translateY(0)'; el.style.opacity = '1'; }, 10);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+        }
+
+        function showSave() {
+            const i = document.getElementById('saveIndicator');
+            if (i) { i.style.opacity = '1'; setTimeout(() => i.style.opacity = '0', 2500); }
+        }
+        function showDnsAlert() {
+            const al = document.getElementById('dnsBlockAlert');
+            if (al) { al.classList.remove('d-none'); al.classList.add('show'); }
+        }
+
+        // ── 3. Player Init ──
+        let html5P = null, ytP = null;
+        function _getPos() {
+            try {
+                if (isIframe && S.acAntiSkip) return S.watchSec;
+                if (S.vType === 'youtube' && ytP && ytP.getCurrentTime) return ytP.getCurrentTime() || 0;
+                else if (html5P) return html5P.currentTime || 0;
+            } catch (e) { }
+            return S.lastPos || 0;
+        }
+        function _syncIframeAntiSkip() {
+            if (!isIframe || !S.acAntiSkip || S.done) return;
+            const cap = Math.min(S.watchSec, S.durSec);
+            if (S.maxPos > cap) S.maxPos = cap;
+            if (S.lastPos > cap) S.lastPos = cap;
+        }
+        function _pause() {
+            ui.playing = false;
+            try {
+                if (S.vType === 'youtube') { if (ytP && ytP.pauseVideo) ytP.pauseVideo(); }
+                else if (html5P) html5P.pause();
+            } catch (e) { }
+        }
+        function _play() {
+            try {
+                if (S.vType === 'youtube') { if (ytP && ytP.playVideo) { ytP.playVideo(); ui.playing = true; ui.lastTick = Date.now(); } }
+                else if (html5P) { html5P.play(); ui.playing = true; ui.lastTick = Date.now(); }
+                else if (isIframe || isCanvaPlayer) { ui.playing = true; ui.lastTick = Date.now(); }
+            } catch (e) { }
+        }
+
+        // --- HTML5 Video (direct MP4 via signed stream) ---
+        if (S.vType === 'direct' && document.getElementById('html5Player')) {
+            html5P = document.getElementById('html5Player');
+
+            async function refreshStreamSource() {
+                if (!S.streamTokenUrl || S.previewOnly) return false;
+                try {
+                    const r = await fetch(S.streamTokenUrl, { method: 'POST', headers: postHeaders });
+                    if (!r.ok) return false;
+                    const d = await r.json();
+                    const src = html5P.querySelector('source');
+                    if (src && d.stream_url) {
+                        const pos = html5P.currentTime || S.lastPos || 0;
+                        src.src = d.stream_url;
+                        html5P.load();
+                        html5P.addEventListener('loadedmetadata', function onMeta() {
+                            html5P.removeEventListener('loadedmetadata', onMeta);
+                            if (pos > 2 && !S.done) html5P.currentTime = pos;
+                        });
+                        return true;
+                    }
+                } catch (e) { }
+                return false;
+            }
+
+            html5P.addEventListener('loadedmetadata', () => {
+                const clipLen = Math.floor(html5P.duration || 0);
+                if (clipLen > 30) syncClipDuration(clipLen);
+                if (S.lastPos > 2 && !S.done) html5P.currentTime = S.lastPos;
+            });
+            html5P.addEventListener('play', () => { ui.playing = true; ui.lastTick = Date.now(); onLearningActive(); });
+            html5P.addEventListener('pause', () => { ui.playing = false; });
+            html5P.addEventListener('ended', () => {
+                ui.playing = false;
+                if (S.watchSec >= S.requiredWatch && !S.done) handleCompletion();
+            });
+            html5P.addEventListener('error', () => { refreshStreamSource(); });
+            html5P.addEventListener('stalled', () => { refreshStreamSource(); });
+            html5P.addEventListener('seeking', () => {
+                if (S.done || !S.acAntiSkip) return;
+                const ct = html5P.currentTime;
+                // Allow backward seek, only block forward past maxPos
+                if (ct > S.maxPos + 2) { html5P.currentTime = S.maxPos; showToast('ไม่สามารถกรอไปข้างหน้าเกินจุดที่ดูแล้ว'); }
+            });
+            html5P.addEventListener('timeupdate', () => {
+                if (S.done) return;
+                const ct = html5P.currentTime;
+                if (ct > S.maxPos && ct <= S.maxPos + 3) S.maxPos = Math.floor(ct);
+            });
+            html5P.addEventListener('ratechange', () => { if (S.acRateLock && html5P.playbackRate !== 1) { html5P.playbackRate = 1; showToast('ระบบไม่อนุญาตให้ปรับความเร็ววิดีโอ'); } });
+        }
+
+        // --- YouTube IFrame API ---
+        if (S.vType === 'youtube' && S.hasVideo) {
+            (function () { const t = document.createElement('script'); t.src = 'https://www.youtube.com/iframe_api'; t.onerror = () => { showDnsAlert(); }; document.head.appendChild(t); })();
+
+            window._lmsInitYT = function () {
+                try {
+                    const ytEl = document.querySelector('[data-yt-id]');
+                    const ytId = ytEl ? ytEl.dataset.ytId : '';
+                    if (!ytId) { showDnsAlert(); return; }
+                    ytP = new YT.Player('ytPlayerDiv', {
+                        height: '100%', width: '100%', videoId: ytId,
+                        playerVars: { autoplay: 1, mute: 1, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 1, start: (S.lastPos > 2 && !S.done) ? S.lastPos : 0, origin: window.location.origin },
+                        events: {
+                            onReady: function (e) {
+                                const loading = document.getElementById('ytLoading');
+                                if (loading) loading.classList.add('hidden');
+                                try {
+                                    const ytDur = Math.floor(e.target.getDuration() || 0);
+                                    if (ytDur > 30) syncClipDuration(ytDur);
+                                } catch (err) { }
+                                e.target.unMute();
+                                e.target.setVolume(100);
+                                e.target.playVideo();
+                            },
+                            onStateChange: function (e) {
+                                if (e.data === YT.PlayerState.PLAYING) {
+                                    ui.playing = true;
+                                    ui.lastTick = Date.now();
+                                    onLearningActive();
+                                    if (S.acRateLock && ytP.getPlaybackRate && ytP.getPlaybackRate() !== 1) {
+                                        ytP.setPlaybackRate(1);
+                                        showToast('ระบบไม่อนุญาตให้ปรับความเร็ววิดีโอ');
+                                    }
+                                }
+                                else if (e.data === YT.PlayerState.PAUSED) ui.playing = false;
+                                else if (e.data === YT.PlayerState.ENDED) {
+                                    ui.playing = false;
+                                    const pos = Math.floor(_getPos());
+                                    if (pos > S.maxPos) S.maxPos = pos;
+                                    if (usePositionWatch) S.watchSec = Math.max(S.watchSec, S.maxPos);
+                                    updateDOM();
+                                    if (S.watchSec >= S.requiredWatch && !S.done) handleCompletion();
+                                }
+                            },
+                            onError: function () {
+                                const loading = document.getElementById('ytLoading');
+                                if (loading) loading.classList.add('hidden');
+                                showDnsAlert();
+                            },
+                            onPlaybackRateChange: function (e) { if (S.acRateLock && e.data !== 1) { ytP.setPlaybackRate(1); showToast('ระบบไม่อนุญาตให้ปรับความเร็ววิดีโอ'); } }
+                        }
+                    });
+                } catch (e) { showDnsAlert(); }
+            };
+            if (window.YT && window.YT.Player) { window._lmsInitYT(); }
+            else { window.onYouTubeIframeAPIReady = window._lmsInitYT; }
+
+            // Anti-skip polling for YouTube (allow backward seek, block forward past maxPos)
+            setInterval(() => { if (!ytP || !ytP.getCurrentTime || S.done) return; try { const cp = ytP.getCurrentTime(); if (S.acAntiSkip && cp > S.maxPos + 3) { ytP.seekTo(S.maxPos, true); showToast('ไม่สามารถกรอไปข้างหน้าเกินจุดที่ดูแล้ว'); return; } if (cp > S.maxPos && cp <= S.maxPos + 3) S.maxPos = Math.floor(cp); } catch (e) { } }, 500);
+        }
+
+        // ── 4. State Ticker (1Hz) ──
+        setInterval(() => {
+            const now = Date.now(), el = Math.round((now - ui.lastTick) / 1000); ui.lastTick = now;
+            if (S.isLink && S.linkMode === 'iframe' && S.linkOpened && !S.done && !S.previewOnly) {
+                const idleMs = now - (S.linkLastActivity || now);
+                const wasIdle = S.linkIdle;
+                S.linkIdle = idleMs > (S.linkIdlePause * 1000);
+                if (wasIdle !== S.linkIdle) updateLinkPanel();
+            }
+            const linkActive = linkShouldCount() && el > 0;
+            if (linkActive) {
+                S.watchSec += Math.min(Math.max(el, 0), 60);
+                updateDOM();
+                updateLinkPanel();
+                // Preview: local UI only — do not persist watch time
+                if (!S.previewOnly && S.watchSec % 5 === 0) {
+                    try { localStorage.setItem(LSK, JSON.stringify({ p: S.lastPos, mp: S.maxPos, ws: S.watchSec, ts: Date.now() })); } catch (e) { }
+                }
+                return;
+            }
+            if (S.isLink) updateLinkPanel();
+            if (ui.focused && ui.playing && el <= 3 && !S.done) {
+                if (usePositionWatch) {
+                    const rp = Math.floor(_getPos());
+                    if (rp > 0) {
+                        S.lastPos = rp;
+                        if (rp > S.maxPos) S.maxPos = rp;
+                        S.watchSec = Math.max(S.watchSec, S.maxPos);
+                    }
+                } else {
+                    S.watchSec += 1;
+                    if (isIframe) {
+                        if (S.durSec > 0 && S.watchSec > S.durSec) S.watchSec = S.durSec;
+                        if (S.acAntiSkip) {
+                            S.lastPos = S.watchSec;
+                            if (S.watchSec > S.maxPos) S.maxPos = S.watchSec;
+                        }
+                    } else {
+                        const rp = Math.floor(_getPos());
+                        if (rp > 0) { S.lastPos = rp; if (rp > S.maxPos) S.maxPos = rp; }
+                    }
+                }
+                _syncIframeAntiSkip();
+                updateDOM();
+                if (S.watchSec % 5 === 0) try { localStorage.setItem(LSK, JSON.stringify({ p: S.lastPos, mp: S.maxPos, ws: S.watchSec, ts: Date.now() })); } catch (e) { }
+            }
+        }, 1000);
+
+        // ── 5. Visibility / focus (tab switch) ──
+        if (S.isLink) {
+            document.addEventListener('visibilitychange', () => {
+                ui.focused = !document.hidden && document.hasFocus();
+                if (!document.hidden) {
+                    ui.lastTick = Date.now();
+                    touchLinkActivity();
+                }
+                updateLinkPanel();
+            });
+            window.addEventListener('focus', () => {
+                ui.focused = !document.hidden;
+                ui.lastTick = Date.now();
+                touchLinkActivity();
+                updateLinkPanel();
+            });
+            window.addEventListener('blur', () => {
+                ui.focused = false;
+                updateLinkPanel();
+            });
+        } else if (S.acTabSwitch) {
+            const onLeave = (reason) => {
+                if (!ui.focused || S.done) return;
+                const vModal = document.getElementById('verificationModal');
+                if (vModal && vModal.classList.contains('show')) return;
+                ui.focused = false;
+                ui.canvaIframeFocus = false;
+                _pause();
+                document.getElementById('blurOverlay').classList.add('show');
+                reportAc('tab_switch', { action: 'leave', reason: reason || 'blur' });
+            };
+            function isFocusInsideCanvaIframe() {
+                if (!isCanvaPlayer) return false;
+                const ae = document.activeElement;
+                if (!ae || ae.tagName !== 'IFRAME') return false;
+                return ae.id === 'embedPlayer' || ae.closest('#iframePlayerBox');
+            }
+            function markCanvaIframeEngaged() {
+                // Clicking into cross-origin Canva iframe blurs the parent window —
+                // that is NOT a tab switch. Keep counting and suppress cheat popup.
+                ui.canvaIframeFocus = true;
+                ui.focused = true;
+                ui.playing = true;
+                ui.lastTick = Date.now();
+                const blur = document.getElementById('blurOverlay');
+                if (blur) blur.classList.remove('show');
+                if (spOverlay) {
+                    spOverlay.classList.add('hidden');
+                    spOverlay.classList.add('is-started');
+                }
+            }
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) onLeave('hidden');
+            });
+            window.addEventListener('blur', () => {
+                if (document.hidden) return;
+                // Defer: activeElement becomes the iframe after blur
+                setTimeout(() => {
+                    if (document.hidden) return;
+                    if (isFocusInsideCanvaIframe()) {
+                        markCanvaIframeEngaged();
+                        return;
+                    }
+                    // Canva: ignore transient blurs (e.g. opening OS UI) only when
+                    // we already engaged the player and the tab is still visible
+                    if (isCanvaPlayer && ui.canvaIframeFocus && !document.hidden) {
+                        ui.focused = true;
+                        return;
+                    }
+                    if (isCanvaPlayer) {
+                        // Still on the lesson tab — don't popup for Canva focus loss
+                        // unless the document is actually hidden (handled above).
+                        markCanvaIframeEngaged();
+                        return;
+                    }
+                    onLeave('window_blur');
+                }, 0);
+            });
+        }
+        window.addEventListener('focus', () => {
+            const blur = document.getElementById('blurOverlay');
+            if (blur && blur.classList.contains('show')) return;
+            ui.focused = true;
+            if (isCanvaPlayer) ui.canvaIframeFocus = false;
+        });
+        window.resumeFocus = () => { document.getElementById('blurOverlay').classList.remove('show'); ui.focused = true; ui.lastTick = Date.now(); _play(); };
+
+        // ── 6. Multi-Tab Lock (BroadcastChannel + localStorage fallback) ──
+        if (S.acMultiTab && !S.previewOnly) {
+            const lockKey = 'lms_tab_lock_' + S.lessonId;
+            const tabId = sessionStorage.getItem('lms_tab_id') || (Date.now() + '_' + Math.random().toString(36).slice(2));
+            sessionStorage.setItem('lms_tab_id', tabId);
+            const tabOpenedAt = Date.now();
+            const LOCK_TTL = 15000;
+            let tabBlocked = false;
+
+            function showMultiTabBlock() {
+                if (tabBlocked) return;
+                tabBlocked = true;
+                _pause();
+                document.getElementById('multiTabOverlay').classList.add('show');
+                reportAc('multi_tab', { action: 'blocked' }, 'warning');
+            }
+
+            function claimTabLock() {
+                const now = Date.now();
+                try {
+                    const raw = localStorage.getItem(lockKey);
+                    if (raw) {
+                        const lock = JSON.parse(raw);
+                        if (lock.tabId !== tabId && (now - (lock.ts || 0)) < LOCK_TTL) {
+                            return false;
+                        }
+                    }
+                    localStorage.setItem(lockKey, JSON.stringify({ tabId, ts: now, openedAt: tabOpenedAt }));
+                } catch (e) { }
+                return true;
+            }
+
+            if (!claimTabLock()) showMultiTabBlock();
+
+            setInterval(() => {
+                if (document.hidden || S.done || tabBlocked) return;
+                if (!claimTabLock()) showMultiTabBlock();
+            }, 800);
+
+            window.addEventListener('storage', (e) => {
+                if (e.key !== lockKey || !e.newValue || tabBlocked) return;
+                try {
+                    const lock = JSON.parse(e.newValue);
+                    if (lock.tabId !== tabId && (Date.now() - (lock.ts || 0)) < LOCK_TTL) {
+                        showMultiTabBlock();
+                    }
+                } catch (err) { }
+            });
+
+            try {
+                const bc = new BroadcastChannel('lms_lock_' + S.lessonId);
+                bc.postMessage({ type: 'hello', tabId, ts: tabOpenedAt });
+                bc.onmessage = (e) => {
+                    const msg = e.data || {};
+                    if (msg.tabId === tabId) return;
+                    if (msg.type === 'hello') {
+                        const otherFirst = msg.ts < tabOpenedAt || (msg.ts === tabOpenedAt && msg.tabId < tabId);
+                        if (otherFirst) {
+                            showMultiTabBlock();
+                        } else {
+                            bc.postMessage({ type: 'conflict', tabId });
+                        }
+                    }
+                    if (msg.type === 'conflict' && msg.tabId !== tabId) {
+                        showMultiTabBlock();
+                    }
+                };
+            } catch (e) { /* localStorage fallback active */ }
+
+            window.addEventListener('beforeunload', () => {
+                try {
+                    const raw = localStorage.getItem(lockKey);
+                    if (raw) {
+                        const lock = JSON.parse(raw);
+                        if (lock.tabId === tabId) localStorage.removeItem(lockKey);
+                    }
+                } catch (err) { }
+            });
+        }
+
+        // ── 6b. DevTools detection ──
+        if (S.acDevtoolsBlock && !S.previewOnly) {
+            let devtoolsOpen = false;
+            let devtoolsStrikes = 0;
+            const dtOverlay = document.getElementById('devtoolsOverlay');
+            // ส่วนต่าง outerWidth-innerWidth โตตามซูมของเบราว์เซอร์ ทั้งที่ไม่ได้เปิด DevTools
+            // (หน้าจอใหญ่ที่ซูม 110% ขึ้นไปก็เกิน 160px ได้) จึงหักส่วนที่อธิบายด้วย devicePixelRatio ก่อน
+            const DT_EXTRA_GAP = 220;
+            const STRIKES_TO_BLOCK = 3;
+
+            function devtoolsLikelyOpen() {
+                const outer = window.outerWidth || 0;
+                const inner = window.innerWidth || 0;
+                if (outer < 480 || inner < 320) return false;
+                const gap = outer - inner;
+                if (gap < 80) return false;
+                const zoom = Math.max(window.devicePixelRatio || 1, 1);
+                const chrome = 64;
+                const zoomGap = outer - ((outer - chrome) / zoom);
+                return (gap - zoomGap) > DT_EXTRA_GAP;
+            }
+
+            function handleDevtoolsDetected() {
+                if (devtoolsOpen || S.done) return;
+                devtoolsOpen = true;
+                _pause();
+                if (dtOverlay) dtOverlay.classList.add('show');
+                reportAc('devtools', { action: 'detected' }, 'high');
+            }
+
+            function clearDevtoolsOverlay() {
+                devtoolsOpen = false;
+                devtoolsStrikes = 0;
+                if (dtOverlay) dtOverlay.classList.remove('show');
+            }
+
+            function recheckDevtools() {
+                if (!devtoolsLikelyOpen()) {
+                    if (devtoolsOpen) clearDevtoolsOverlay();
+                    else devtoolsStrikes = 0;
+                    return;
+                }
+                devtoolsStrikes++;
+                if (devtoolsStrikes >= STRIKES_TO_BLOCK) {
+                    handleDevtoolsDetected();
+                }
+            }
+
+            setInterval(recheckDevtools, 1000);
+            const devtoolsResumeBtn = document.getElementById('devtoolsResumeBtn');
+            if (devtoolsResumeBtn) {
+                devtoolsResumeBtn.addEventListener('click', () => {
+                    devtoolsStrikes = 0;
+                    recheckDevtools();
+                    if (!devtoolsOpen) {
+                        ui.focused = true;
+                        ui.lastTick = Date.now();
+                        _play();
+                    } else {
+                        showToast('กรุณาปิด DevTools ก่อน');
+                    }
+                });
+            }
+        }
+        // ── 7. Keyboard / clipboard block ──
+        if (S.acContextBlock) {
+            document.addEventListener('contextmenu', e => e.preventDefault());
+        }
+        document.addEventListener('keydown', e => {
+            if (S.acDevtoolsBlock) {
+                if (['F12', 'PrintScreen'].includes(e.key)) { e.preventDefault(); showToast('ปุ่มนี้ถูกบล็อก'); }
+                if (e.ctrlKey && e.shiftKey && ['I', 'J', 'C'].includes(e.key)) { e.preventDefault(); showToast('DevTools ถูกบล็อก'); }
+                if (e.ctrlKey && e.key === 'u') { e.preventDefault(); showToast('View Source ถูกบล็อก'); }
+                if (e.ctrlKey && e.key === 's') { e.preventDefault(); showToast('การบันทึกถูกบล็อก'); }
+            }
+            if (S.acPrintBlock && e.ctrlKey && e.key === 'p') { e.preventDefault(); showToast('การพิมพ์ถูกบล็อก'); }
+        });
+        // Clipboard block
+        if (S.acClipboardBlock) {
+            document.addEventListener('copy', e => e.preventDefault());
+            document.addEventListener('cut', e => e.preventDefault());
+        }
+
+        // ── 7b. PiP (Picture-in-Picture) Prevention ──
+        if (S.acPipBlock) {
+            function blockPip() {
+                if (document.pictureInPictureElement) {
+                    document.exitPictureInPicture().catch(() => { });
+                    _pause();
+                    if (ytP && ytP.pauseVideo) try { ytP.pauseVideo(); } catch (e) { }
+                    showToast('Picture-in-Picture ถูกบล็อก');
+                }
+            }
+            document.addEventListener('enterpictureinpicture', (e) => {
+                e.preventDefault?.();
+                document.exitPictureInPicture().catch(() => { });
+                _pause();
+                if (ytP && ytP.pauseVideo) try { ytP.pauseVideo(); } catch (err) { }
+                showToast('Picture-in-Picture ถูกบล็อก');
+                reportAc('pip_blocked');
+            });
+            setInterval(blockPip, 1000);
+            if (html5P) {
+                html5P.addEventListener('enterpictureinpicture', () => {
+                    document.exitPictureInPicture().catch(() => { });
+                    showToast('Picture-in-Picture ถูกบล็อก');
+                });
+                html5P.disablePictureInPicture = true;
+            }
+        }
+
+        // ── 7c. Idle Detection ──
+        if (S.acIdleDetection && !S.isLink) {
+            let _idleTimer = null, _idle = false;
+            const IDLE_MS = S.acIdleTimeout * 60 * 1000;
+            function resetIdleTimer() {
+                if (_idle) return;
+                clearTimeout(_idleTimer);
+                _idleTimer = setTimeout(() => {
+                    if (S.done || !ui.playing) return;
+                    // Canva: mouse events stay inside the cross-origin iframe —
+                    // do not treat that as idle / cheating while the tab is visible.
+                    if (isCanvaPlayer && !document.hidden && (ui.canvaIframeFocus || ui.playing)) {
+                        resetIdleTimer();
+                        return;
+                    }
+                    _idle = true;
+                    _pause();
+                    document.getElementById('idleOverlay').classList.add('show');
+                    reportAc('idle_timeout', { minutes: S.acIdleTimeout });
+                }, IDLE_MS);
+            }
+            window.resumeIdle = () => {
+                _idle = false;
+                document.getElementById('idleOverlay').classList.remove('show');
+                ui.focused = true; ui.lastTick = Date.now();
+                _play();
+                resetIdleTimer();
+            };
+            ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(ev =>
+                document.addEventListener(ev, resetIdleTimer, { passive: true })
+            );
+            resetIdleTimer();
+        } else {
+            window.resumeIdle = () => { };
+        }
+
+        // ── 7d. Watermark Generation ──
+        if (S.acWatermark) {
+            (function initWatermarks() {
+                document.querySelectorAll('.fs-watermark').forEach(wm => {
+                    const uid = '{{ current_user.employee_id|e }} • {{ current_user.name|e }}';
+                    for (let i = 0; i < 12; i++) {
+                        const sp = document.createElement('span');
+                        sp.className = 'fs-watermark-text';
+                        sp.textContent = uid;
+                        sp.style.left = (Math.random() * 90) + '%';
+                        sp.style.top = (Math.random() * 90) + '%';
+                        wm.appendChild(sp);
+                    }
+                });
+            })();
+        }
+
+        // ── 8. Math Verification (presence popup) ──
+        const VERIFY_RING_LEN = 326.73;
+
+        function canScheduleVerify() {
+            return !S.previewOnly && S.verifyEnabled && ui.vRound < S.verifyRounds && !S.done;
+        }
+
+        function updateVerifyStatusTag(waitSec) {
+            const tag = document.getElementById('verifyStatusTag');
+            if (!tag) return;
+            if (!S.verifyEnabled || S.previewOnly) {
+                tag.classList.remove('is-waiting', 'is-active');
+                return;
+            }
+            if (typeof waitSec === 'number' && waitSec > 0) {
+                const mins = Math.max(1, Math.ceil(waitSec / 60));
+                tag.classList.add('is-waiting');
+                tag.classList.remove('is-active');
+                tag.innerHTML = '<i class="fas fa-hourglass-half"></i> ตรวจสอบใน ~' + mins + ' นาที';
+            } else {
+                tag.classList.remove('is-waiting');
+                tag.classList.add('is-active');
+                tag.innerHTML = '<i class="fas fa-shield-alt"></i> ตรวจสอบตัวตน';
+            }
+        }
+
+        function updateVerifyCountdownUI() {
+            const pct = S.verifyTimeout > 0 ? (ui.vLeft / S.verifyTimeout) : 0;
+            const ring = document.getElementById('verifyRing');
+            const num = document.getElementById('verifyCountdown');
+            if (num) num.textContent = ui.vLeft;
+            if (ring) {
+                ring.style.strokeDashoffset = String(VERIFY_RING_LEN * (1 - pct));
+                ring.classList.toggle('is-urgent', ui.vLeft <= 10);
+            }
+        }
+
+        function hideVerifyBlockers() {
+            const blur = document.getElementById('blurOverlay');
+            const idle = document.getElementById('idleOverlay');
+            ui._verifyHiddenBlur = !!(blur && blur.classList.contains('show'));
+            ui._verifyHiddenIdle = !!(idle && idle.classList.contains('show'));
+            if (blur) blur.classList.remove('show');
+            if (idle) idle.classList.remove('show');
+            document.body.classList.add('verify-modal-open');
+        }
+
+        function closeVerifyModal() {
+            clearInterval(ui.vTimer);
+            ui.vTimer = null;
+            if (ui.verifyModal) {
+                ui.verifyModal.hide();
+            } else {
+                const el = document.getElementById('verificationModal');
+                const inst = el ? bootstrap.Modal.getInstance(el) : null;
+                if (inst) inst.hide();
+            }
+            document.body.classList.remove('verify-modal-open');
+        }
+
+        function generateMathQuestion() {
+            const ops = ['+', '-', '×'];
+            const op = ops[Math.floor(Math.random() * ops.length)];
+            let a, b;
+            if (op === '+') {
+                a = Math.floor(Math.random() * 20) + 5;
+                b = Math.floor(Math.random() * 20) + 5;
+                ui.vAns = a + b;
+            } else if (op === '-') {
+                a = Math.floor(Math.random() * 30) + 15;
+                b = Math.floor(Math.random() * 15);
+                ui.vAns = a - b;
+            } else {
+                a = Math.floor(Math.random() * 9) + 2;
+                b = Math.floor(Math.random() * 9) + 2;
+                ui.vAns = a * b;
+            }
+            return `${a} ${op} ${b} = ?`;
+        }
+
+        const showVerify = () => {
+            if (S.previewOnly || S.done || !S.verifyEnabled) return;
+            if (!ui.playing || !ui.focused) {
+                schedVerify(ui.vRound === 0);
+                return;
+            }
+            _pause();
+            ui.vLeft = S.verifyTimeout;
+            ui.vRound++;
+            const roundLabel = document.getElementById('verifyRoundLabel');
+            if (roundLabel) roundLabel.textContent = String(ui.vRound);
+            document.getElementById('mathQuestion').innerText = generateMathQuestion();
+            const answerEl = document.getElementById('mathAnswer');
+            answerEl.value = '';
+            answerEl.classList.remove('is-error');
+            document.getElementById('mathError').classList.add('d-none');
+            hideVerifyBlockers();
+            updateVerifyCountdownUI();
+            updateVerifyStatusTag();
+            if (!ui.verifyModal) {
+                ui.verifyModal = new bootstrap.Modal(document.getElementById('verificationModal'));
+            }
+            ui.verifyModal.show();
+            setTimeout(() => answerEl.focus(), 350);
+            ui.vTimer = setInterval(() => {
+                ui.vLeft--;
+                updateVerifyCountdownUI();
+                if (ui.vLeft <= 0) {
+                    closeVerifyModal();
+                    S.watchSec = Math.max(0, S.watchSec - 120);
+                    updateDOM();
+                    beacon();
+                    showToast('หมดเวลายืนยันตน (หักเวลา 2 นาที)');
+                    reportAc('verify_timeout', { round: ui.vRound });
+                    schedVerify(false);
+                }
+            }, 1000);
+        };
+
+        window.confirmPresence = () => {
+            const answerEl = document.getElementById('mathAnswer');
+            const u = parseInt(answerEl.value, 10);
+            if (isNaN(u) || u !== ui.vAns) {
+                document.getElementById('mathError').classList.remove('d-none');
+                answerEl.classList.add('is-error');
+                answerEl.style.transform = 'translateX(-8px)';
+                setTimeout(() => { answerEl.style.transform = 'translateX(8px)'; }, 80);
+                setTimeout(() => { answerEl.style.transform = 'translateX(0)'; }, 160);
+                answerEl.focus();
+                reportAc('verify_fail', { round: ui.vRound }, 'warning');
+                return;
+            }
+            closeVerifyModal();
+            showToast('ยืนยันตัวตนสำเร็จ');
+            if (typeof window.resumeFocus === 'function') window.resumeFocus();
+            else if (typeof window.resumeIdle === 'function' && ui._verifyHiddenIdle) window.resumeIdle();
+            else { ui.focused = true; ui.lastTick = Date.now(); _play(); }
+            schedVerify(false);
+        };
+
+        const schedVerify = (isFirst) => {
+            if (!canScheduleVerify()) {
+                updateVerifyStatusTag();
+                return;
+            }
+            clearTimeout(ui.vScheduleTimer);
+            const minM = Math.min(S.verifyMin, S.verifyMax);
+            const maxM = Math.max(S.verifyMin, S.verifyMax);
+            let delayMs;
+            if (isFirst || ui.vRound === 0) {
+                const firstMaxSec = Math.max(60, Math.min(maxM * 60, 180));
+                const firstMinSec = Math.min(45, firstMaxSec);
+                delayMs = Math.round((Math.random() * (firstMaxSec - firstMinSec) + firstMinSec) * 1000);
+            } else {
+                delayMs = Math.round((Math.random() * (maxM - minM) + minM) * 60 * 1000);
+            }
+            updateVerifyStatusTag(Math.ceil(delayMs / 1000));
+            ui.vScheduleTimer = setTimeout(() => {
+                if (ui.playing && ui.focused && canScheduleVerify()) {
+                    showVerify();
+                } else {
+                    schedVerify(false);
+                }
+            }, delayMs);
+        };
+
+        function onLearningActive() {
+            if (!canScheduleVerify() || ui.verifyInitDone) return;
+            ui.verifyInitDone = true;
+            schedVerify(true);
+        }
+
+        const mathAnswerEl = document.getElementById('mathAnswer');
+        if (mathAnswerEl) {
+            mathAnswerEl.addEventListener('keydown', e => { if (e.key === 'Enter') confirmPresence(); });
+            mathAnswerEl.addEventListener('input', () => {
+                mathAnswerEl.classList.remove('is-error');
+                document.getElementById('mathError').classList.add('d-none');
+            });
+        }
+
+        // ── 9. Heartbeat (10s) ──
+        const sendHB = async () => {
+            const linkHb = S.isLink && S.linkOpened;
+            if (S.previewOnly || ui.hbBusy || S.done) return;
+            if (!(ui.focused && ui.playing) && !linkHb) return; ui.hbBusy = true;
+            const ct = Math.floor(_getPos());
+            try {
+                const r = await fetch(S.hbUrl, { method: 'POST', headers: postHeaders, body: JSON.stringify({ session_token: S.token, current_time: ct, lesson_id: S.lessonId, watch_seconds: S.watchSec }) });
+                const d = await r.json();
+                if (d.cheat_detected) {
+                    console.warn('[Anti-Cheat] Server flagged suspicious activity');
+                }
+                if (d.ok) {
+                    applyProgressResponse(d);
+                    if (d.is_completed && !S.done) showCompletedUI(d);
+                    else showSave();
+                    const dot = document.getElementById('heartbeatDot'); if (dot) dot.style.background = '#10b981';
+                    document.getElementById('heartbeatStatus').textContent = 'บันทึกแล้ว';
+                }
+                if (r.status === 403 && d.cheat_detected) {
+                    _pause();
+                    showToast('ตรวจพบพฤติกรรมผิดปกติ กรุณารีโหลดหน้า');
+                }
+            } catch (e) { const dot = document.getElementById('heartbeatDot'); if (dot) dot.style.background = '#ef4444'; document.getElementById('heartbeatStatus').textContent = 'ขาดการเชื่อมต่อ'; }
+            finally { ui.hbBusy = false; }
+        };
+        setInterval(sendHB, 10000);
+
+        // ── 10. Beacon Save (keepalive fetch with CSRF) ──
+        const beacon = () => {
+            if (S.done || S.previewOnly) return;
+            S.lastPos = Math.floor(_getPos()) || S.lastPos;
+            const p = JSON.stringify({ position: S.lastPos, max_position: S.maxPos, status: 'in_progress', watch_seconds: S.watchSec, session_token: S.token });
+            try { localStorage.setItem(LSK, JSON.stringify({ p: S.lastPos, mp: S.maxPos, ws: S.watchSec, ts: Date.now() })); } catch (e) { }
+            fetch(S.saveUrl, { method: 'POST', headers: postHeaders, body: p, keepalive: true }).catch(() => {});
+        };
+        window.addEventListener('beforeunload', beacon);
+        setInterval(() => {
+            if (!S.previewOnly && !S.done && S.watchSec > 0 && (ui.focused || (S.isLink && S.linkOpened))) beacon();
+        }, 30000);
+
+        const handleCompletion = () => {
+            if (S.previewOnly || S.done || completing) return;
+            if (!canCompleteLink()) return;
+            if (S.watchSec < S.requiredWatch) return;
+            completing = true;
+            fetch(S.saveUrl, { method: 'POST', headers: postHeaders, body: JSON.stringify({ position: S.lastPos, max_position: S.maxPos, status: 'in_progress', watch_seconds: S.watchSec, session_token: S.token }) })
+                .then(r => { if (!r.ok) throw new Error('save failed'); return r.json(); })
+                .then(d => {
+                    applyProgressResponse(d);
+                    if (!d.is_completed) {
+                        completing = false;
+                        return;
+                    }
+                    showCompletedUI(d);
+                })
+                .catch(e => { completing = false; console.error('Completion save failed:', e); showToast('บันทึกความคืบหน้าไม่สำเร็จ กรุณาลองใหม่'); });
+        };
+
+        // ── INIT ──
+        const clipDurInit = document.getElementById('clipDuration');
+        if (clipDurInit && (usePositionWatch || isCanvaPlayer)) clipDurInit.innerText = fmt(S.durSec);
+        const clipPosInit = document.getElementById('clipPosition');
+        if (clipPosInit && isCanvaPlayer) clipPosInit.innerText = fmt(S.watchSec);
+        if (S.isLink && S._linkResumePending) {
+            ui.playing = true;
+            ui.lastTick = Date.now();
+            if (S.linkIframeEnabled && !shouldPreferTabMode()) {
+                setLinkView('iframe');
+                loadLinkIframe();
+                // Probe in background; if blocked, bounce to tab quickly
+                probeLinkEmbedHint().then((hint) => {
+                    if ((hint === 'unlikely' || shouldPreferTabMode()) && S.linkMode === 'iframe') {
+                        rememberPreferTab();
+                        clearIframeTimers();
+                        _iframeLoadGen += 1;
+                        setLinkView('tab');
+                        showToast('เว็บนี้บล็อกการฝังในหน้า — ใช้แท็บใหม่แทน');
+                    }
+                });
+            } else {
+                setLinkView('tab');
+            }
+            S._linkResumePending = false;
+        }
+        updateDOM();
+        if (S.isLink) updateLinkPanel();
+        if (S.isLink && S.linkOpened && !S.done && !S.previewOnly && S.saveUrl) {
+            fetch(S.saveUrl, {
+                method: 'POST', headers: postHeaders,
+                body: JSON.stringify({ position: S.lastPos, max_position: S.maxPos, status: 'in_progress', watch_seconds: S.watchSec, session_token: S.token })
+            }).then(r => r.ok ? r.json() : null).then(d => {
+                if (!d) return;
+                applyProgressResponse(d);
+                if (d.is_completed && !S.done) showCompletedUI(d);
+            }).catch(() => {});
+        }
+        if (S.verifyEnabled && !S.previewOnly && !S.isLink) {
+            updateVerifyStatusTag();
+            if (ui.playing) onLearningActive();
+        }
+
+        // Light proctoring: device fingerprint + fullscreen hint
+        if (!S.previewOnly && S.lessonId) {
+            const fp = [navigator.userAgent, screen.width, screen.height, navigator.language].join('|');
+            fetch('{{ url_for("lms_bp.proctor_start") }}', {
+                method: 'POST', headers: postHeaders,
+                body: JSON.stringify({ lesson_id: S.lessonId, fingerprint: fp, fullscreen: !!document.fullscreenElement })
+            }).catch(function () {});
+            document.addEventListener('fullscreenchange', function () {
+                if (!document.fullscreenElement && S.acDevtoolsBlock) {
+                    showToast('แนะนำให้เรียนในโหมดเต็มหน้าจอ');
+                }
+            });
+        }
+
+        // Checklist lesson type
+        const clEl = document.getElementById('lessonChecklist');
+        if (clEl && clEl.dataset.checklist) {
+            try {
+                const items = JSON.parse(clEl.dataset.checklist);
+                const ul = document.getElementById('checklistItems');
+                const doneBtn = document.getElementById('checklistDoneBtn');
+                if (!Array.isArray(items) || !items.length) {
+                    clEl.innerHTML = '<p class="text-warning mb-0"><i class="fas fa-exclamation-triangle"></i> ไม่พบรายการ checklist</p>';
+                } else {
+                items.forEach(function (txt) {
+                    const li = document.createElement('li');
+                    li.className = 'mb-2';
+                    const label = document.createElement('label');
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.className = 'me-2 cl-item';
+                    label.appendChild(cb);
+                    label.appendChild(document.createTextNode(' ' + String(txt)));
+                    li.appendChild(label);
+                    ul.appendChild(li);
+                });
+                ul.addEventListener('change', function () {
+                    const all = ul.querySelectorAll('.cl-item');
+                    const ok = Array.from(all).every(function (c) { return c.checked; });
+                    if (doneBtn) doneBtn.disabled = !ok;
+                });
+                if (doneBtn) doneBtn.addEventListener('click', function () {
+                    if (S.previewOnly || S.done) return;
+                    doneBtn.disabled = true;
+                    fetch(S.saveUrl, {
+                        method: 'POST', headers: postHeaders,
+                        body: JSON.stringify({
+                            position: S.lastPos,
+                            max_position: S.maxPos,
+                            status: 'in_progress',
+                            watch_seconds: S.watchSec,
+                            session_token: S.token,
+                            checklist_done: true
+                        })
+                    }).then(function (r) {
+                        if (!r.ok) throw new Error('save failed');
+                        return r.json();
+                    }).then(function (d) {
+                        applyProgressResponse(d);
+                        if (d.is_completed) showCompletedUI(d);
+                        else {
+                            doneBtn.disabled = false;
+                            showToast('ยังบันทึกไม่สำเร็จ กรุณาลองใหม่');
+                        }
+                    }).catch(function () {
+                        doneBtn.disabled = false;
+                        showToast('บันทึกความคืบหน้าไม่สำเร็จ กรุณาลองใหม่');
+                    });
+                });
+                }
+            } catch (e) {
+                clEl.innerHTML = '<p class="text-danger mb-0"><i class="fas fa-exclamation-triangle"></i> โหลด checklist ไม่สำเร็จ</p>';
+            }
+        }
+    })();
+</script>
+{% endblock %}

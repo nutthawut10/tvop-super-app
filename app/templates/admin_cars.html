@@ -1,0 +1,579 @@
+﻿{% extends "base.html" %}
+{% from 'car/_components.html' import car_css, car_breadcrumb, car_btn_back_calendar, car_btn %}
+
+{% block title %}จัดการรถบริษัท{% endblock %}
+
+{% block head %}
+{{ car_css() }}
+{% endblock %}
+
+{% block content %}
+{% set active_count = namespace(n=0) %}
+{% set inactive_count = namespace(n=0) %}
+{% for car in cars %}
+    {% if car.is_active %}{% set active_count.n = active_count.n + 1 %}{% else %}{% set inactive_count.n = inactive_count.n + 1 %}{% endif %}
+{% endfor %}
+
+<div class="container-fluid py-3 py-md-4 admin-cars-page my-bookings-page">
+
+{{ car_breadcrumb([
+    {'label': 'Portal', 'url': url_for('main.index')},
+    {'label': 'ปฏิทินจองรถ', 'url': url_for('car_bp.calendar')},
+    {'label': 'จัดการรถ', 'url': none}
+]) }}
+
+<header class="mb-page-head">
+    <div>
+        <h1 class="car-page-title mb-page-title">ข้อมูลรถบริษัท</h1>
+        <p class="mb-page-sub">เพิ่ม แก้ไข และจัดการสถานะรถในระบบจอง</p>
+    </div>
+    <div class="mb-page-actions d-none d-md-flex">
+        {{ car_btn_back_calendar() }}
+        {{ car_btn(url_for('car_bp.dashboard'), 'Dashboard', 'secondary', 'fas fa-chart-pie') }}
+        <button type="button" class="car-btn car-btn-primary" data-bs-toggle="modal" data-bs-target="#addCarModal">
+            <i class="fas fa-plus" aria-hidden="true"></i><span>เพิ่มรถใหม่</span>
+        </button>
+    </div>
+</header>
+
+<div class="ac-stat-row">
+    <div class="ac-stat-chip">
+        <span class="ac-stat-label">ทั้งหมด</span>
+        <strong>{{ cars|length }}</strong>
+    </div>
+    <div class="ac-stat-chip ac-stat-chip--ok">
+        <span class="ac-stat-label">พร้อมใช้งาน</span>
+        <strong>{{ active_count.n }}</strong>
+    </div>
+    <div class="ac-stat-chip ac-stat-chip--warn">
+        <span class="ac-stat-label">ซ่อมบำรุง</span>
+        <strong>{{ maintenance_by_car|length }}</strong>
+    </div>
+    <div class="ac-stat-chip ac-stat-chip--muted">
+        <span class="ac-stat-label">ปิดใช้งาน</span>
+        <strong>{{ inactive_count.n }}</strong>
+    </div>
+</div>
+
+<section class="mb-shell" aria-label="รายการรถบริษัท">
+    <div class="mb-shell-toolbar">
+        <div class="ac-toolbar-title">
+            <i class="fas fa-car-side" aria-hidden="true"></i>
+            <span>รายการรถ</span>
+        </div>
+        <div class="mb-toolbar-tools">
+            <div class="mb-search-wrap">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" class="mb-search-input" id="carSearch"
+                    placeholder="ค้นหาทะเบียน ยี่ห้อ..." autocomplete="off" aria-label="ค้นหารถ">
+            </div>
+        </div>
+    </div>
+
+    <div class="ac-car-grid" id="carGrid">
+        {% for car in cars %}
+        {% set maint = maintenance_by_car.get(car.id) %}
+        <article class="ac-car-card{% if maint %} ac-car-card--maint{% elif not car.is_active %} ac-car-card--inactive{% endif %}"
+            data-search="{{ (car.registration ~ ' ' ~ (car.brand or '') ~ ' ' ~ (car.details or ''))|lower }}">
+            <div class="ac-car-card-media">
+                {% if car.image_path %}
+                <img loading="lazy" decoding="async" src="{{ url_for('static', filename=car.image_path) }}" alt="{{ car.registration }}"
+                    class="ac-car-photo" data-bs-toggle="modal" data-bs-target="#viewImageModal{{ car.id }}">
+                {% else %}
+                <div class="ac-car-photo ac-car-photo--empty">
+                    <i class="fas fa-car" aria-hidden="true"></i>
+                </div>
+                {% endif %}
+                <div class="ac-car-badges">
+                    {% if maint %}
+                    <span class="mb-badge mb-badge-pending ac-badge-maint"><i class="fas fa-wrench"></i> ซ่อมบำรุง</span>
+                    {% elif car.is_active %}
+                    <span class="mb-badge mb-badge-approved">พร้อมใช้</span>
+                    {% else %}
+                    <span class="mb-badge mb-badge-cancelled">ปิดใช้งาน</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="ac-car-card-body">
+                <h3 class="ac-car-plate">{{ car.registration }}</h3>
+                <p class="ac-car-brand">{{ car.brand or 'ไม่ระบุยี่ห้อ/รุ่น' }}</p>
+                <div class="ac-car-meta">
+                    {% if car.capacity %}
+                    <span><i class="fas fa-users" aria-hidden="true"></i> {{ car.capacity }} ที่นั่ง</span>
+                    {% endif %}
+                    {% if car.details %}
+                    <span class="ac-car-details" title="{{ car.details }}">{{ car.details }}</span>
+                    {% endif %}
+                </div>
+                {% if maint %}
+                <p class="ac-maint-line">
+                    <i class="far fa-clock" aria-hidden="true"></i>
+                    {{ maint.start_time.strftime('%d/%m %H:%M') }} – {{ maint.end_time.strftime('%d/%m %H:%M') }}
+                </p>
+                {% endif %}
+            </div>
+
+            <div class="mb-card-foot ac-car-foot">
+                {% if maint %}
+                <button type="button" class="mb-btn-action mb-btn-action--primary" data-bs-toggle="modal"
+                    data-bs-target="#returnMaintenanceModal{{ car.id }}">
+                    <i class="fas fa-check-circle"></i><span>กลับจากซ่อม</span>
+                </button>
+                {% else %}
+                <button type="button" class="mb-btn-action mb-btn-action--receipt" data-bs-toggle="modal"
+                    data-bs-target="#maintenanceCarModal{{ car.id }}">
+                    <i class="fas fa-wrench"></i><span>ซ่อมบำรุง</span>
+                </button>
+                {% endif %}
+                <button type="button" class="mb-btn-action mb-btn-action--receipt" data-bs-toggle="modal"
+                    data-bs-target="#editCarModal{{ car.id }}">
+                    <i class="fas fa-pen"></i><span>แก้ไข</span>
+                </button>
+                <button type="button" class="mb-btn-action mb-btn-action--danger" data-bs-toggle="modal"
+                    data-bs-target="#deleteCarModal{{ car.id }}">
+                    <i class="fas fa-trash"></i><span>ลบ</span>
+                </button>
+            </div>
+        </article>
+        {% else %}
+        <div class="ac-empty-state" id="carEmptyState">
+            <i class="fas fa-car-side" aria-hidden="true"></i>
+            <h3>ยังไม่มีข้อมูลรถในระบบ</h3>
+            <p>เริ่มต้นด้วยการเพิ่มรถคันแรกของบริษัท</p>
+            <button type="button" class="car-btn car-btn-primary" data-bs-toggle="modal" data-bs-target="#addCarModal">
+                <i class="fas fa-plus" aria-hidden="true"></i><span>เพิ่มรถใหม่</span>
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+
+    <p class="ac-search-empty d-none" id="carSearchEmpty">ไม่พบรถที่ตรงกับคำค้นหา</p>
+</section>
+
+<div class="mb-mobile-book-bar d-md-none">
+    <button type="button" class="car-btn car-btn-primary w-100" data-bs-toggle="modal" data-bs-target="#addCarModal">
+        <i class="fas fa-plus" aria-hidden="true"></i><span>เพิ่มรถใหม่</span>
+    </button>
+</div>
+
+</div>
+
+<!-- Modals -->
+{% for car in cars %}
+{% set maint = maintenance_by_car.get(car.id) %}
+
+{% if car.image_path %}
+<div class="modal fade" id="viewImageModal{{ car.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content ac-image-modal border-0">
+            <div class="modal-body p-0">
+                <button type="button" class="btn-close ac-image-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <img loading="lazy" decoding="async" src="{{ url_for('static', filename=car.image_path) }}" alt="{{ car.registration }}" class="ac-image-full">
+                <div class="ac-image-caption">{{ car.registration }}{% if car.brand %} · {{ car.brand }}{% endif %}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if maint %}
+<div class="modal fade" id="returnMaintenanceModal{{ car.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" action="{{ url_for('car_bp.manage_cars') }}" class="modal-content mb-edit-modal ac-car-modal border-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="maintenance_return_early">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
+            <input type="hidden" name="booking_id" value="{{ maint.id }}">
+            <div class="modal-header mb-edit-modal-header border-0 pb-0">
+                <div>
+                    <div class="d-flex align-items-center mb-1">
+                        <i class="fas fa-check-circle mb-edit-modal-icon ac-icon-success" aria-hidden="true"></i>
+                        <h5 class="modal-title fw-bold mb-0">กลับจากซ่อมบำรุง</h5>
+                    </div>
+                    <p class="mb-edit-modal-sub small text-muted mb-0">{{ car.registration }}</p>
+                </div>
+                <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body ac-car-modal-body pt-3">
+                <div class="ac-notice ac-notice--success">
+                    <i class="fas fa-circle-check" aria-hidden="true"></i>
+                    <span>รถคันนี้กำลังอยู่ในช่วงซ่อมบำรุง — บันทึกเวลากลับเพื่อเปิดให้จองได้ทันที</span>
+                </div>
+                <section class="ac-form-section">
+                    <h6 class="ac-form-section-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i>รายละเอียดการซ่อม</h6>
+                    <p class="ac-maint-detail"><strong>ช่วงเวลา:</strong> {{ maint.start_time.strftime('%d/%m/%Y %H:%M') }} – {{ maint.end_time.strftime('%d/%m/%Y %H:%M') }}</p>
+                    <p class="ac-maint-detail mb-0"><strong>สาเหตุ:</strong> {{ maint.purpose }}</p>
+                </section>
+                <div class="mb-0">
+                    <label class="form-label fw-semibold small mb-1">เวลาที่รถกลับมาพร้อมใช้งาน <span class="text-danger">*</span></label>
+                    <input type="datetime-local" class="form-control form-control-sm mb-edit-input maint-return-time" name="return_time"
+                        data-planned-end="{{ maint.end_time.strftime('%Y-%m-%dT%H:%M') }}"
+                        data-planned-start="{{ maint.start_time.strftime('%Y-%m-%dT%H:%M') }}" required>
+                    <p class="form-text small text-muted mb-0 mt-1">ปฏิทินจะปรับช่วงซ่อมให้สั้นลงตามเวลานี้</p>
+                </div>
+            </div>
+            <div class="modal-footer mb-edit-modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost car-btn-sm flex-shrink-0" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="ac-save-btn ac-save-btn--success flex-grow-1">
+                    <i class="fas fa-check me-2" aria-hidden="true"></i>ยืนยันกลับจากซ่อม
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="modal fade" id="maintenanceCarModal{{ car.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" action="{{ url_for('car_bp.manage_cars') }}" class="modal-content mb-edit-modal ac-car-modal border-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="maintenance">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
+            <div class="modal-header mb-edit-modal-header border-0 pb-0">
+                <div>
+                    <div class="d-flex align-items-center mb-1">
+                        <i class="fas fa-wrench mb-edit-modal-icon ac-icon-warn" aria-hidden="true"></i>
+                        <h5 class="modal-title fw-bold mb-0">แจ้งซ่อมบำรุง</h5>
+                    </div>
+                    <p class="mb-edit-modal-sub small text-muted mb-0">{{ car.registration }}</p>
+                </div>
+                <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body ac-car-modal-body pt-3">
+                <div class="ac-notice ac-notice--warn">
+                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                    <span>รถจะถูกบล็อกจากการจองในช่วงเวลาที่กำหนด</span>
+                </div>
+                <section class="ac-form-section">
+                    <h6 class="ac-form-section-title"><i class="far fa-clock" aria-hidden="true"></i>ช่วงเวลาซ่อม</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">เริ่มซ่อม <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm mb-edit-input" name="start_time" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">สิ้นสุดการซ่อม <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm mb-edit-input" name="end_time" required>
+                        </div>
+                    </div>
+                </section>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small mb-1">ประเภทการซ่อม</label>
+                    <select class="form-select form-select-sm mb-edit-input" name="maintenance_type">
+                        <option value="scheduled">ซ่อมบำรุงตามกำหนด</option>
+                        <option value="repair">ซ่อมแซมเร่งด่วน</option>
+                        <option value="inspection">ตรวจสภาพ / ต่อ พ.ร.บ.</option>
+                        <option value="tire">เปลี่ยนยาง / ระบบเบรก</option>
+                        <option value="body">ซ่อมตัวถัง / ทำสี</option>
+                        <option value="other">อื่น ๆ</option>
+                    </select>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label fw-semibold small mb-1">สาเหตุ / รายละเอียด <span class="text-danger">*</span></label>
+                    <textarea class="form-control form-control-sm mb-edit-input" name="reason" rows="3" required
+                        placeholder="เช่น เปลี่ยนถ่ายน้ำมันเครื่อง, ซ่อมแอร์"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer mb-edit-modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost car-btn-sm flex-shrink-0" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="ac-save-btn ac-save-btn--warn flex-grow-1">
+                    <i class="fas fa-wrench me-2" aria-hidden="true"></i>บันทึกการซ่อม
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="editCarModal{{ car.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" action="{{ url_for('car_bp.manage_cars') }}" class="modal-content mb-edit-modal ac-car-modal border-0"
+            enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="edit">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
+            <input type="hidden" name="remove_image" id="removeImage{{ car.id }}" value="false">
+            <div class="modal-header mb-edit-modal-header border-0 pb-0">
+                <div>
+                    <div class="d-flex align-items-center mb-1">
+                        <i class="fas fa-pen-to-square mb-edit-modal-icon ac-icon-primary" aria-hidden="true"></i>
+                        <h5 class="modal-title fw-bold mb-0">แก้ไขข้อมูลรถ</h5>
+                    </div>
+                    <p class="mb-edit-modal-sub small text-muted mb-0">{{ car.registration }}{% if car.brand %} · {{ car.brand }}{% endif %}</p>
+                </div>
+                <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body ac-car-modal-body pt-3">
+                <section class="ac-form-section ac-form-section--media">
+                    <h6 class="ac-form-section-title"><i class="fas fa-image" aria-hidden="true"></i>รูปรถ</h6>
+                    <div class="ac-image-upload">
+                        <div id="editImagePreview{{ car.id }}" class="ac-image-preview">
+                            {% if car.image_path %}
+                            <img loading="lazy" decoding="async" src="{{ url_for('static', filename=car.image_path) }}" alt="{{ car.registration }}">
+                            <button type="button" class="ac-image-remove" onclick="removeCarImage({{ car.id }})" aria-label="ลบรูป">
+                                <i class="fas fa-times" aria-hidden="true"></i>
+                            </button>
+                            {% else %}
+                            <div class="ac-image-placeholder">
+                                <i class="fas fa-camera" aria-hidden="true"></i>
+                                <span>ยังไม่มีรูป</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="ac-image-controls">
+                            <input type="file" class="form-control form-control-sm mb-edit-input" name="car_image" accept="image/*"
+                                id="editCarImage{{ car.id }}" onchange="previewEditImage(this, {{ car.id }})">
+                            <p class="form-text small text-muted mb-0 mt-1">PNG, JPG, WEBP — แนะนำ 400×300 px</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="ac-form-section">
+                    <h6 class="ac-form-section-title"><i class="fas fa-id-card" aria-hidden="true"></i>ข้อมูลรถ</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">ทะเบียนรถ <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input" name="registration"
+                                value="{{ car.registration }}" required placeholder="เช่น 1กข 1234 กทม">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">ยี่ห้อ/รุ่น</label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input" name="brand"
+                                value="{{ car.brand or '' }}" placeholder="เช่น Toyota Fortuner">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small mb-1">จำนวนที่นั่ง</label>
+                            <input type="number" class="form-control form-control-sm mb-edit-input" name="capacity"
+                                value="{{ car.capacity or '' }}" placeholder="7" min="1">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold small mb-1">รายละเอียด</label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input" name="details"
+                                value="{{ car.details or '' }}" placeholder="สี, ตู้เย็นในตัว ฯลฯ">
+                        </div>
+                    </div>
+                </section>
+
+                <div class="ac-status-toggle">
+                    <div>
+                        <strong class="small d-block">สถานะการใช้งาน</strong>
+                        <span class="text-muted small">ปิดใช้งานจะซ่อนรถจากปฏิทินจอง</span>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="isActive{{ car.id }}" name="is_active"
+                            value="true" {% if car.is_active %}checked{% endif %}>
+                        <label class="form-check-label small fw-semibold" for="isActive{{ car.id }}">พร้อมใช้งาน</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer mb-edit-modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost car-btn-sm flex-shrink-0" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="ac-save-btn flex-grow-1">
+                    <i class="fas fa-check me-2" aria-hidden="true"></i>บันทึกการแก้ไข
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteCarModal{{ car.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{{ url_for('car_bp.manage_cars') }}" class="modal-content mb-edit-modal ac-car-modal ac-confirm-modal border-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
+            <div class="modal-body ac-confirm-body text-center">
+                <div class="ac-confirm-icon ac-confirm-icon--danger">
+                    <i class="fas fa-trash-can" aria-hidden="true"></i>
+                </div>
+                <h5 class="fw-bold mb-2">ลบข้อมูลรถ?</h5>
+                <p class="text-muted mb-0">
+                    คุณต้องการลบ <strong>{{ car.registration }}</strong> ใช่หรือไม่<br>
+                    <span class="small">หากมีประวัติการจอง ระบบจะปิดใช้งานแทนการลบ</span>
+                </p>
+            </div>
+            <div class="modal-footer mb-edit-modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost car-btn-sm flex-grow-1" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="mb-btn-action mb-btn-action--danger flex-grow-1" style="border:none;">
+                    <i class="fas fa-trash"></i><span>ยืนยันลบ</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+
+<div class="modal fade" id="addCarModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" action="{{ url_for('car_bp.manage_cars') }}" class="modal-content mb-edit-modal ac-car-modal border-0"
+            enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="add">
+            <div class="modal-header mb-edit-modal-header border-0 pb-0">
+                <div>
+                    <div class="d-flex align-items-center mb-1">
+                        <i class="fas fa-plus-circle mb-edit-modal-icon ac-icon-primary" aria-hidden="true"></i>
+                        <h5 class="modal-title fw-bold mb-0">เพิ่มรถใหม่</h5>
+                    </div>
+                    <p class="mb-edit-modal-sub small text-muted mb-0">ลงทะเบียนรถบริษัทเข้าระบบจอง</p>
+                </div>
+                <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body ac-car-modal-body pt-3">
+                <section class="ac-form-section ac-form-section--media">
+                    <h6 class="ac-form-section-title"><i class="fas fa-image" aria-hidden="true"></i>รูปรถ</h6>
+                    <div class="ac-image-upload">
+                        <div id="addImagePreview" class="ac-image-preview">
+                            <div class="ac-image-placeholder">
+                                <i class="fas fa-camera" aria-hidden="true"></i>
+                                <span>อัปโหลดรูป</span>
+                            </div>
+                        </div>
+                        <div class="ac-image-controls">
+                            <input type="file" class="form-control form-control-sm mb-edit-input" name="car_image" accept="image/*"
+                                onchange="previewAddImage(this)">
+                            <p class="form-text small text-muted mb-0 mt-1">PNG, JPG, WEBP — แนะนำ 400×300 px</p>
+                        </div>
+                    </div>
+                </section>
+                <section class="ac-form-section">
+                    <h6 class="ac-form-section-title"><i class="fas fa-id-card" aria-hidden="true"></i>ข้อมูลรถ</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">ทะเบียนรถ <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input" name="registration" required
+                                placeholder="เช่น 1กข 1234 กทม">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">ยี่ห้อ/รุ่น</label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input" name="brand"
+                                placeholder="เช่น Toyota Fortuner">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small mb-1">จำนวนที่นั่ง</label>
+                            <input type="number" class="form-control form-control-sm mb-edit-input" name="capacity"
+                                placeholder="7" min="1">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold small mb-1">รายละเอียด</label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input" name="details"
+                                placeholder="สี, ตู้เย็นในตัว ฯลฯ">
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <div class="modal-footer mb-edit-modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost car-btn-sm flex-shrink-0" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="ac-save-btn flex-grow-1">
+                    <i class="fas fa-plus me-2" aria-hidden="true"></i>เพิ่มรถ
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var MAX_CAR_IMAGE_BYTES = 2 * 1024 * 1024;
+    var ALLOWED_CAR_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+
+    function validateCarImageInput(input) {
+        if (!input || !input.files || !input.files[0]) return true;
+        var file = input.files[0];
+        if (ALLOWED_CAR_IMAGE_TYPES.indexOf(file.type) < 0) {
+            alert('รองรับเฉพาะไฟล์ PNG, JPG, GIF หรือ WEBP');
+            input.value = '';
+            return false;
+        }
+        if (file.size > MAX_CAR_IMAGE_BYTES) {
+            alert('ขนาดรูปรถต้องไม่เกิน 2MB');
+            input.value = '';
+            return false;
+        }
+        return true;
+    }
+
+    function previewAddImage(input) {
+        var preview = document.getElementById('addImagePreview');
+        if (!preview || !input.files || !input.files[0]) return;
+        if (!validateCarImageInput(input)) return;
+        var reader = new FileReader();
+        reader.onload = function (e) {
+            preview.innerHTML = '<img loading="lazy" decoding="async" src="' + e.target.result + '" alt="preview">';
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+    window.previewAddImage = previewAddImage;
+
+    function previewEditImage(input, carId) {
+        var preview = document.getElementById('editImagePreview' + carId);
+        var removeField = document.getElementById('removeImage' + carId);
+        if (removeField) removeField.value = 'false';
+        if (!preview || !input.files || !input.files[0]) return;
+        if (!validateCarImageInput(input)) return;
+        var reader = new FileReader();
+        reader.onload = function (e) {
+            preview.innerHTML =
+                '<img loading="lazy" decoding="async" src="' + e.target.result + '" alt="preview">' +
+                '<button type="button" class="ac-image-remove" onclick="removeCarImage(' + carId + ')" aria-label="ลบรูป">' +
+                '<i class="fas fa-times" aria-hidden="true"></i></button>';
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+    window.previewEditImage = previewEditImage;
+
+    function removeCarImage(carId) {
+        var preview = document.getElementById('editImagePreview' + carId);
+        var removeField = document.getElementById('removeImage' + carId);
+        if (preview) {
+            preview.innerHTML =
+                '<div class="ac-image-placeholder">' +
+                '<i class="fas fa-camera" aria-hidden="true"></i><span>ยังไม่มีรูป</span></div>';
+        }
+        if (removeField) removeField.value = 'true';
+        var fileInput = document.getElementById('editCarImage' + carId);
+        if (fileInput) fileInput.value = '';
+    }
+    window.removeCarImage = removeCarImage;
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    function defaultMaintReturnLocalValue() {
+        var d = new Date();
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+            'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+
+    document.querySelectorAll('.maint-return-time').forEach(function (input) {
+        if (!input.value) {
+            var nowVal = defaultMaintReturnLocalValue();
+            var plannedEnd = input.getAttribute('data-planned-end') || '';
+            var plannedStart = input.getAttribute('data-planned-start') || '';
+            if (plannedEnd && nowVal > plannedEnd) input.value = plannedEnd;
+            else if (plannedStart && nowVal < plannedStart) input.value = plannedStart;
+            else input.value = nowVal;
+        }
+    });
+
+    var searchInput = document.getElementById('carSearch');
+    var grid = document.getElementById('carGrid');
+    var searchEmpty = document.getElementById('carSearchEmpty');
+    if (searchInput && grid) {
+        searchInput.addEventListener('input', function () {
+            var q = (searchInput.value || '').trim().toLowerCase();
+            var visible = 0;
+            grid.querySelectorAll('.ac-car-card').forEach(function (card) {
+                var hay = card.getAttribute('data-search') || '';
+                var show = !q || hay.indexOf(q) !== -1;
+                card.classList.toggle('mb-hidden-by-search', !show);
+                if (show) visible += 1;
+            });
+            if (searchEmpty) searchEmpty.classList.toggle('d-none', !q || visible > 0);
+        });
+    }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<article class="rc-card rc-letter">
+    <p class="rc-kicker">{{ rc_company }} · {{ cand.offer_ref }}</p>
+    <h1>หนังสือเสนอจ้าง</h1>
+    <p>เรียน {{ cand.full_name }}</p>
+    <p>บริษัทขอเสนอให้เข้าทำงานในตำแหน่ง <b>{{ cand.requisition.title if cand.requisition else '—' }}</b> แผนก {{ cand.requisition.department if cand.requisition else '—' }} ระดับ {{ cand.requisition.jl if cand.requisition else '—' }}</p>
+    <p>เงินเดือนที่เสนอ <b>{{ rc_money(cand.offer_salary) }}</b> บาท กรอบของตำแหน่งนี้คือ {{ rc_money(salary_low) }} ถึง {{ rc_money(salary_high) }} บาท</p>
+    {% if cand.offer_reason %}<p>เหตุผลประกอบ: {{ cand.offer_reason }}</p>{% endif %}
+    <p>ข้อเสนอนี้ใช้ได้ถึง {{ cand.offer_expires.strftime('%d %B %Y') if cand.offer_expires else '—' }} และวันเริ่มงานที่คาดไว้คือ {{ cand.start_date.strftime('%d %B %Y') if cand.start_date else 'จะแจ้งอีกครั้ง' }}</p>
+    <p>อนุมัติโดยเจ้าของระบบเมื่อ {{ cand.offer_approved_on.strftime('%d %B %Y') if cand.offer_approved_on else '—' }}</p>
+    <div class="rc-actions">
+        <button class="rc-btn rc-btn-primary" type="button" onclick="window.print()">พิมพ์หนังสือ</button>
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.profile', candidate_id=cand.id) }}">กลับโปรไฟล์</a>
+    </div>
+</article>
+{% endblock %}

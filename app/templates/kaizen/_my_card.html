@@ -1,0 +1,142 @@
+{% from "kaizen/_macros.html" import status_badge, my_workflow_hero, my_workflow_actions, my_workflow_status_compact, lightbox_thumb %}
+{% set cover = s.photos.filter_by(photo_type='after').first() or s.photos.filter_by(photo_type='before').first() %}
+{% set dept = s.submitter_department or (s.user.department if s.user else '') or '—' %}
+<article class="kz-my-card-v2"
+         id="kz-{{ s.id }}"
+         data-submission-id="{{ s.id }}"
+         data-status="{{ s.status }}"
+         data-group="{% if s.status == 'draft' %}draft{% elif s.status in ['pending', 'pending_supervisor', 'pending_admin'] %}active{% elif s.status in ['approved', 'implemented'] %}done{% elif s.status in ['rejected', 'cancelled'] %}closed{% else %}other{% endif %}"
+         data-ts="{{ s.created_at.timestamp() if s.created_at else 0 }}"
+         data-points="{{ s.points or 0 }}"
+         data-search="{{ (s.title ~ ' ' ~ s.code ~ ' ' ~ dept ~ ' ' ~ (s.category.name if s.category else '')) | lower }}">
+    <div class="kz-my-card-v2-accent status-{{ s.status }}"></div>
+
+    <div class="kz-my-card-v2-head">
+        <button type="button" class="kz-my-card-v2-toggle" aria-expanded="false" aria-controls="kz-body-{{ s.id }}">
+            <div class="kz-my-card-v2-left">
+                <div class="kz-my-card-v2-thumb">
+                    {% if cover %}
+                    <img src="{{ url_for('static', filename=cover.file_path) }}" alt="" loading="lazy">
+                    {% else %}
+                    <span class="kz-my-card-v2-thumb-ph"><i class="fas fa-lightbulb"></i></span>
+                    {% endif %}
+                </div>
+                <div class="kz-my-card-v2-info">
+                    <div class="kz-my-card-v2-topline">
+                        <span class="kz-feed-code">{{ s.code }}</span>
+                        {{ status_badge(s.status) }}
+                        {% if s.points %}<span class="kz-my-pts-pill"><i class="fas fa-star"></i> {{ s.points }}</span>{% endif %}
+                    </div>
+                    <h3 class="kz-my-title">{{ s.title }}</h3>
+                    <p class="kz-my-card-v2-meta">
+                        <span><i class="fas fa-calendar-alt"></i> {{ s.created_at.strftime('%d/%m/%Y') if s.created_at else '—' }}</span>
+                        <span><i class="fas fa-building"></i> {{ dept }}</span>
+                        {% if s.category %}<span><i class="fas fa-tag"></i> {{ s.category.name }}</span>{% endif %}
+                    </p>
+                </div>
+            </div>
+            <i class="fas fa-chevron-down kz-my-chevron" aria-hidden="true"></i>
+        </button>
+        {{ my_workflow_status_compact(s) }}
+        {{ my_workflow_actions(s) }}
+    </div>
+
+    <div class="kz-my-card-v2-body" id="kz-body-{{ s.id }}" hidden>
+        <div class="kz-my-wf-panel" data-wf-panel="{{ s.id }}">
+            <div class="kz-my-wf-hero-wrap" id="kz-wf-hero-{{ s.id }}">
+                {{ my_workflow_hero(s) }}
+            </div>
+            {% if s.status != 'draft' %}
+            <div class="kz-my-wf-strip-wrap" id="kz-wf-strip-{{ s.id }}"></div>
+            <div class="kz-my-wf-detail" id="kz-wf-detail-{{ s.id }}" hidden>
+                <div class="kz-my-wf-mount kz-wf-panel" id="kz-wf-mount-{{ s.id }}"></div>
+            </div>
+            <button type="button" class="kz-my-wf-toggle" data-target="kz-wf-detail-{{ s.id }}" aria-expanded="false">
+                <i class="fas fa-route"></i> ดูประวัติ workflow ทั้งหมด
+                <i class="fas fa-chevron-down kz-my-wf-toggle-chevron"></i>
+            </button>
+            {% endif %}
+        </div>
+
+        <div class="kz-my-card-v2-detail">
+        <div class="kz-my-meta">
+            {% if s.location %}<span><i class="fas fa-map-marker-alt"></i> {{ s.location }}</span>{% endif %}
+            {% if s.submitter_position %}<span><i class="fas fa-id-badge"></i> {{ s.submitter_position }}</span>{% endif %}
+            {% if s.problem_date %}<span><i class="fas fa-calendar-day"></i> พบปัญหา {{ s.problem_date.strftime('%d/%m/%Y') }}</span>{% endif %}
+            {% if s.waste_type %}<span><i class="fas fa-recycle"></i> {{ s.waste_type | waste_label }}</span>{% endif %}
+        </div>
+
+        <div class="kz-detail">
+            {% if s.problem_statement %}
+            <section class="kz-detail-block">
+                <h4><i class="fas fa-exclamation-circle"></i> ปัญหาที่พบ</h4>
+                <p>{{ s.problem_statement }}</p>
+            </section>
+            {% endif %}
+            {% if s.root_cause %}
+            <section class="kz-detail-block">
+                <h4><i class="fas fa-search"></i> สาเหตุ</h4>
+                <p>{{ s.root_cause }}</p>
+            </section>
+            {% endif %}
+            {% if s.improvement_desc %}
+            <section class="kz-detail-block">
+                <h4><i class="fas fa-lightbulb"></i> แนวทางแก้ไข</h4>
+                <p>{{ s.improvement_desc }}</p>
+            </section>
+            {% endif %}
+            {% if s.expected_result %}
+            <section class="kz-detail-block">
+                <h4><i class="fas fa-chart-line"></i> ผลที่คาดหวัง</h4>
+                <p>{{ s.expected_result }}</p>
+            </section>
+            {% endif %}
+            {% if s.actual_result %}
+            <section class="kz-detail-block kz-detail-success">
+                <h4><i class="fas fa-check-double"></i> ผลจริง</h4>
+                <p>{{ s.actual_result }}</p>
+            </section>
+            {% endif %}
+        </div>
+
+        {% if s.photos.count() %}
+        <div class="kz-photo-section">
+            <h4 class="kz-photo-head"><i class="fas fa-images"></i> รูป Before / After</h4>
+            <div class="kz-photo-groups">
+                {% set before_photos = s.photos.filter_by(photo_type='before').all() %}
+                {% set after_photos = s.photos.filter_by(photo_type='after').all() %}
+                {% if before_photos %}
+                <div class="kz-photo-group">
+                    <span class="kz-photo-label before">Before</span>
+                    <div class="kz-gallery kz-gallery-tiles">
+                        {% for p in before_photos %}
+                        {{ lightbox_thumb(url_for('static', filename=p.file_path), 'Before ' ~ loop.index, 'kz-my-' ~ s.id, 'Before') }}
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                {% if after_photos %}
+                <div class="kz-photo-group">
+                    <span class="kz-photo-label after">After</span>
+                    <div class="kz-gallery kz-gallery-tiles">
+                        {% for p in after_photos %}
+                        {{ lightbox_thumb(url_for('static', filename=p.file_path), 'After ' ~ loop.index, 'kz-my-' ~ s.id, 'After') }}
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if s.admin_comment or s.supervisor_comment %}
+        <div class="kz-my-admin-note">
+            <div class="kz-my-admin-note-head"><i class="fas fa-user-shield"></i> ความคิดเห็นผู้ตรวจ</div>
+            {% if s.supervisor_comment %}<p><strong>หัวหน้า:</strong> {{ s.supervisor_comment }}</p>{% endif %}
+            {% if s.admin_comment %}<p><strong>Admin:</strong> {{ s.admin_comment }}</p>{% endif %}
+            {% if s.reviewed_at %}<time>{{ s.reviewed_at.strftime('%d/%m/%Y %H:%M') }}</time>{% endif %}
+        </div>
+        {% endif %}
+        </div>
+    </div>
+</article>

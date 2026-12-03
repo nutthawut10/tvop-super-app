@@ -1,0 +1,133 @@
+{% if current_user.is_authenticated and ai_widget_enabled and not hide_ai_widget %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_chat.css') }}?v=agent12">
+
+<button type="button" class="ai-fab" id="aiFab" title="{{ _('ai.title') }}" aria-label="{{ _('ai.title') }}" aria-expanded="false" aria-controls="aiDock">
+    <span class="ai-fab-mark">
+        <span class="ai-logo ai-logo--fab" aria-hidden="true">
+            {% include 'ai/_logo.svg.html' %}
+        </span>
+        <span class="ai-fab-close" aria-hidden="true"><i class="fas fa-xmark"></i></span>
+        <span class="ai-fab-dot" aria-hidden="true"></span>
+    </span>
+    <span class="ai-fab-label">{{ _('ai.title') }}</span>
+</button>
+
+<div class="ai-dock" id="aiDock" role="dialog" aria-modal="true" aria-hidden="true" aria-label="{{ _('ai.title') }}"
+     data-ai-root
+     data-user-id="{{ current_user.id }}"
+     data-send-url="{{ url_for('ai_bp.api_chat') }}"
+     data-conv-url="{{ url_for('ai_bp.api_conversation_detail', conv_id=0) }}"
+     data-list-url="{{ url_for('ai_bp.api_conversations') }}"
+     data-feedback-url="{{ url_for('ai_bp.api_feedback') }}">
+
+    <div class="ai-dock-head">
+        <div class="ai-dock-brand">
+            <div class="ai-logo ai-logo--head" aria-hidden="true">
+                {% include 'ai/_logo.svg.html' %}
+            </div>
+            <div class="ai-dock-brand-text">
+                <strong>{{ _('ai.org_title') }}</strong>
+                <span class="ai-dock-status{% if ai_widget_llm_ready is defined and not ai_widget_llm_ready %} is-docs{% endif %}">
+                    <i class="fas fa-circle"></i>
+                    {% if ai_widget_llm_ready is defined and not ai_widget_llm_ready %}{{ _('ai.docs_mode_long') }}{% else %}{{ _('ai.online') }}{% endif %}
+                </span>
+            </div>
+        </div>
+        <div class="ai-dock-actions">
+            <button type="button" class="ai-dock-icon-btn" data-ai-new title="{{ _('ai.new_chat') }}" aria-label="{{ _('ai.new_chat') }}">
+                <i class="fas fa-pen-to-square"></i>
+            </button>
+            <button type="button" class="ai-dock-icon-btn" data-ai-dock-grow title="{{ _('ai.expand_dock') }}" aria-label="{{ _('ai.expand_dock') }}" aria-pressed="false">
+                <i class="fas fa-expand"></i>
+            </button>
+            <a class="ai-dock-icon-btn" data-ai-fullpage href="{{ url_for('ai_bp.chat_page') }}" title="{{ _('ai.fullscreen') }}" aria-label="{{ _('ai.fullscreen') }}">
+                <i class="fas fa-arrow-up-right-from-square"></i>
+            </a>
+            <button type="button" class="ai-dock-icon-btn" data-ai-dock-close title="{{ _('common.close') }}" aria-label="{{ _('common.close') }}">
+                <i class="fas fa-xmark"></i>
+            </button>
+        </div>
+    </div>
+
+    {% set ai_name_parts = (current_user.name or '').split() %}
+    {% set ai_first_name = ai_name_parts[0] if ai_name_parts else _('ai.hello_you') %}
+    <div class="ai-dock-meta">
+        <span><i class="fas fa-user"></i> {{ ai_first_name }}</span>
+        <span><i class="fas fa-shield-halved"></i> {{ _('ai.pdpa_ok') }}</span>
+    </div>
+
+    <div class="ai-stream" data-ai-stream role="log" aria-live="polite" aria-relevant="additions">
+        <div class="ai-empty ai-dock-empty" data-ai-empty>
+            <div class="ai-dock-empty-hero">
+                <div class="ai-logo ai-logo--hero" aria-hidden="true">
+                    {% include 'ai/_logo.svg.html' %}
+                </div>
+                <h3>{{ _('ai.hello', name=ai_first_name) }}</h3>
+                <p>{{ _('ai.empty_lead') }}</p>
+            </div>
+            <div class="ai-dock-topics" aria-label="{{ _('ai.topics') }}">
+                <button type="button" class="ai-dock-topic ai-dock-topic--featured" data-ai-chip="{{ _('ai.chip.status_q') }}">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>{{ _('ai.chip.status') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.oil_analyze_q') }}">
+                    <i class="fas fa-wine-bottle"></i>
+                    <span>{{ _('ai.chip.oil') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.book_q') }}">
+                    <i class="fas fa-calendar-check"></i>
+                    <span>{{ _('ai.chip.book') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.lms_q') }}">
+                    <i class="fas fa-graduation-cap"></i>
+                    <span>{{ _('ai.chip.lms') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.order_q') }}">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>{{ _('ai.chip.order') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.skill_q') }}">
+                    <i class="fas fa-chart-column"></i>
+                    <span>{{ _('ai.chip.skill') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.skill_status_q') }}">
+                    <i class="fas fa-table-cells"></i>
+                    <span>Skill Matrix</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.uniform_q') }}">
+                    <i class="fas fa-shirt"></i>
+                    <span>{{ _('ai.chip.uniform') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.kaizen_q') }}">
+                    <i class="fas fa-lightbulb"></i>
+                    <span>{{ _('ai.chip.kaizen') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.tide_q') }}">
+                    <i class="fas fa-water"></i>
+                    <span>{{ _('ai.chip.tide') }}</span>
+                </button>
+                <button type="button" class="ai-dock-topic" data-ai-chip="{{ _('ai.chip.apps_q') }}">
+                    <i class="fas fa-th-large"></i>
+                    <span>{{ _('ai.chip.apps') }}</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <form class="ai-composer ai-dock-composer" data-ai-form>
+        <input type="hidden" data-ai-convid value="">
+        <div class="ai-composer-box">
+            <label for="aiDockInput" class="visually-hidden">{{ _('ai.ask_label') }}</label>
+            <textarea id="aiDockInput" data-ai-input rows="1" placeholder="{{ _('ai.widget.ph') }}" required></textarea>
+            <button class="ai-send" type="submit" aria-label="{{ _('ai.send') }}">
+                <i class="fas fa-arrow-up"></i>
+            </button>
+        </div>
+        <div class="ai-dock-hint">
+            {{ _('ai.widget.hint') }}
+        </div>
+    </form>
+</div>
+
+<script src="{{ url_for('static', filename='js/ai_chat.js') }}?v=agent8"></script>
+{% endif %}

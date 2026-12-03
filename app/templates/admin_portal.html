@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% from "portal/_macros.html" import app_tile %}
+
+{% block title %}{{ _('admin.title') }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+<style>
+    .sa-portal--admin .sa-hero-panel {
+        border-color: color-mix(in srgb, #6366f1 22%, var(--sa-border));
+        background:
+            linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(14, 165, 233, 0.03) 42%, var(--sa-card) 100%);
+    }
+    .sa-admin-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #4f46e5;
+        background: rgba(99, 102, 241, 0.12);
+        border: 1px solid rgba(99, 102, 241, 0.2);
+        padding: 3px 8px;
+        border-radius: 999px;
+        margin-bottom: 6px;
+    }
+    .sa-admin-badge i { font-size: 0.7rem; }
+    body.dark-mode .sa-portal--admin .sa-hero-panel {
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.14) 0%, var(--sa-card) 58%);
+    }
+    body.dark-mode .sa-admin-badge {
+        color: #c7d2fe;
+        background: rgba(99, 102, 241, 0.2);
+        border-color: rgba(129, 140, 248, 0.28);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set oil_br = portal_brands.get('oil') or {} %}
+{% set sales_br = portal_brands.get('oil_sales') or {} %}
+{% set car_br = portal_brands.get('car') or {} %}
+{% set lms_br = portal_brands.get('lms') or {} %}
+{% set kz_br = portal_brands.get('kaizen') or {} %}
+{% set sk_br = portal_brands.get('skill') %}
+{% set rc_br = portal_brands.get('recruit') %}
+{% set uf_br = portal_brands.get('uniform') %}
+{% set ai_br = portal_brands.get('ai') or {} %}
+{% set tide_br = portal_brands.get('tide') or {} %}
+
+<div class="sa-portal sa-portal--admin">
+    <section class="sa-hero-panel">
+        <div class="sa-hero-top">
+            <div class="sa-hero-copy">
+                <div class="sa-admin-badge"><i class="fas fa-shield-halved"></i> {{ _('admin.badge') }}</div>
+                <h1 class="sa-greeting" id="heroGreeting">{{ _('greet.choose_app') }}, <span class="sa-name">{{ current_user.name }}</span></h1>
+                <p class="sa-date" id="heroDate">{{ _('admin.subtitle') }}</p>
+            </div>
+            <div class="sa-header-actions">
+                {% include 'portal/_lang_switch.html' %}
+                <a href="{{ url_for('main.index') }}" class="sa-chip" style="text-decoration:none;padding:7px 12px;">
+                    <i class="fas fa-arrow-left"></i> {{ _('nav.home') }}
+                </a>
+                <a href="{{ url_for('main.profile') }}" class="sa-avatar-link" title="{{ _('nav.profile') }}">
+                {% if current_user.profile_picture %}
+                <img loading="lazy" decoding="async" src="{{ url_for('static', filename=current_user.profile_picture) }}" alt="" class="sa-avatar-img"
+                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                <div class="sa-avatar" style="display:none">{{ current_user.name[0] | upper }}</div>
+                {% else %}
+                <div class="sa-avatar">{{ current_user.name[0] | upper }}</div>
+                {% endif %}
+                </a>
+            </div>
+        </div>
+        <div class="sa-search-wrap sa-search-wrap--hero">
+            <i class="fas fa-search sa-search-icon"></i>
+            <input type="search" id="portalSearch" class="sa-search" placeholder="{{ _('admin.search') }}" autocomplete="off">
+            <kbd class="sa-search-kbd" id="searchKbd">Ctrl K</kbd>
+            <button type="button" class="sa-search-clear" id="searchClear" onclick="clearSearch()" title="{{ _('common.clear') }}"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="sa-chips">
+            <span class="sa-chip">{{ _('common.admin') }}</span>
+            {% if current_user.is_superadmin %}<span class="sa-chip">{{ _('common.superadmin') }}</span>{% endif %}
+            {% if current_user.department %}<span class="sa-chip">{{ current_user.department }}</span>{% endif %}
+            {% if current_user.job_title %}<span class="sa-chip">{{ current_user.job_title }}</span>{% endif %}
+        </div>
+    </section>
+
+    <section class="sa-quick" id="favSection">
+        <div class="sa-quick-head-row">
+            <p class="sa-quick-head"><i class="fas fa-star"></i> {{ _('admin.quick') }}</p>
+            <button type="button" class="sa-quick-show-all" id="favShowAllBtn" hidden>{{ _('portal.see_favs') }}</button>
+        </div>
+        <div class="sa-quick-scroll" id="favGrid"></div>
+        <p class="sa-quick-empty" id="favEmptyHint" hidden>{{ _('admin.fav_empty') }}</p>
+    </section>
+
+    <div class="sa-launcher">
+        <div class="sa-launcher-head">
+            <div class="sa-cats" id="saCats">
+                <button type="button" class="sa-cat-btn active" data-cat="all">{{ _('common.all') }}</button>
+                <button type="button" class="sa-cat-btn sa-cat-btn-fav" data-cat="favorites"><i class="fas fa-star"></i> {{ _('common.favorites') }}</button>
+                <button type="button" class="sa-cat-btn" data-cat="apps">{{ _('common.apps') }}</button>
+                {% if current_user.is_superadmin %}
+                <button type="button" class="sa-cat-btn" data-cat="system">{{ _('common.system') }}</button>
+                {% endif %}
+            </div>
+        </div>
+        <div class="sa-grid" id="appGrid">
+            {% if current_user.has_oil_access %}
+            {{ app_tile('admin-oil', branded_name(oil_br), _('admin.oil_desc'), oil_br.get('icon') or 'fas fa-wine-bottle', oil_br.get('color') or '#f59e0b', url_for('admin.oil_dashboard'), 'normal', true, 'apps', '', '', oil_br.get('logo_url') or '') }}
+            {{ app_tile('admin-oil-sales', branded_name(sales_br), _('admin.oil_sales_desc'), sales_br.get('icon') or 'fas fa-shopping-cart', sales_br.get('color') or '#8b5cf6', url_for('oil_sales_bp.admin_dashboard'), 'normal', true, 'apps', '', '', sales_br.get('logo_url') or '') }}
+            {% endif %}
+
+            {% if current_user.has_car_access %}
+            {{ app_tile('admin-car', branded_name(car_br), _('admin.car_desc'), car_br.get('icon') or 'fas fa-car-side', car_br.get('color') or '#3b82f6', url_for('car_bp.dashboard'), 'normal', true, 'apps', '', '', car_br.get('logo_url') or '') }}
+            {% endif %}
+
+            {% if current_user.has_lms_access %}
+            {{ app_tile('admin-lms', branded_name(lms_br), _('admin.lms_desc'), lms_br.get('icon') or 'fas fa-graduation-cap', lms_br.get('color') or '#6366f1', url_for('lms_bp.admin_dashboard'), 'normal', true, 'apps', '', '', lms_br.get('logo_url') or '') }}
+            {% endif %}
+
+            {% if current_user.has_kaizen_access %}
+            {{ app_tile('admin-kaizen', branded_name(kz_br), _('admin.kaizen_desc'), kz_br.get('icon') or 'fas fa-lightbulb', kz_br.get('color') or '#10b981', url_for('kaizen_bp.kaizen_admin_dashboard'), 'normal', true, 'apps', kz_br.get('portal_extra_class') or '', '', kz_br.get('logo_url') or '') }}
+            {% endif %}
+
+            {% if current_user.has_skill_access and sk_br %}
+            {{ app_tile('admin-skill', branded_name(sk_br), _('admin.skill_desc'), sk_br.get('icon') or 'fas fa-table-cells', sk_br.get('color') or '#0f766e', url_for('skill_bp.admin_dashboard'), 'normal', true, 'apps', '', '', sk_br.get('logo_url') or '') }}
+            {% endif %}
+
+            {% if current_user.has_recruit_access and rc_br %}
+            {{ app_tile('admin-recruit', branded_name(rc_br), 'จัดการตำแหน่ง ผู้สมัคร และรายงานการสรรหา', rc_br.get('icon') or 'fas fa-user-plus', rc_br.get('color') or '#0f3d32', url_for('recruit_bp.dashboard'), 'normal', true, 'apps', '', '', rc_br.get('logo_url') or '') }}
+            {% endif %}
+
+            {% if current_user.has_uniform_access and uf_br %}
+            {{ app_tile('admin-uniform', branded_name(uf_br), _('admin.uniform_desc'), uf_br.get('icon') or 'fas fa-shirt', uf_br.get('color') or '#c4a35a', url_for('uniform_bp.admin_dashboard'), 'normal', true, 'apps', '', '', uf_br.get('logo_url') or '') }}
+            {% endif %}
+
+            {% if current_user.has_ai_access %}
+            {{ app_tile('admin-ai', branded_name(ai_br), _('admin.ai_desc'), ai_br.get('icon') or 'fas fa-wand-magic-sparkles', ai_br.get('color') or '#7c3aed', url_for('ai_bp.admin_dashboard'), 'normal', true, 'apps', '', '', ai_br.get('logo_url') or '') }}
+            {% endif %}
+
+            {% if current_user.is_superadmin %}
+            {{ app_tile('admin-tide', branded_name(tide_br), _('admin.tide_desc'), tide_br.get('icon') or 'fas fa-water', tide_br.get('color') or '#0ea5e9', url_for('admin.tide_admin'), 'normal', true, 'apps', '', '', tide_br.get('logo_url') or '') }}
+            {{ app_tile('admin-users', _('admin.users'), _('admin.users_desc'), 'fas fa-users-cog', '#0ea5e9', url_for('admin.manage_users'), 'normal', true, 'system') }}
+            {{ app_tile('admin-settings', _('admin.settings'), _('admin.settings_desc'), 'fas fa-cogs', '#10b981', url_for('admin.system_settings'), 'normal', true, 'system') }}
+            {{ app_tile('admin-audit', _('admin.audit'), _('admin.audit_desc'), 'fas fa-clipboard-list', '#ef4444', url_for('admin.audit_logs'), 'normal', true, 'system') }}
+            {{ app_tile('admin-feedback', _('admin.feedback'), _('admin.feedback_desc'), 'fas fa-star', '#f59e0b', url_for('admin.feedback_dashboard'), 'normal', true, 'system') }}
+            {% endif %}
+
+            <div class="sa-empty" id="searchEmpty" style="display:none">
+                <i class="fas fa-search"></i>
+                <p>{{ _('admin.search_empty') }} "<strong id="searchEmptyTerm"></strong>"</p>
+            </div>
+            <div class="sa-empty" id="favFilterEmpty" style="display:none">
+                <i class="far fa-star"></i>
+                <p>{{ _('admin.fav_filter_empty') }}<br>{{ _('portal.fav_filter_hint') }}</p>
+            </div>
+        </div>
+    </div>
+
+    <p class="sa-foot">{{ _('app.admin_foot') }}</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/portal_fav.js') }}"></script>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var h = new Date().getHours();
+    var greeting, emoji;
+    if (h >= 5 && h < 12)       { greeting = t('greet.morning', 'สวัสดี'); emoji = '☀️'; }
+    else if (h >= 12 && h < 17) { greeting = t('greet.afternoon', 'สวัสดี'); emoji = '🌤️'; }
+    else if (h >= 17 && h < 20) { greeting = t('greet.evening', 'สวัสดี'); emoji = '🌅'; }
+    else                        { greeting = t('greet.night', 'สวัสดี'); emoji = '🌙'; }
+    var el = document.getElementById('heroGreeting');
+    if (el) el.innerHTML = emoji + ' ' + greeting + ', <span class="sa-name">{{ current_user.name }}</span>';
+    var now = new Date();
+    var dateEl = document.getElementById('heroDate');
+    if (dateEl) {
+        var dayName = t('day.' + now.getDay(), '');
+        var monthName = t('month.' + (now.getMonth() + 1), '');
+        var year = (window.APP_LANG === 'en') ? now.getFullYear() : (now.getFullYear() + 543);
+        var adminLabel = t('admin.subtitle_date', '');
+        if (window.APP_LANG === 'en') {
+            dateEl.textContent = dayName + ', ' + now.getDate() + ' ' + monthName + ' ' + year + ' · ' + adminLabel;
+        } else {
+            dateEl.textContent = t('date.prefix', 'วัน') + dayName + t('date.on', 'ที่') + ' ' + now.getDate() + ' ' + monthName + ' ' + year + ' · ' + adminLabel;
+        }
+    }
+})();
+
+initPortalFavorites({
+    api: '{{ url_for("main.get_favorites") }}',
+    grid: '#appGrid',
+    onlyPageFavs: true
+});
+</script>
+{% endblock %}

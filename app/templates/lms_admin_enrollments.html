@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการการลงทะเบียน - LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main">
+        <!-- Page Header -->
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-users"></i>การลงทะเบียน</h1>
+                <p class="lms-page-subtitle">ดูสถานะ, รีเซ็ตความก้าวหน้า, หรือยกเลิกการลงทะเบียน</p>
+            </div>
+            <div class="lms-page-actions" id="pageActions">
+                <a href="{{ url_for('lms_bp.admin_assign_page') }}" class="lms-btn-primary">
+                    <i class="fas fa-user-plus"></i>มอบหมาย
+                </a>
+                <a href="{{ url_for('lms_bp.admin_bulk_assign') }}" class="lms-btn-outline">
+                    <i class="fas fa-file-import"></i>Import CSV
+                </a>
+                <a href="{{ url_for('lms_bp.admin_export_enrollments') }}" class="lms-btn-outline">
+                    <i class="fas fa-file-csv"></i>Export
+                </a>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}{% endif %}
+        {% endwith %}
+
+        <!-- Filters -->
+        <div class="lms-card mb-4 lms-animate-in">
+            <div class="lms-card-body" style="padding: 16px 24px;">
+                <form method="GET" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold mb-1">หลักสูตร</label>
+                        <select name="course_id" class="form-select lms-form-control">
+                            <option value="">— ทั้งหมด —</option>
+                            {% for c in courses %}
+                            <option value="{{ c.id }}" {% if selected_course==c.id %}selected{% endif %}>{{ c.title }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold mb-1">สถานะ</label>
+                        <select name="status" class="form-select lms-form-control">
+                            <option value="">— ทั้งหมด —</option>
+                            <option value="in_progress" {% if selected_status=='in_progress' %}selected{% endif %}>
+                                กำลังเรียน</option>
+                            <option value="completed" {% if selected_status=='completed' %}selected{% endif %}>เรียนจบ
+                            </option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="lms-btn-primary w-100" style="padding: 10px;">
+                            <i class="fas fa-filter"></i>กรอง
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Grouped Enrollment Cards -->
+        {% if enrollments %}
+        <div class="enr-list">
+            {% for user_id, group_items in enrollments|groupby('user_id') %}
+            {% set items = group_items|list %}
+            {% set u = items[0].user %}
+            <div class="enr-group lms-animate-in">
+                <!-- User Header -->
+                <div class="enr-user-header" onclick="toggleEnrGroup(this)">
+                    <div class="enr-user-left">
+                        <i class="fas fa-chevron-right enr-chevron"></i>
+                        <a href="{{ url_for('lms_bp.admin_user_progress', user_id=user_id) }}"
+                            class="enr-user-link" onclick="event.stopPropagation();">
+                            <div class="lms-avatar lms-avatar-sm">{{ (u.name[0] if u and u.name else '?') }}</div>
+                            <span class="enr-user-name">{{ u.name if u else '-' }}</span>
+                        </a>
+                        <span class="enr-user-dept">{{ u.department if u else '-' }}</span>
+                        {% if u and u.job_title %}
+                        <span class="enr-pc-tag">{{ u.job_title }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="enr-user-right">
+                        {% set completed = items|selectattr('status', 'equalto', 'completed')|list|length %}
+                        {% if completed == items|length %}
+                        <span class="enr-stat-chip enr-stat-done"><i class="fas fa-check-circle"></i> จบครบ</span>
+                        {% elif completed > 0 %}
+                        <span class="enr-stat-chip enr-stat-partial"><i class="fas fa-adjust"></i> {{ completed }}/{{ items|length }}</span>
+                        {% else %}
+                        <span class="enr-stat-chip enr-stat-learning"><i class="fas fa-play-circle"></i> กำลังเรียน</span>
+                        {% endif %}
+                        <span class="enr-count-badge">{{ items|length }}</span>
+                    </div>
+                </div>
+
+                <!-- Course Rows (collapsed) -->
+                <div class="enr-courses" style="display:none;">
+                    {% for e in items %}
+                    <div class="enr-course-row">
+                        <div class="enr-course-info">
+                            <i class="fas fa-book-open enr-course-icon"></i>
+                            <span class="enr-course-name">{{ e.course.title if e.course else '-' }}</span>
+                        </div>
+                        <div class="enr-course-meta">
+                            <div class="enr-progress-wrap">
+                                <div class="enr-progress-bar">
+                                    {% set enr_pct = progress_map.get(e.id, 0) if progress_map is defined else e.progress_percent %}
+                                    <div class="enr-progress-fill {{ 'done' if enr_pct == 100 }}"
+                                        style="width:{{ enr_pct }}%;"></div>
+                                </div>
+                                <span class="enr-progress-pct">{{ enr_pct }}%</span>
+                            </div>
+                            {% if e.status == 'completed' %}
+                            <span class="lms-badge lms-badge-success" style="font-size:.68rem;padding:2px 8px;"><i class="fas fa-check"></i>จบ</span>
+                            {% else %}
+                            <span class="lms-badge lms-badge-primary" style="font-size:.68rem;padding:2px 8px;"><i class="fas fa-spinner"></i>เรียน</span>
+                            {% endif %}
+                            <span class="enr-date">{{ e.enrolled_at.strftime('%d/%m/%y') if e.enrolled_at else '-' }}</span>
+                            <div class="enr-actions">
+                                <a href="{{ url_for('lms_bp.admin_user_progress', user_id=e.user_id) }}"
+                                    class="enr-action-btn enr-btn-info" title="ดู Progress">
+                                    <i class="fas fa-chart-line"></i>
+                                </a>
+                                <form method="POST" action="{{ url_for('lms_bp.admin_reset_progress', enrollment_id=e.id) }}"
+                                    data-lms-confirm="ต้องการรีเซ็ตความก้าวหน้าของผู้เรียนนี้หรือไม่?"
+                                    data-lms-confirm-title="รีเซ็ตความก้าวหน้า"
+                                    data-lms-confirm-danger class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button class="enr-action-btn enr-btn-warn" title="รีเซ็ต"><i class="fas fa-redo"></i></button>
+                                </form>
+                                <form method="POST" action="{{ url_for('lms_bp.admin_unenroll', enrollment_id=e.id) }}"
+                                    data-lms-confirm="ต้องการยกเลิกการลงทะเบียนนี้หรือไม่?"
+                                    data-lms-confirm-title="ยกเลิกการลงทะเบียน"
+                                    data-lms-confirm-danger class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button class="enr-action-btn enr-btn-danger" title="ยกเลิก"><i class="fas fa-user-minus"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="lms-card">
+            <div class="lms-empty-state">
+                <i class="fas fa-inbox d-block"></i>
+                <h5>ไม่พบข้อมูลการลงทะเบียน</h5>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+
+<style>
+/* ── Enrollment Group List ── */
+.enr-list { display: flex; flex-direction: column; gap: 8px; }
+
+.enr-group {
+    background: #fff; border-radius: 14px; border: 1px solid #e8ecf1;
+    box-shadow: 0 1px 4px rgba(0,0,0,.03); overflow: hidden;
+    transition: box-shadow .2s;
+}
+.enr-group:hover { box-shadow: 0 4px 16px rgba(0,0,0,.06); }
+
+/* ── User Header ── */
+.enr-user-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; cursor: pointer; gap: 12px;
+    transition: background .15s;
+}
+.enr-user-header:hover { background: rgba(99,102,241,.03); }
+.enr-group.open .enr-user-header { background: rgba(99,102,241,.04); border-bottom: 1px solid #eef1f6; }
+
+.enr-user-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.enr-user-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.enr-chevron {
+    font-size: .55rem; color: #94a3b8; transition: transform .2s ease;
+    width: 12px; flex-shrink: 0;
+}
+.enr-group.open .enr-chevron { transform: rotate(90deg); color: #6366f1; }
+
+.enr-user-link {
+    display: flex; align-items: center; gap: 8px; text-decoration: none;
+}
+.enr-user-name {
+    font-weight: 600; font-size: .88rem; color: #1e293b;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.enr-user-link:hover .enr-user-name { color: #6366f1; }
+
+.enr-user-dept {
+    font-size: .75rem; color: #94a3b8; white-space: nowrap;
+    padding: 1px 8px; background: #f1f5f9; border-radius: 6px;
+}
+.enr-pc-tag {
+    font-size: .65rem; font-weight: 600; color: #6366f1;
+    background: rgba(99,102,241,.08); border: 1px solid rgba(99,102,241,.15);
+    padding: 0 7px; border-radius: 5px; white-space: nowrap;
+}
+
+/* Status chips */
+.enr-stat-chip {
+    font-size: .68rem; font-weight: 600; padding: 2px 10px;
+    border-radius: 8px; white-space: nowrap; display: flex; align-items: center; gap: 4px;
+}
+.enr-stat-done { color: #059669; background: rgba(5,150,105,.08); }
+.enr-stat-partial { color: #d97706; background: rgba(217,119,6,.08); }
+.enr-stat-learning { color: #6366f1; background: rgba(99,102,241,.08); }
+
+.enr-count-badge {
+    font-size: .7rem; font-weight: 700; color: #6366f1;
+    background: rgba(99,102,241,.1); width: 28px; height: 28px;
+    border-radius: 50%; display: flex; align-items: center;
+    justify-content: center;
+}
+
+/* ── Course Rows ── */
+.enr-courses { background: #fafbfd; }
+
+.enr-course-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 20px 10px 52px; gap: 16px;
+    border-top: 1px solid #f1f5f9;
+    transition: background .15s;
+}
+.enr-course-row:hover { background: rgba(99,102,241,.03); }
+
+.enr-course-info {
+    display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
+}
+.enr-course-icon { color: #6366f1; font-size: .72rem; flex-shrink: 0; opacity: .6; }
+.enr-course-name {
+    font-size: .82rem; font-weight: 500; color: #334155;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.enr-course-meta {
+    display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+}
+
+/* Progress bar */
+.enr-progress-wrap { display: flex; align-items: center; gap: 6px; }
+.enr-progress-bar {
+    width: 70px; height: 5px; background: #e8ecf1; border-radius: 4px;
+    overflow: hidden;
+}
+.enr-progress-fill {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, #6366f1, #818cf8);
+    transition: width .3s ease;
+}
+.enr-progress-fill.done { background: linear-gradient(90deg, #059669, #34d399); }
+.enr-progress-pct { font-size: .7rem; font-weight: 600; color: #64748b; min-width: 28px; text-align: right; }
+
+.enr-date { font-size: .7rem; color: #94a3b8; white-space: nowrap; min-width: 55px; }
+
+/* Action buttons */
+.enr-actions { display: flex; gap: 4px; }
+.enr-action-btn {
+    width: 26px; height: 26px; border-radius: 50%; border: 1px solid;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .62rem; cursor: pointer; background: #fff;
+    transition: all .15s;
+}
+.enr-btn-info { border-color: #93c5fd; color: #3b82f6; }
+.enr-btn-info:hover { background: #3b82f6; color: #fff; }
+.enr-btn-warn { border-color: #fcd34d; color: #d97706; }
+.enr-btn-warn:hover { background: #f59e0b; color: #fff; }
+.enr-btn-danger { border-color: #fca5a5; color: #ef4444; }
+.enr-btn-danger:hover { background: #ef4444; color: #fff; }
+
+/* ── Dark Mode ── */
+body.dark-mode .enr-group { background: #1a1a35; border-color: #2d2d5a; }
+body.dark-mode .enr-user-header:hover { background: rgba(99,102,241,.06); }
+body.dark-mode .enr-user-name { color: #e0e0e0; }
+body.dark-mode .enr-user-dept { background: #2d2d5a; color: #8b8fa8; }
+body.dark-mode .enr-courses { background: #151530; }
+body.dark-mode .enr-course-row { border-color: #2d2d5a; }
+body.dark-mode .enr-course-name { color: #c8cad0; }
+body.dark-mode .enr-progress-bar { background: #2d2d5a; }
+body.dark-mode .enr-action-btn { background: #1a1a35; }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+    .enr-course-row { flex-direction: column; align-items: flex-start; padding-left: 36px; gap: 6px; }
+    .enr-course-meta { flex-wrap: wrap; gap: 6px; }
+    .enr-user-header { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .enr-user-right { align-self: flex-end; }
+}
+</style>
+
+<script>
+function toggleEnrGroup(header) {
+        const group = header.closest('.enr-group');
+        const courses = group.querySelector('.enr-courses');
+        const isOpen = group.classList.toggle('open');
+        courses.style.display = isOpen ? '' : 'none';
+    }
+
+    // Expand/Collapse All
+    document.addEventListener('DOMContentLoaded', function() {
+        const groups = document.querySelectorAll('.enr-group');
+        if (groups.length === 0) return;
+
+        const actions = document.getElementById('pageActions');
+        if (!actions) return;
+
+        const btn = document.createElement('button');
+        btn.className = 'lms-btn-outline';
+        btn.type = 'button';
+        btn.innerHTML = '<i class="fas fa-expand-alt"></i>คลี่ทั้งหมด';
+        let allOpen = false;
+        btn.onclick = function() {
+            allOpen = !allOpen;
+            groups.forEach(g => {
+                const courses = g.querySelector('.enr-courses');
+                if (allOpen) { g.classList.add('open'); courses.style.display = ''; }
+                else { g.classList.remove('open'); courses.style.display = 'none'; }
+            });
+            btn.innerHTML = allOpen
+                ? '<i class="fas fa-compress-alt"></i>ยุบทั้งหมด'
+                : '<i class="fas fa-expand-alt"></i>คลี่ทั้งหมด';
+        };
+        actions.prepend(btn);
+    });
+</script>
+{% endblock %}

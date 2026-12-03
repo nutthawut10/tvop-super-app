@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>ระบบยืนยันการรับน้ำมันพืช — Oil Confirm</title>
+    <script>try{if(localStorage.getItem('app_dark_mode')==='true')document.documentElement.classList.add('dark-mode-pending');}catch(e){}</script>
+    <style>html.dark-mode-pending body{background:#0f172a!important;}</style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --surface-alt: #f8fafc;
+            --border: #e2e8f0;
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-bg: rgba(99,102,241,0.08);
+            --success: #10b981;
+            --success-bg: rgba(16,185,129,0.08);
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --danger-bg: rgba(239,68,68,0.08);
+            --radius: 14px;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        /* Dark mode */
+        body.dark-mode {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-alt: #1a2332;
+            --border: #334155;
+            --text-primary: #e2e8f0;
+            --text-secondary: #94a3b8;
+            --accent-bg: rgba(99,102,241,0.15);
+            --success-bg: rgba(16,185,129,0.12);
+            --danger-bg: rgba(239,68,68,0.12);
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+        }
+        body.dark-mode .st-search input:focus { background: var(--surface); }
+        body.dark-mode .st-filter-select:focus { background-color: var(--surface); }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Prompt', sans-serif;
+            background: var(--bg);
+            margin: 0; padding: 0;
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        /* ===== HEADER ===== */
+        .st-header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 24px;
+            display: flex; align-items: center; justify-content: space-between;
+            position: sticky; top: 0; z-index: 100;
+            box-shadow: var(--shadow-sm);
+        }
+        .st-header-title {
+            font-size: 1.15rem; font-weight: 700; color: var(--text-primary);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .st-header-title i {
+            color: var(--accent); font-size: 1.1rem;
+        }
+        .st-header-actions { display: flex; gap: 6px; align-items: center; }
+        .st-header-btn {
+            background: var(--accent-bg); border: 1px solid transparent;
+            color: var(--accent); border-radius: 8px; padding: 6px 12px;
+            font-size: 0.75rem; font-weight: 500; cursor: pointer;
+            transition: all .2s; display: flex; align-items: center; gap: 5px;
+            font-family: inherit;
+        }
+        .st-header-btn:hover { background: var(--accent); color: #fff; }
+
+        /* ===== SUMMARY STRIP ===== */
+        .st-summary {
+            display: flex; gap: 12px; padding: 14px 24px;
+            flex-wrap: wrap; background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+        .st-stat {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px; border-radius: 10px;
+            background: var(--accent-bg); flex: 1; min-width: 160px;
+        }
+        .st-stat-icon {
+            width: 36px; height: 36px; border-radius: 9px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.9rem; color: #fff; flex-shrink: 0;
+        }
+        .st-stat-val { font-size: 1.2rem; font-weight: 700; line-height: 1; }
+        .st-stat-label { font-size: 0.68rem; color: var(--text-secondary); font-weight: 500; }
+
+        /* ===== TABLE SECTION ===== */
+        .st-body { padding: 18px 24px; }
+        .st-card {
+            background: var(--surface); border-radius: var(--radius);
+            border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+        .st-toolbar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 16px; gap: 10px; flex-wrap: wrap;
+            border-bottom: 1px solid var(--border);
+        }
+        .st-search {
+            position: relative; flex: 1; min-width: 200px;
+        }
+        .st-search i {
+            position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+            color: var(--text-secondary); font-size: 0.75rem;
+        }
+        .st-search input {
+            width: 100%; padding: 7px 10px 7px 30px; border: 1px solid var(--border);
+            border-radius: 8px; font-size: 0.8rem; font-family: inherit;
+            outline: none; transition: border-color .15s; background: var(--surface-alt);
+        }
+        .st-search input:focus { border-color: var(--accent); background: #fff; }
+        .st-toolbar-right { display: flex; align-items: center; gap: 6px; }
+
+        /* Filter dropdowns */
+        .st-filters {
+            display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+            padding: 0 14px 10px;
+        }
+        .st-filter-select {
+            font-size: 0.72rem; font-family: inherit; padding: 5px 24px 5px 8px;
+            border: 1px solid var(--border); border-radius: 7px;
+            background: var(--surface-alt) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath fill='%2394a3b8' d='M0 2l4 4 4-4z'/%3E%3C/svg%3E") no-repeat right 8px center;
+            appearance: none; -webkit-appearance: none; cursor: pointer;
+            color: var(--text-primary); outline: none; transition: all .15s;
+            flex: 1; min-width: 0;
+        }
+        .st-filter-select:focus { border-color: var(--accent); background-color: #fff; }
+        .st-filter-label {
+            font-size: 0.62rem; color: var(--text-secondary); font-weight: 600;
+            white-space: nowrap;
+        }
+        .st-filter-reset {
+            font-size: 0.62rem; padding: 4px 8px; border-radius: 5px;
+            border: 1px solid var(--border); background: var(--surface);
+            color: var(--text-secondary); cursor: pointer; transition: all .15s;
+            white-space: nowrap;
+        }
+        .st-filter-reset:hover { border-color: var(--danger); color: var(--danger); }
+        .st-filter-count {
+            font-size: 0.62rem; color: var(--text-secondary); white-space: nowrap;
+        }
+
+        /* Collapsible toggle */
+        .st-collapse-toggle {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 14px; cursor: pointer; user-select: none;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface-alt); transition: background .15s;
+        }
+        .st-collapse-toggle:hover { background: var(--accent-bg); }
+        .st-collapse-toggle span {
+            font-size: 0.7rem; font-weight: 600; color: var(--text-secondary);
+            display: flex; align-items: center; gap: 6px;
+        }
+        .st-collapse-toggle i.fa-chevron-down {
+            font-size: 0.55rem; color: var(--text-secondary); transition: transform .2s;
+        }
+        .st-collapse-toggle.open i.fa-chevron-down { transform: rotate(180deg); }
+        .st-collapsible {
+            max-height: 0; overflow: hidden; transition: max-height .3s ease;
+        }
+        .st-collapsible.open {
+            max-height: 300px;
+        }
+        @media (max-width: 768px) {
+            .st-filters { gap: 4px; padding: 0 10px 8px; }
+            .st-filter-select { font-size: 0.68rem; padding: 4px 20px 4px 6px; flex: 1 1 calc(50% - 4px); }
+            .st-filter-label { flex: 0 0 100%; margin-bottom: -2px; }
+        }
+        .st-live-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--success); animation: livePulse 2s infinite;
+            flex-shrink: 0;
+        }
+        @keyframes livePulse {
+            0%,100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.35); }
+            50% { box-shadow: 0 0 0 5px rgba(16,185,129,0); }
+        }
+
+        /* Table */
+        .st-table { width: 100%; border-collapse: collapse; }
+        .st-table thead th {
+            background: var(--surface-alt); font-size: 0.7rem;
+            font-weight: 600; text-transform: uppercase;
+            letter-spacing: 0.4px; color: var(--text-secondary);
+            padding: 9px 12px; text-align: left; white-space: nowrap;
+            cursor: pointer; user-select: none; transition: color .15s;
+            border-bottom: 1px solid var(--border);
+        }
+        .st-table thead th:hover { color: var(--accent); }
+        .st-table thead th .sort-icon { margin-left: 3px; font-size: 0.6rem; opacity: .4; }
+        .st-table thead th.active .sort-icon { opacity: 1; color: var(--accent); }
+        .st-table tbody tr {
+            border-bottom: 1px solid var(--border); transition: background .15s;
+        }
+        .st-table tbody tr:last-child { border-bottom: none; }
+        .st-table tbody tr:hover { background: var(--accent-bg); }
+        .st-table tbody td {
+            padding: 9px 12px; font-size: 0.82rem; vertical-align: middle;
+        }
+
+        /* Row highlight for new entries (temporary, fades after 4s) */
+        .st-table tbody tr.st-new {
+            background: var(--success-bg) !important;
+            animation: slideIn .5s ease-out, pulseGlow 1.5s ease-in-out 2;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulseGlow {
+            0%,100% { box-shadow: none; }
+            50% { box-shadow: inset 0 0 0 2px rgba(16,185,129,0.3); }
+        }
+        /* Persistent highlight for latest entry */
+        .st-table tbody tr.st-latest {
+            background: linear-gradient(90deg, rgba(99,102,241,0.1), rgba(99,102,241,0.03)) !important;
+            border-left: 4px solid var(--accent) !important;
+            box-shadow: 0 2px 12px rgba(99,102,241,0.15);
+            position: relative;
+        }
+        .st-table tbody tr.st-latest .st-user-name {
+            color: var(--accent); font-weight: 700;
+        }
+        .st-table tbody tr.st-latest .st-avatar {
+            background: var(--accent) !important;
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.2);
+        }
+        .st-table tbody tr.st-latest .st-badge-success {
+            background: var(--accent); color: #fff;
+        }
+        .st-latest-label {
+            position: absolute; top: 6px; right: 10px;
+            font-size: 0.58rem; font-weight: 700; color: #fff;
+            background: var(--accent); padding: 1px 8px;
+            border-radius: 4px; letter-spacing: 0.5px;
+        }
+
+        /* Duplicate warning */
+        .st-table tbody tr.st-duplicate {
+            background: var(--danger-bg) !important;
+            border-left: 4px solid var(--danger) !important;
+        }
+        .st-table tbody tr.st-duplicate .st-user-name { color: var(--danger); }
+        .st-duplicate-badge {
+            font-size: 0.55rem; font-weight: 700; color: #fff;
+            background: var(--danger); padding: 1px 6px; border-radius: 3px;
+            display: inline-flex; align-items: center; gap: 3px;
+            animation: pulseWarn 2s infinite;
+        }
+        @keyframes pulseWarn {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Fullscreen mode */
+        body.fullscreen { overflow: hidden; }
+        body.fullscreen .st-header, body.fullscreen .st-summary { display: none; }
+        body.fullscreen .st-body { padding: 0; }
+        body.fullscreen .st-card { border-radius: 0; border: none; box-shadow: none; min-height: 100vh; }
+
+        /* Section banner for new items */
+        .st-section-banner {
+            display: flex; align-items: center; gap: 8px;
+            padding: 8px 14px; font-size: 0.7rem; font-weight: 600;
+            border-bottom: 1px solid var(--border);
+        }
+        .st-section-banner i { font-size: 0.65rem; }
+        .st-section-banner .st-section-count {
+            font-size: 0.6rem; font-weight: 700; color: #fff;
+            background: var(--accent); padding: 0 7px; border-radius: 10px; line-height: 1.6;
+        }
+        .st-section-new {
+            color: var(--accent); background: linear-gradient(90deg, rgba(99,102,241,0.06), transparent);
+        }
+        .st-section-old {
+            color: var(--text-secondary); background: var(--surface-alt);
+        }
+        /* Divider row in table */
+        .st-divider-row td {
+            padding: 0 !important; border: none !important;
+        }
+        .st-divider {
+            display: flex; align-items: center; gap: 8px;
+            padding: 10px 14px; background: var(--surface-alt); 
+            font-size: 0.65rem; color: var(--text-secondary); font-weight: 600;
+        }
+        .st-divider::after {
+            content: ''; flex: 1; height: 1px; background: var(--border);
+        }
+
+        /* Avatar */
+        .st-avatar {
+            width: 32px; height: 32px; border-radius: 8px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 0.75rem; color: #fff; flex-shrink: 0;
+        }
+        .st-user-cell { display: flex; align-items: center; gap: 8px; }
+        .st-user-name { font-weight: 600; font-size: 0.82rem; }
+        .st-user-id { font-size: 0.65rem; color: var(--text-secondary); }
+
+        .st-dept-name { font-size: 0.78rem; font-weight: 500; }
+        .st-dept-sub { font-size: 0.63rem; color: var(--text-secondary); }
+
+        .st-badge {
+            font-size: 0.66rem; padding: 3px 8px; border-radius: 50px;
+            font-weight: 600; display: inline-block;
+        }
+        .st-badge-success { background: var(--success-bg); color: var(--success); }
+
+        .st-replay-btn {
+            width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--surface); color: var(--accent);
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+            transition: all .15s; font-size: 0.7rem;
+        }
+        .st-replay-btn:hover { background: var(--accent-bg); border-color: var(--accent); }
+
+        /* ===== PAGINATION ===== */
+        .st-footer {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 16px; border-top: 1px solid var(--border);
+            font-size: 0.76rem; flex-wrap: wrap; gap: 6px;
+        }
+        .st-footer-left { display: flex; align-items: center; gap: 6px; }
+        .st-per-page {
+            padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--surface); font-size: 0.76rem; font-family: inherit;
+            cursor: pointer; outline: none;
+        }
+        .st-page-info { color: var(--text-secondary); font-weight: 500; }
+        .st-page-btns { display: flex; gap: 2px; align-items: center; }
+        .st-page-btn {
+            width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
+            background: var(--surface); color: var(--text-secondary);
+            display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all .15s; font-size: 0.65rem;
+        }
+        .st-page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+        .st-page-btn:disabled { opacity: .35; cursor: default; }
+        .st-page-num {
+            min-width: 28px; height: 28px; border-radius: 6px; border: none;
+            background: transparent; color: var(--text-secondary);
+            display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 0.72rem; font-weight: 600;
+        }
+        .st-page-num.active { background: var(--accent); color: #fff; }
+
+        /* ===== EMPTY STATE ===== */
+        .st-empty {
+            padding: 50px 20px; text-align: center; color: var(--text-secondary);
+        }
+        .st-empty i { font-size: 2rem; opacity: .25; margin-bottom: 10px; }
+        .st-empty h3 { font-weight: 600; font-size: 1rem; }
+
+        /* ===== TTS STATUS DOT ===== */
+        .st-tts-dot {
+            position: fixed; bottom: 12px; right: 12px; z-index: 999;
+            padding: 4px 10px; border-radius: 20px; font-size: 0.65rem;
+            font-weight: 600; display: flex; align-items: center; gap: 4px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            background: var(--success-bg); color: var(--success); transition: all .3s;
+        }
+
+        /* ===== MODAL ===== */
+        .st-modal .modal-content {
+            border-radius: 14px; border: none;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+        }
+        .st-modal .form-label { font-weight: 500; font-size: 0.85rem; }
+        .st-modal .form-control { border-radius: 8px; font-family: inherit; }
+        .st-tts-placeholders {
+            display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px;
+        }
+        .st-tts-ph {
+            font-size: 0.68rem; padding: 2px 7px; border-radius: 5px;
+            background: var(--accent-bg); color: var(--accent);
+            font-weight: 600; cursor: pointer; transition: all .15s;
+        }
+        .st-tts-ph:hover { background: var(--accent); color: #fff; }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .st-header { padding: 8px 12px; }
+            .st-header-title { font-size: 0.88rem; gap: 6px; }
+            .st-header-title i { font-size: 0.9rem; }
+            .st-header-actions { gap: 4px; }
+            .st-header-btn { padding: 5px 8px; font-size: 0.68rem; }
+
+            .st-summary { padding: 8px 12px; gap: 6px; }
+            .st-stat { min-width: 0; flex: 1; padding: 6px 8px; border-radius: 8px; }
+            .st-stat-icon { width: 28px; height: 28px; border-radius: 7px; font-size: 0.7rem; }
+            .st-stat-val { font-size: 0.95rem; }
+            .st-stat-label { font-size: 0.55rem; }
+
+            .st-body { padding: 8px 12px; }
+            .st-card { border-radius: 10px; }
+            .st-toolbar { padding: 8px 10px; flex-direction: column; gap: 6px; }
+            .st-search { max-width: 100%; }
+            .st-search input { padding: 6px 8px 6px 28px; font-size: 0.75rem; }
+            .st-toolbar-right { position: absolute; right: 10px; top: 12px; }
+            .st-toolbar { position: relative; }
+
+            /* Mobile: compact card view */
+            .st-table thead { display: none; }
+            .st-table, .st-table tbody, .st-table tr, .st-table td {
+                display: block; width: 100%;
+            }
+            .st-table tbody tr {
+                padding: 10px 12px; margin-bottom: 4px;
+                border: 1px solid var(--border); border-radius: 10px;
+                background: var(--surface); position: relative;
+            }
+            /* Mobile latest highlight */
+            .st-table tbody tr.st-latest {
+                border: 2px solid var(--accent) !important;
+                border-left: 4px solid var(--accent) !important;
+                background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(99,102,241,0.02)) !important;
+                box-shadow: 0 2px 12px rgba(99,102,241,0.15);
+            }
+            /* Mobile duplicate warning */
+            .st-table tbody tr.st-duplicate {
+                border: 2px solid var(--danger) !important;
+                border-left: 4px solid var(--danger) !important;
+                background: var(--danger-bg) !important;
+            }
+            /* Hide columns we'll show via mobile layout */
+            .st-table tbody td { display: none; border: none; padding: 0; }
+            .st-table tbody td::before { display: none; }
+            /* Show only user cell (col 1) */
+            .st-table tbody td:nth-child(2) { display: block; }
+            /* Hide the separate actions td on mobile */
+            .st-table tbody td.st-td-actions { display: none; }
+            /* Show inline mobile replay button */
+            .st-mobile-replay { display: inline-flex !important; }
+
+            /* Mobile meta line under the name */
+            .st-mobile-meta {
+                display: flex !important; flex-wrap: wrap; gap: 4px;
+                margin-top: 4px;
+            }
+            .st-mobile-chip {
+                font-size: 0.6rem; padding: 1px 6px;
+                border-radius: 4px; background: var(--surface-alt);
+                color: var(--text-secondary); font-weight: 500;
+                border: 1px solid var(--border); white-space: nowrap;
+            }
+            .st-mobile-chip i { margin-right: 2px; font-size: 0.5rem; }
+
+            .st-footer { padding: 8px 10px; font-size: 0.7rem; }
+            .st-per-page { font-size: 0.7rem; padding: 3px 5px; }
+            .st-page-btn, .st-page-num { width: 26px; height: 26px; font-size: 0.62rem; }
+
+            .st-tts-dot { font-size: 0.6rem; padding: 3px 8px; bottom: 8px; right: 8px; }
+        }
+        /* Hide mobile meta on desktop */
+        .st-mobile-meta { display: none; }
+        .st-mobile-replay {
+            display: none; width: 22px; height: 22px; border-radius: 5px;
+            border: 1px solid var(--border); background: var(--accent-bg);
+            color: var(--accent); cursor: pointer; font-size: 0.58rem;
+            align-items: center; justify-content: center; flex-shrink: 0;
+            transition: all .15s;
+        }
+        .st-mobile-replay:hover { background: var(--accent); color: #fff; }
+
+        /* Footer */
+        .dev-footer {
+            margin-top: auto; position: relative; background: var(--surface);
+            border-top: 1px solid var(--border);
+        }
+        .dev-footer-accent {
+            height: 2px; background: linear-gradient(90deg, transparent, #6366f1 20%, #f59e0b 50%, #10b981 80%, transparent);
+            opacity: .5;
+        }
+        .dev-footer-content { padding: 14px 0; text-align: center; }
+        .dev-footer-credit {
+            display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+            padding: 6px 18px; border-radius: 20px; transition: all .3s ease;
+            font-size: .82rem; color: var(--text-secondary);
+        }
+        .dev-footer-credit:hover { background: var(--accent-bg); color: var(--accent); transform: translateY(-1px); }
+        .dev-footer-icon {
+            font-family: 'Courier New', monospace; font-weight: 800;
+            font-size: .75rem; color: var(--accent); background: var(--accent-bg);
+            padding: 3px 8px; border-radius: 6px; letter-spacing: -1px;
+        }
+        .dev-footer-heart { color: #ef4444; font-size: .65rem; animation: devHeartbeat 1.5s ease-in-out infinite; }
+        @keyframes devHeartbeat { 0%,100%{transform:scale(1)} 50%{transform:scale(1.2)} }
+        .dev-footer-text strong { color: var(--text-primary); font-weight: 700; }
+        .dev-footer-credit:hover .dev-footer-text strong { color: var(--accent); }
+        .dev-footer-year { font-size: .7rem; color: var(--text-secondary); font-weight: 500; opacity: .6; }
+        body.fullscreen .dev-footer { display: none; }
+
+        /* Scroll to top */
+        #scrollTopBtn {
+            position: fixed; bottom: 20px; right: 20px; z-index: 900;
+            width: 40px; height: 40px; border-radius: 50%; border: none;
+            background: var(--accent); color: #fff; font-size: 0.85rem;
+            cursor: pointer; box-shadow: 0 4px 14px rgba(99,102,241,0.35);
+            display: none; align-items: center; justify-content: center;
+            transition: all .2s;
+        }
+        #scrollTopBtn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(99,102,241,0.45); }
+        body.fullscreen #scrollTopBtn { display: none !important; }
+    </style>
+</head>
+
+<body>
+<script>
+try {
+    var isDark = localStorage.getItem('app_dark_mode') === 'true'
+        || (localStorage.getItem('app_dark_mode') === null && localStorage.getItem('st_dark_mode') === '1');
+    if (isDark) document.body.classList.add('dark-mode');
+    document.documentElement.classList.remove('dark-mode-pending');
+} catch (e) {}
+</script>
+
+    <!-- HEADER -->
+    <header class="st-header">
+        <div class="st-header-title">
+            <i class="fas fa-oil-can"></i>
+            ระบบยืนยันการรับน้ำมันพืช
+        </div>
+        <div class="st-header-actions">
+            <button class="st-header-btn" id="btnDarkMode" onclick="toggleDarkMode()" title="Dark Mode">
+                <i class="fas fa-moon"></i>
+            </button>
+            <button class="st-header-btn" id="btnFullscreen" onclick="toggleFullscreen()" title="Fullscreen">
+                <i class="fas fa-expand"></i>
+            </button>
+            <button class="st-header-btn" data-bs-toggle="modal" data-bs-target="#ttsSettingsModal">
+                <i class="fas fa-volume-up"></i> <span class="d-none d-sm-inline">ตั้งค่าเสียง</span>
+            </button>
+            <button class="st-header-btn" onclick="location.reload()">
+                <i class="fas fa-sync-alt"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- SUMMARY STRIP -->
+    <div class="st-summary">
+        <div class="st-stat">
+            <div class="st-stat-icon" style="background:linear-gradient(135deg,#6366f1,#818cf8);">
+                <i class="fas fa-check-double"></i>
+            </div>
+            <div>
+                <div class="st-stat-val" id="statTodayCount">—</div>
+                <div class="st-stat-label">รับแล้วทั้งหมด</div>
+            </div>
+        </div>
+        <div class="st-stat" style="background: var(--success-bg);">
+            <div class="st-stat-icon" style="background:linear-gradient(135deg,#10b981,#34d399);">
+                <i class="fas fa-calendar-check"></i>
+            </div>
+            <div>
+                <div class="st-stat-val" id="statPeriod" style="font-size:0.9rem;">—</div>
+                <div class="st-stat-label">รอบปัจจุบัน</div>
+            </div>
+        </div>
+        <div class="st-stat" style="background: rgba(245,158,11,0.06);">
+            <div class="st-stat-icon" style="background:linear-gradient(135deg,#f59e0b,#fbbf24);">
+                <i class="fas fa-satellite-dish"></i>
+            </div>
+            <div>
+                <div class="st-stat-val"><span class="st-live-dot" style="display:inline-block;"></span></div>
+                <div class="st-stat-label">Real-time Tracking</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="st-body">
+        <div class="st-card">
+            <!-- Collapse toggle -->
+            <div class="st-collapse-toggle" id="stCollapseToggle" onclick="toggleSearchFilters()">
+                <span><i class="fas fa-sliders-h"></i> ค้นหา & กรอง</span>
+                <i class="fas fa-chevron-down"></i>
+            </div>
+            <div class="st-collapsible" id="stCollapsible">
+                <div class="st-toolbar">
+                    <div class="st-search">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="stSearchInput" placeholder="ค้นหาชื่อ, รหัส, แผนก, สถานที่...">
+                    </div>
+                    <div class="st-toolbar-right">
+                        <span class="st-live-dot"></span>
+                        <span style="font-size:0.72rem; color:var(--success); font-weight:600;">LIVE</span>
+                    </div>
+                </div>
+                <!-- Filters -->
+                <div class="st-filters" id="stFilters">
+                    <span class="st-filter-label"><i class="fas fa-filter me-1"></i>กรอง:</span>
+                    <select class="st-filter-select" id="stFilterDept" onchange="stPage=1;stRender()">
+                        <option value="">แผนกทั้งหมด</option>
+                    </select>
+                    <select class="st-filter-select" id="stFilterDate" onchange="stPage=1;stRender()">
+                        <option value="">วันทั้งหมด</option>
+                        <option value="today">วันนี้</option>
+                        <option value="yesterday">เมื่อวาน</option>
+                        <option value="week">สัปดาห์นี้</option>
+                        <option value="month">เดือนนี้</option>
+                    </select>
+                    <select class="st-filter-select" id="stFilterLoc" onchange="stPage=1;stRender()">
+                        <option value="">สถานที่ทั้งหมด</option>
+                    </select>
+                    <button class="st-filter-reset" id="stFilterReset" onclick="resetFilters()" style="display:none;">
+                        <i class="fas fa-times me-1"></i>ล้าง
+                    </button>
+                    <span class="st-filter-count" id="stFilterCount"></span>
+                </div>
+            </div>
+            <!-- Section banner -->
+            <div class="st-section-banner st-section-new" id="stSectionBanner">
+                <i class="fas fa-bolt"></i>
+                <span>รายการใหม่ล่าสุด</span>
+                <span class="st-section-count" id="stNewCount">0</span>
+                <span class="st-live-dot" style="margin-left: 2px;"></span>
+            </div>
+            <div class="table-responsive">
+                <table class="st-table" id="stTable">
+                    <thead>
+                        <tr>
+                            <th data-col="0" data-type="num"># <i class="fas fa-sort sort-icon"></i></th>
+                            <th data-col="1" data-type="str">พนักงาน <i class="fas fa-sort sort-icon"></i></th>
+                            <th data-col="2" data-type="str">แผนก <i class="fas fa-sort sort-icon"></i></th>
+                            <th data-col="3" data-type="str">วัน/เวลา <i class="fas fa-sort sort-icon"></i></th>
+                            <th data-col="4" data-type="str">สถานที่ <i class="fas fa-sort sort-icon"></i></th>
+                            <th data-col="5">จำนวน</th>
+                            <th data-col="6">สถานะ</th>
+                            <th style="width:40px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="stTableBody">
+                        <tr class="st-empty-row">
+                            <td colspan="8">
+                                <div class="st-empty">
+                                    <i class="fas fa-spinner fa-spin d-block"></i>
+                                    <h3>กำลังโหลดข้อมูล...</h3>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- Pagination -->
+            <div class="st-footer">
+                <div class="st-footer-left">
+                    <span class="st-page-info">แสดง</span>
+                    <select id="stPerPage" class="st-per-page" onchange="stPage=1;stRender()">
+                        <option value="20" selected>20</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="9999">ทั้งหมด</option>
+                    </select>
+                    <span class="st-page-info" id="stPageInfo"></span>
+                </div>
+                <div class="st-page-btns" id="stPageBtns">
+                    <button class="st-page-btn" id="stPrev" onclick="stGo(stPage-1)" disabled><i class="fas fa-chevron-left"></i></button>
+                    <span id="stPageNums"></span>
+                    <button class="st-page-btn" id="stNext" onclick="stGo(stPage+1)"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TTS STATUS DOT -->
+    <div class="st-tts-dot" id="ttsDot">🟢 เสียงพร้อม</div>
+
+    <!-- TTS SETTINGS MODAL -->
+    <div class="modal fade st-modal" id="ttsSettingsModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" style="font-size:1rem;">
+                        <i class="fas fa-volume-up me-2" style="color:var(--accent);"></i>ตั้งค่าเสียงประกาศ
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body pt-3">
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="ttsToggle" checked style="transform:scale(1.3);margin-right:10px;">
+                        <label class="form-check-label fw-medium" for="ttsToggle" style="font-size:0.88rem;">เปิดระบบเสียงประกาศ</label>
+                    </div>
+
+                    <hr style="border-color:var(--border);">
+
+                    <div class="mb-3">
+                        <label class="form-label" style="font-size:0.82rem;">ข้อความที่ระบบจะอ่านออกเสียง</label>
+                        <textarea class="form-control" id="ttsTemplate" rows="2" style="font-size:0.85rem;">{{ tts_template }}</textarea>
+                        <div class="st-tts-placeholders">
+                            <span class="st-tts-ph" onclick="insertPH('{name}')">{name}</span>
+                            <span class="st-tts-ph" onclick="insertPH('{amount}')">{amount}</span>
+                            <span class="st-tts-ph" onclick="insertPH('{location}')">{location}</span>
+                        </div>
+                        <div class="form-text" style="font-size:0.7rem;">คลิก placeholder เพื่อแทรก — ระบบจะแทนที่ด้วยข้อมูลจริง</div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-secondary btn-sm flex-fill" id="ttsTestBtn" style="border-radius:8px;">
+                            <i class="fas fa-play me-1"></i> ทดสอบ
+                        </button>
+                        <button class="btn btn-sm flex-fill" id="ttsSaveBtn" style="border-radius:8px; background:var(--accent); color:#fff;">
+                            <i class="fas fa-save me-1"></i> บันทึก
+                        </button>
+                    </div>
+
+                    <div id="ttsSaveMsg" class="mt-2" style="font-size:0.75rem; display:none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // ===== CONFIG =====
+        const POLL_MS = 3000;
+        const BP = window.location.pathname.replace('/staff/tracking', '');
+        let latestId = parseInt("{{ latest_id|default(0) }}") || 0;
+        let ttsEnabled = true;
+        let ttsTemplate = document.getElementById('ttsTemplate').value;
+        let stPage = 1;
+        const avatarColors = ['#6366f1','#818cf8','#10b981','#f59e0b','#8b5cf6','#ec4899','#0ea5e9','#14b8a6','#a855f7','#ef4444'];
+        let allRows = [];
+        let isFirstLoad = true;
+
+        // Period info
+        const periodTitle = "{{ active_period.title if active_period else '—' }}";
+        document.getElementById('statPeriod').textContent = periodTitle;
+
+        // ===== TTS ENGINE =====
+        const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+        let audioCtx = null;
+        let audioQueue = [];
+        let isPlaying = false;
+        const ttsMode = isMobile ? 'native' : 'server';
+
+        function initAudio() {
+            if (audioCtx) return;
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                audioCtx.resume();
+            } catch(e) {}
+        }
+
+        // Auto-init audio on first user interaction
+        document.addEventListener('click', function initOnce() {
+            initAudio();
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+                const d = new SpeechSynthesisUtterance(''); d.volume = 0;
+                window.speechSynthesis.speak(d);
+                window.speechSynthesis.cancel();
+            }
+            document.removeEventListener('click', initOnce);
+        }, { once: true });
+
+        function speakNative(text, onDone) {
+            if (!('speechSynthesis' in window)) { onDone(); return; }
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'th-TH'; u.rate = 0.9; u.pitch = 1.1;
+            const voices = window.speechSynthesis.getVoices();
+            const tv = voices.filter(v => v.lang && v.lang.startsWith('th'));
+            const fv = tv.find(v => /female|kanya/i.test(v.name)) || tv[0];
+            if (fv) u.voice = fv;
+            u.onend = onDone; u.onerror = () => onDone();
+            window.speechSynthesis.speak(u);
+        }
+
+        async function speakServer(text, onDone) {
+            try {
+                if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+                if (!audioCtx || audioCtx.state !== 'running') throw new Error('No audio');
+                const r = await fetch(`${BP}/api/tts?text=${encodeURIComponent(text)}`);
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const ab = await r.arrayBuffer();
+                const buf = await new Promise((res, rej) => audioCtx.decodeAudioData(ab, res, rej));
+                const src = audioCtx.createBufferSource();
+                src.buffer = buf; src.connect(audioCtx.destination);
+                src.onended = onDone; src.start(0);
+            } catch(e) {
+                speakNative(text, onDone);
+            }
+        }
+
+        function speak(text) {
+            if (!ttsEnabled) return;
+            audioQueue.push(text);
+            processQueue();
+        }
+        function processQueue() {
+            if (isPlaying || !audioQueue.length) return;
+            isPlaying = true;
+            const t = audioQueue.shift();
+            updateDot('playing');
+            const done = () => { isPlaying = false; updateDot('ready'); processQueue(); };
+            if (ttsMode === 'server') speakServer(t, done); else speakNative(t, done);
+        }
+        function updateDot(s) {
+            const d = document.getElementById('ttsDot');
+            if (s === 'playing') { d.innerHTML = '🔊 กำลังประกาศ...'; d.style.background = 'rgba(99,102,241,0.08)'; d.style.color = '#6366f1'; }
+            else { d.innerHTML = '🟢 เสียงพร้อม'; d.style.background = 'rgba(16,185,129,0.08)'; d.style.color = '#10b981'; }
+        }
+        function buildSpeech(tx) {
+            let t = ttsTemplate;
+            const name = tx.thai_name || tx.user_name;
+            return t.replace('{name}', name).replace('{amount}', tx.amount_text).replace('{location}', tx.location || '');
+        }
+
+        // ===== TTS SETTINGS =====
+        document.getElementById('ttsToggle').addEventListener('change', e => ttsEnabled = e.target.checked);
+        document.getElementById('ttsTestBtn').addEventListener('click', () => {
+            initAudio();
+            speak(buildSpeech({user_name:'ทดสอบ ระบบเสียง', thai_name:'ทดสอบ ระบบเสียง', amount_text:'น้ำมันพืช 3 ขวด', location:'รปภ'}));
+        });
+        document.getElementById('ttsSaveBtn').addEventListener('click', async () => {
+            const tmpl = document.getElementById('ttsTemplate').value.trim();
+            if (!tmpl) return;
+            ttsTemplate = tmpl;
+            const msgEl = document.getElementById('ttsSaveMsg');
+            try {
+                const r = await fetch(`${BP}/api/staff/tts-template`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
+                    },
+                    body: JSON.stringify({template: tmpl})
+                });
+                const d = await r.json();
+                if (d.success) {
+                    msgEl.style.display = 'block';
+                    msgEl.className = 'mt-2 text-success';
+                    msgEl.innerHTML = '<i class="fas fa-check-circle me-1"></i>บันทึกเรียบร้อยแล้ว';
+                } else {
+                    msgEl.style.display = 'block';
+                    msgEl.className = 'mt-2 text-danger';
+                    msgEl.innerHTML = '<i class="fas fa-times-circle me-1"></i>' + (d.message || 'ไม่สามารถบันทึกได้');
+                }
+            } catch(e) {
+                msgEl.style.display = 'block';
+                msgEl.className = 'mt-2 text-warning';
+                msgEl.innerHTML = '<i class="fas fa-exclamation-circle me-1"></i>บันทึกในเครื่องแล้ว (ต้อง login admin เพื่อบันทึกลง server)';
+            }
+            setTimeout(() => { msgEl.style.display = 'none'; }, 4000);
+        });
+
+        function insertPH(ph) {
+            const el = document.getElementById('ttsTemplate');
+            const s = el.selectionStart, e = el.selectionEnd;
+            el.value = el.value.substring(0, s) + ph + el.value.substring(e);
+            el.focus(); el.setSelectionRange(s + ph.length, s + ph.length);
+        }
+
+        // ===== DATA POLLING =====
+        let isFetching = false;
+
+        async function fetchData() {
+            if (isFetching) return;
+            isFetching = true;
+            try {
+                // First load: recent window from the server. After that: only new ones.
+                const sid = isFirstLoad ? 0 : latestId;
+                const r = await fetch(`${BP}/api/staff/latest_transactions?since_id=${sid}`);
+                const d = await r.json();
+                if (d.success && d.transactions && d.transactions.length > 0) {
+                    latestId = d.latest_id;
+                    const emptyRow = document.querySelector('.st-empty-row');
+                    if (emptyRow) emptyRow.remove();
+
+                    d.transactions.forEach(tx => {
+                        addRow(tx, !isFirstLoad);
+                        if (!isFirstLoad) speak(buildSpeech(tx));
+                    });
+                    isFirstLoad = false;
+                    document.getElementById('statTodayCount').textContent = allRows.length;
+                    stRender();
+                    // Auto-scroll to top when new entries arrive
+                    if (d.transactions.length > 0) {
+                        stPage = 1;
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                } else if (isFirstLoad && d.success && d.transactions.length === 0) {
+                    const emptyRow = document.querySelector('.st-empty-row');
+                    if (emptyRow) {
+                        emptyRow.innerHTML = '<td colspan="8"><div class="st-empty"><i class="fas fa-inbox d-block"></i><h3>ยังไม่มีรายการรับน้ำมัน</h3></div></td>';
+                    }
+                    isFirstLoad = false;
+                }
+            } catch(e) { console.error('Fetch error:', e); }
+            isFetching = false;
+        }
+
+        function esc(s) {
+            return String(s == null ? '' : s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function addRow(tx, isNew) {
+            const idx = allRows.length + 1;
+            const tr = document.createElement('tr');
+            if (isNew) tr.classList.add('st-new');
+            const color = avatarColors[(idx - 1) % avatarColors.length];
+            const rawName = tx.thai_name || tx.user_name || '?';
+            const initial = esc(String(rawName).charAt(0));
+            const displayName = esc(tx.thai_name || tx.user_name || '');
+            const engName = tx.thai_name && tx.user_name && tx.user_name !== tx.thai_name ? esc(tx.user_name) : '';
+            const txJson = esc(JSON.stringify(tx));
+            const deptDisplay = esc(tx.office_location || tx.department || '');
+            const empId = esc(tx.employee_id || '');
+            const dateText = esc(tx.date || '');
+            const timeText = esc(tx.timestamp || '');
+            const locText = esc(tx.location || '');
+            const amountText = esc(tx.amount_text || '');
+            const officeText = esc(tx.office_location || '');
+            const deptText = esc(tx.department || '');
+
+            tr.innerHTML = `
+                <td data-label="#" data-sort="${tx.id}">${idx}</td>
+                <td data-label="พนักงาน" data-sort="${displayName}">
+                    <div class="st-user-cell">
+                        <div class="st-avatar" style="background:${color}">${initial}</div>
+                        <div>
+                            <div class="st-user-name">${displayName}</div>
+                            ${engName ? `<div style="font-size:0.65rem;color:var(--text-secondary);font-weight:400;">${engName}</div>` : ''}
+                            <div class="st-user-id">${empId}</div>
+                            <div class="st-mobile-meta">
+                                ${deptDisplay ? `<span class="st-mobile-chip"><i class="fas fa-building"></i>${deptDisplay}</span>` : ''}
+                                <span class="st-mobile-chip"><i class="fas fa-clock"></i>${dateText} ${timeText}</span>
+                                ${locText ? `<span class="st-mobile-chip"><i class="fas fa-map-marker-alt"></i>${locText}</span>` : ''}
+                                <span class="st-mobile-chip" style="background:var(--success-bg);color:var(--success);border-color:transparent;">✓ ${amountText}</span>
+                                <button class="st-mobile-replay" title="ฟังซ้ำ" onclick="replayTTS(this)" data-tx="${txJson}"><i class="fas fa-volume-up"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </td>
+                <td data-label="แผนก" data-sort="${officeText || deptText}">
+                    ${officeText ? `<div class="st-dept-name">${officeText}</div>` : ''}
+                    ${deptText && tx.department !== tx.office_location ? `<div class="st-dept-sub">${deptText}</div>` : ''}
+                    ${!tx.department && !tx.office_location ? '<span style="color:var(--text-secondary)">—</span>' : ''}
+                </td>
+                <td data-label="วัน/เวลา" data-sort="${dateText} ${timeText}">
+                    <div style="font-size:0.8rem">${dateText}</div>
+                    <div style="font-size:0.68rem;color:var(--text-secondary)">${timeText}</div>
+                </td>
+                <td data-label="สถานที่" data-sort="${locText}">${locText || '—'}</td>
+                <td data-label="จำนวน" style="font-size:0.78rem;">${amountText}</td>
+                <td data-label="สถานะ"><span class="st-badge st-badge-success">✓ ยืนยัน</span></td>
+                <td class="st-td-actions">
+                    <button class="st-replay-btn" title="ฟังซ้ำ" onclick="replayTTS(this)" data-tx="${txJson}">
+                        <i class="fas fa-volume-up"></i>
+                    </button>
+                </td>
+            `;
+
+            allRows.unshift({ id: tx.id, el: tr, data: tx, text: tr.textContent.toLowerCase() });
+            if (isNew) setTimeout(() => tr.classList.remove('st-new'), 4000);
+        }
+
+        function replayTTS(btn) {
+            const tx = JSON.parse(btn.dataset.tx.replace(/&quot;/g, '"'));
+            speak(buildSpeech(tx));
+        }
+
+        // ===== SEARCH / SORT / PAGINATION =====
+        function getFiltered() {
+            let rows = allRows;
+            const q = (document.getElementById('stSearchInput')?.value || '').toLowerCase().trim();
+            if (q) rows = rows.filter(r => r.text.includes(q));
+
+            // Department filter
+            const dept = document.getElementById('stFilterDept')?.value;
+            if (dept) rows = rows.filter(r => {
+                const d = r.data.office_location || r.data.department || '';
+                return d === dept;
+            });
+
+            // Date filter
+            const dateF = document.getElementById('stFilterDate')?.value;
+            if (dateF) {
+                const now = new Date();
+                const todayStr = `${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;
+                const yesterday = new Date(now); yesterday.setDate(now.getDate()-1);
+                const yestStr = `${String(yesterday.getDate()).padStart(2,'0')}/${String(yesterday.getMonth()+1).padStart(2,'0')}/${yesterday.getFullYear()}`;
+                if (dateF === 'today') rows = rows.filter(r => r.data.date === todayStr);
+                else if (dateF === 'yesterday') rows = rows.filter(r => r.data.date === yestStr);
+                else if (dateF === 'week') {
+                    const weekAgo = new Date(now); weekAgo.setDate(now.getDate()-7);
+                    rows = rows.filter(r => {
+                        const p = (r.data.date || '').split('/');
+                        if (p.length !== 3) return false;
+                        const d = new Date(p[2], p[1]-1, p[0]);
+                        return d >= weekAgo && d <= now;
+                    });
+                } else if (dateF === 'month') {
+                    rows = rows.filter(r => {
+                        const p = (r.data.date || '').split('/');
+                        if (p.length !== 3) return false;
+                        return parseInt(p[1]) === now.getMonth()+1 && parseInt(p[2]) === now.getFullYear();
+                    });
+                }
+            }
+
+            // Location filter
+            const loc = document.getElementById('stFilterLoc')?.value;
+            if (loc) rows = rows.filter(r => (r.data.location || '') === loc);
+
+            return rows;
+        }
+
+        // Populate filter options from data
+        function updateFilterOptions() {
+            const depts = new Set(), locs = new Set();
+            allRows.forEach(r => {
+                const d = r.data.office_location || r.data.department;
+                if (d) depts.add(d);
+                if (r.data.location) locs.add(r.data.location);
+            });
+            const deptSel = document.getElementById('stFilterDept');
+            const curDept = deptSel.value;
+            deptSel.innerHTML = '<option value="">แผนกทั้งหมด</option>' + 
+                [...depts].sort().map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+            deptSel.value = curDept;
+
+            const locSel = document.getElementById('stFilterLoc');
+            const curLoc = locSel.value;
+            locSel.innerHTML = '<option value="">สถานที่ทั้งหมด</option>' + 
+                [...locs].sort().map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+            locSel.value = curLoc;
+        }
+
+        function resetFilters() {
+            document.getElementById('stFilterDept').value = '';
+            document.getElementById('stFilterDate').value = '';
+            document.getElementById('stFilterLoc').value = '';
+            document.getElementById('stSearchInput').value = '';
+            stPage = 1; stRender();
+        }
+
+        function updateFilterUI() {
+            const hasFilter = document.getElementById('stFilterDept').value || 
+                              document.getElementById('stFilterDate').value || 
+                              document.getElementById('stFilterLoc').value ||
+                              document.getElementById('stSearchInput').value.trim();
+            document.getElementById('stFilterReset').style.display = hasFilter ? 'inline-block' : 'none';
+            const filtered = getFiltered();
+            const countEl = document.getElementById('stFilterCount');
+            if (hasFilter) {
+                countEl.innerHTML = `<i class="fas fa-filter me-1"></i>พบ ${filtered.length} จาก ${allRows.length} รายการ`;
+            } else {
+                countEl.textContent = '';
+            }
+        }
+
+        function stRender() {
+            updateFilterOptions();
+            updateFilterUI();
+            const tbody = document.getElementById('stTableBody');
+            const filtered = getFiltered();
+            const perPage = parseInt(document.getElementById('stPerPage').value);
+            const total = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(total / perPage));
+            if (stPage > totalPages) stPage = totalPages;
+            const start = (stPage - 1) * perPage;
+            const end = Math.min(start + perPage, total);
+
+            tbody.innerHTML = '';
+            if (total === 0) {
+                document.getElementById('stSectionBanner').style.display = 'none';
+                tbody.innerHTML = '<tr><td colspan="8"><div class="st-empty"><i class="fas fa-search d-block"></i><h3>ไม่พบรายการที่ค้นหา</h3></div></td></tr>';
+            } else {
+                // Determine today's date string
+                const now = new Date();
+                const todayStr = `${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;
+                
+                let newCount = 0;
+                let insertedDivider = false;
+                
+                // Build duplicate map (employee_id+date → count)
+                const dupMap = {};
+                filtered.forEach(r => {
+                    const key = (r.data.employee_id || r.data.user_name) + '|' + (r.data.date || '');
+                    dupMap[key] = (dupMap[key] || 0) + 1;
+                });
+                
+                for (let i = start; i < end; i++) {
+                    const clone = filtered[i].el.cloneNode(true);
+                    const isToday = filtered[i].data.date === todayStr;
+                    const dupKey = (filtered[i].data.employee_id || filtered[i].data.user_name) + '|' + (filtered[i].data.date || '');
+                    const isDuplicate = dupMap[dupKey] > 1;
+                    
+                    // Highlight latest row
+                    if (i === 0) {
+                        clone.classList.add('st-latest');
+                        const label = document.createElement('span');
+                        label.className = 'st-latest-label';
+                        label.innerHTML = '<i class="fas fa-bolt me-1"></i>ล่าสุด';
+                        clone.style.position = 'relative';
+                        clone.querySelector('td:nth-child(2)')?.appendChild(label);
+                    }
+                    
+                    // Mark duplicate
+                    if (isDuplicate) {
+                        clone.classList.add('st-duplicate');
+                        if (i !== 0) clone.classList.remove('st-latest');
+                        const nameEl = clone.querySelector('.st-user-id');
+                        if (nameEl) {
+                            const badge = document.createElement('span');
+                            badge.className = 'st-duplicate-badge';
+                            badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> รับซ้ำ';
+                            nameEl.after(badge);
+                        }
+                    }
+                    
+                    if (isToday) {
+                        newCount++;
+                    } else if (!insertedDivider && newCount > 0) {
+                        // Insert divider between today and older
+                        const divRow = document.createElement('tr');
+                        divRow.className = 'st-divider-row';
+                        divRow.innerHTML = '<td colspan="8"><div class="st-divider"><i class="fas fa-history"></i> รายการก่อนหน้า</div></td>';
+                        tbody.appendChild(divRow);
+                        insertedDivider = true;
+                    }
+                    
+                    tbody.appendChild(clone);
+                }
+                
+                // Update banner
+                const banner = document.getElementById('stSectionBanner');
+                banner.style.display = stPage === 1 && newCount > 0 ? 'flex' : 'none';
+                document.getElementById('stNewCount').textContent = newCount;
+                // Re-attach onclick for replay btns
+                tbody.querySelectorAll('.st-replay-btn').forEach(btn => {
+                    btn.onclick = () => replayTTS(btn);
+                });
+            }
+
+            document.getElementById('stPageInfo').textContent = total > 0 ? `${start+1}-${end} จาก ${total} รายการ` : 'ไม่มีรายการ';
+            document.getElementById('stPrev').disabled = stPage <= 1;
+            document.getElementById('stNext').disabled = stPage >= totalPages;
+
+            const numsEl = document.getElementById('stPageNums');
+            let html = '';
+            for (let i = 1; i <= totalPages; i++) {
+                if (totalPages > 7 && Math.abs(i - stPage) > 2 && i !== 1 && i !== totalPages) {
+                    if (!html.endsWith('...')) html += '<span style="padding:0 2px;color:var(--text-secondary)">...</span>';
+                    continue;
+                }
+                html += `<button class="st-page-num ${i===stPage?'active':''}" onclick="stGo(${i})">${i}</button>`;
+            }
+            numsEl.innerHTML = html;
+        }
+
+        function stGo(p) { stPage = p; stRender(); }
+
+        document.getElementById('stSearchInput').addEventListener('input', () => { stPage = 1; stRender(); });
+
+        // Sort
+        document.querySelectorAll('#stTable thead th[data-col]').forEach(th => {
+            th.addEventListener('click', function() {
+                const col = parseInt(this.dataset.col);
+                const isAsc = this.classList.contains('asc');
+                document.querySelectorAll('#stTable thead th').forEach(h => {
+                    h.classList.remove('asc','desc','active');
+                    const si = h.querySelector('.sort-icon');
+                    if (si) si.className = 'fas fa-sort sort-icon';
+                });
+                this.classList.add(isAsc ? 'desc' : 'asc', 'active');
+                const si = this.querySelector('.sort-icon');
+                if (si) si.className = `fas fa-sort-${isAsc?'down':'up'} sort-icon`;
+                const dir = isAsc ? -1 : 1;
+                allRows.sort((a, b) => {
+                    const ac = a.el.cells[col], bc = b.el.cells[col];
+                    const at = ac?.dataset?.sort || ac?.textContent?.trim().toLowerCase() || '';
+                    const bt = bc?.dataset?.sort || bc?.textContent?.trim().toLowerCase() || '';
+                    if (this.dataset.type === 'num') return (parseFloat(at) - parseFloat(bt)) * dir;
+                    return at.localeCompare(bt, 'th') * dir;
+                });
+                allRows.forEach(r => r.text = r.el.textContent.toLowerCase());
+                stRender();
+            });
+        });
+
+        // ===== COLLAPSE SEARCH/FILTERS =====
+        function toggleSearchFilters() {
+            document.getElementById('stCollapsible').classList.toggle('open');
+            document.getElementById('stCollapseToggle').classList.toggle('open');
+        }
+
+        // ===== DARK MODE =====
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-mode');
+            const isDark = document.body.classList.contains('dark-mode');
+            localStorage.setItem('app_dark_mode', isDark ? 'true' : 'false');
+            document.querySelector('#btnDarkMode i').className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+        }
+        (function () {
+            var isDark = localStorage.getItem('app_dark_mode') === 'true'
+                || (localStorage.getItem('app_dark_mode') === null && localStorage.getItem('st_dark_mode') === '1');
+            if (isDark) {
+                document.body.classList.add('dark-mode');
+                var icon = document.querySelector('#btnDarkMode i');
+                if (icon) icon.className = 'fas fa-sun';
+            }
+        })();
+
+        // ===== FULLSCREEN MODE =====
+        function toggleFullscreen() {
+            document.body.classList.toggle('fullscreen');
+            const isFS = document.body.classList.contains('fullscreen');
+            document.querySelector('#btnFullscreen i').className = isFS ? 'fas fa-compress' : 'fas fa-expand';
+            if (isFS && document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else if (!isFS && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && document.body.classList.contains('fullscreen')) {
+                document.body.classList.remove('fullscreen');
+                document.querySelector('#btnFullscreen i').className = 'fas fa-expand';
+            }
+        });
+
+        // ===== INIT =====
+        fetchData();
+        setInterval(fetchData, POLL_MS);
+    </script>
+
+    <!-- FOOTER -->
+    <footer class="dev-footer">
+        <div class="dev-footer-accent"></div>
+        <div class="dev-footer-content">
+            <span class="dev-footer-credit" onclick="openDevProfile()" title="ดูโปรไฟล์ผู้พัฒนา">
+                <span class="dev-footer-icon">&lt;/&gt;</span>
+                <span class="dev-footer-text">Crafted with <i class="fas fa-heart dev-footer-heart"></i> by <strong>Quety</strong></span>
+                <span class="dev-footer-year">© 2026</span>
+            </span>
+        </div>
+    </footer>
+
+    <!-- Scroll to top -->
+    <button id="scrollTopBtn" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="เลื่อนขึ้นบนสุด">
+        <i class="fas fa-arrow-up"></i>
+    </button>
+    <script>
+    window.addEventListener('scroll', function() {
+        document.getElementById('scrollTopBtn').style.display = window.scrollY > 200 ? 'flex' : 'none';
+    });
+    </script>
+
+    <!-- Developer Profile Modal -->
+    <div class="dev-profile-overlay" id="devProfileModal" style="display:none" onclick="if(event.target===this)closeDevProfile()">
+        <div class="dev-profile-card">
+            <button class="dev-profile-close" onclick="closeDevProfile()"><i class="fas fa-times"></i></button>
+            <div class="dev-profile-header">
+                <div class="dev-profile-avatar-wrap">
+                    <div class="dev-profile-avatar"><i class="fas fa-user"></i></div>
+                    <div class="dev-profile-glow"></div>
+                </div>
+                <h3 class="dev-profile-name">Nutthawut Meekla</h3>
+                <p class="dev-profile-role"><i class="fas fa-code"></i> Full-Stack Developer</p>
+            </div>
+            <div class="dev-profile-body">
+                <div class="dev-profile-info-grid">
+                    <div class="dev-profile-info-item"><i class="fas fa-id-badge"></i><div><span class="dev-info-label">รหัสพนักงาน</span><span class="dev-info-value">0949</span></div></div>
+                    <div class="dev-profile-info-item"><i class="fas fa-building"></i><div><span class="dev-info-label">แผนก</span><span class="dev-info-value">DSBI</span></div></div>
+                    <div class="dev-profile-info-item"><i class="fas fa-envelope"></i><div><span class="dev-info-label">อีเมล</span><span class="dev-info-value">nutthawut@cook.co.th</span></div></div>
+                    <div class="dev-profile-info-item"><i class="fas fa-map-marker-alt"></i><div><span class="dev-info-label">สถานที่</span><span class="dev-info-value">ห้อง iT</span></div></div>
+                </div>
+                <div class="dev-profile-tech">
+                    <span class="dev-tech-label">Tech Stack</span>
+                    <div class="dev-tech-tags">
+                        <span class="dev-tag"><i class="fab fa-python"></i> Python</span>
+                        <span class="dev-tag"><i class="fab fa-js-square"></i> JavaScript</span>
+                        <span class="dev-tag"><i class="fas fa-flask"></i> Flask</span>
+                        <span class="dev-tag"><i class="fab fa-html5"></i> HTML/CSS</span>
+                        <span class="dev-tag"><i class="fas fa-database"></i> SQL</span>
+                        <span class="dev-tag"><i class="fab fa-microsoft"></i> MS Graph</span>
+                    </div>
+                </div>
+            </div>
+            <div class="dev-profile-footer-section">
+                <span class="dev-profile-quote"><i class="fas fa-quote-left"></i> ระบบนี้ถูกพัฒนาเพื่อ HR Service Center</span>
+            </div>
+        </div>
+    </div>
+
+    <style>
+    /* Dev Profile Modal */
+    .dev-profile-overlay {
+        position: fixed; top:0; left:0; right:0; bottom:0; z-index: 99999;
+        background: rgba(0,0,0,.5); backdrop-filter: blur(6px);
+        display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .dev-profile-card {
+        background: var(--surface); border-radius: 22px; width: 100%; max-width: 420px;
+        box-shadow: 0 25px 80px rgba(0,0,0,.2); animation: devCardIn .35s ease;
+        overflow: hidden; position: relative;
+    }
+    @keyframes devCardIn { from { opacity:0; transform:scale(.9) translateY(20px); } to { opacity:1; transform:scale(1) translateY(0); } }
+    .dev-profile-close {
+        position: absolute; top: 14px; right: 14px; z-index: 2;
+        width: 32px; height: 32px; border-radius: 50%; border: none;
+        background: rgba(255,255,255,.2); color: rgba(255,255,255,.7);
+        cursor: pointer; font-size: .8rem; transition: all .2s;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .dev-profile-close:hover { background: rgba(255,255,255,.3); color: #fff; }
+    .dev-profile-header {
+        background: linear-gradient(135deg, #1e3a5f 0%, #0a1628 100%);
+        padding: 32px 24px 24px; text-align: center; position: relative; overflow: hidden;
+    }
+    .dev-profile-header::before {
+        content: ''; position: absolute; top: -60%; left: -30%; width: 160%; height: 160%;
+        background: radial-gradient(circle at 30% 50%, rgba(99,102,241,.15) 0%, transparent 60%);
+    }
+    .dev-profile-avatar-wrap { position: relative; display: inline-block; margin-bottom: 14px; }
+    .dev-profile-avatar {
+        width: 80px; height: 80px; border-radius: 50%;
+        background: linear-gradient(135deg, #f59e0b, #fbbf24);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.8rem; color: #fff; position: relative; z-index: 1;
+        border: 3px solid rgba(255,255,255,.2); overflow: hidden;
+    }
+    .dev-profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .dev-profile-glow {
+        position: absolute; top: -6px; left: -6px; right: -6px; bottom: -6px;
+        border-radius: 50%; border: 2px solid rgba(245,158,11,.3);
+        animation: devGlow 2s ease-in-out infinite;
+    }
+    @keyframes devGlow { 0%,100%{opacity:.4;transform:scale(1)} 50%{opacity:.8;transform:scale(1.05)} }
+    .dev-profile-name { margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff; position: relative; }
+    .dev-profile-role { margin: 6px 0 0; font-size: .78rem; color: rgba(255,255,255,.55); font-weight: 500; position: relative; }
+    .dev-profile-role i { margin-right: 4px; color: #fbbf24; }
+    .dev-profile-body { padding: 20px 24px; }
+    .dev-profile-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+    .dev-profile-info-item {
+        display: flex; align-items: flex-start; gap: 10px;
+        padding: 10px 12px; border-radius: 10px; background: var(--surface-alt); border: 1px solid var(--border);
+    }
+    .dev-profile-info-item > i { color: var(--accent); font-size: .8rem; margin-top: 2px; flex-shrink: 0; }
+    .dev-info-label { display: block; font-size: .65rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+    .dev-info-value { display: block; font-size: .82rem; font-weight: 600; color: var(--text-primary); margin-top: 1px; }
+    .dev-profile-tech { margin-top: 4px; }
+    .dev-tech-label { display: block; font-size: .68rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .dev-tech-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dev-tag {
+        display: inline-flex; align-items: center; gap: 4px;
+        padding: 4px 10px; border-radius: 6px; font-size: .7rem; font-weight: 600;
+        background: var(--accent-bg); color: var(--text-primary); border: 1px solid var(--border);
+    }
+    .dev-tag i { font-size: .7rem; color: var(--accent); }
+    .dev-profile-footer-section {
+        padding: 14px 24px; background: var(--surface-alt); border-top: 1px solid var(--border); text-align: center;
+    }
+    .dev-profile-quote { font-size: .75rem; color: var(--text-secondary); font-style: italic; }
+    .dev-profile-quote i { color: var(--text-secondary); margin-right: 4px; font-size: .6rem; opacity: .5; }
+    </style>
+
+    <script>
+    function openDevProfile() { document.getElementById('devProfileModal').style.display = 'flex'; }
+    function closeDevProfile() { document.getElementById('devProfileModal').style.display = 'none'; }
+    </script>
+</body>
+
+</html>

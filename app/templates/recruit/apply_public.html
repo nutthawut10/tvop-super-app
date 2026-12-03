@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}{% if job %}สมัคร {{ job.title }}{% else %}ประกาศรับสมัคร{% endif %} · {{ rc_company }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/recruit.css') }}?v=rc61">
+{% endblock %}
+{% block content %}
+<div class="rc-public">
+    <header class="rc-public-bar">
+        <a class="rc-public-brand" href="{{ url_for('recruit_bp.careers_public') }}">
+            <span class="rc-mark">TR</span>
+            <span><b>{{ rc_company }}</b><small>รับสมัครงาน</small></span>
+        </a>
+        <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.careers_public') }}">ตำแหน่งที่เปิดรับ</a>
+    </header>
+
+    {% if mode == 'board' %}
+    <section class="rc-public-intro">
+        <p class="rc-kicker">Career</p>
+        <h1>ตำแหน่งที่เปิดรับสมัคร</h1>
+        <p class="rc-note">เลือกตำแหน่งแล้วกรอกใบสมัครได้ทันที ไม่ต้องเข้าสู่ระบบ</p>
+    </section>
+    <div class="rc-public-jobs">
+        {% for item in jobs %}
+        <article class="rc-card rc-public-job">
+            <div style="flex:1;min-width:0">
+                <h2 style="margin:0 0 6px">{{ item.title }}</h2>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+                    <span class="rc-pill" style="font-size:0.75rem;padding:2px 8px;background:var(--rc-surface);font-weight:600;color:var(--rc-ink)"><i class="fas fa-building" style="color:var(--rc-green-2);font-size:0.7rem;margin-right:2px"></i> {{ item.department or '—' }}</span>
+                    {% if item.jl %}<span class="rc-pill muted" style="font-size:0.75rem;padding:2px 8px"><i class="fas fa-layer-group" style="font-size:0.7rem;margin-right:2px"></i> {{ item.jl }}</span>{% endif %}
+                    <span class="rc-pill muted" style="font-size:0.75rem;padding:2px 8px">{{ item.company or rc_company }}</span>
+                </div>
+                {% set lead = rc_blurb(item.description) if rc_blurb else rc_posting(item.description)['ภาพรวม'] %}
+                {% if lead %}<p class="rc-public-blurb">{{ lead }}</p>{% endif %}
+            </div>
+            <a class="rc-btn rc-btn-primary rc-btn-sm" href="{{ url_for('recruit_bp.apply_public', token=item.apply_token) }}" style="flex-shrink:0"><i class="fas fa-paper-plane" style="margin-right:4px"></i> สมัครตำแหน่งนี้</a>
+        </article>
+        {% else %}
+        <article class="rc-card"><p class="rc-note">ยังไม่มีตำแหน่งที่เปิดรับจากภายนอก</p></article>
+        {% endfor %}
+    </div>
+
+    {% elif mode == 'closed' %}
+    <article class="rc-card rc-public-state">
+        <h1>ตำแหน่งนี้ปิดรับสมัครแล้ว</h1>
+        <p class="rc-note">{{ job.title }} ไม่เปิดรับจากลิงก์นี้แล้ว</p>
+        <a class="rc-btn rc-btn-primary" href="{{ url_for('recruit_bp.careers_public') }}">ดูตำแหน่งอื่น</a>
+    </article>
+
+    {% elif mode == 'limited' %}
+    <article class="rc-card rc-public-state">
+        <h1>ส่งใบสมัครถี่เกินไป</h1>
+        <p class="rc-note">กรุณารอสักครู่แล้วลองใหม่ ระบบจำกัดจำนวนครั้งเพื่อกันข้อมูลซ้ำและสแปม</p>
+    </article>
+
+    {% elif mode == 'duplicate' %}
+    <article class="rc-card rc-public-state">
+        <h1>ได้รับใบสมัครของตำแหน่งนี้แล้ว</h1>
+        <p class="rc-note">อีเมลหรือเบอร์โทรนี้เคยสมัคร {{ job.title }} ไว้แล้วภายใน 30 วัน ทีมสรรหาจะติดต่อกลับจากใบสมัครเดิม</p>
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.careers_public') }}">ดูตำแหน่งอื่น</a>
+    </article>
+
+    {% elif mode == 'done' %}
+    <article class="rc-card rc-public-state">
+        <h1>ส่งใบสมัครแล้ว</h1>
+        <p class="rc-note">ขอบคุณที่สนใจ {{ job.title }} ทีมสรรหาจะติดต่อกลับทางอีเมลหรือเบอร์โทรที่ให้ไว้</p>
+        {% if receipt %}<p class="rc-public-receipt">เลขที่อ้างอิง <b>REF-{{ receipt }}</b></p>{% endif %}
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.careers_public') }}">ดูตำแหน่งอื่น</a>
+    </article>
+
+    {% else %}
+    {% set sections = rc_parsed_posting(job.description) if rc_parsed_posting else None %}
+    
+    <!-- Hero Header Card -->
+    <header class="rc-job-hero">
+        <div class="rc-job-hero-tags">
+            <span class="rc-pill" style="background:#ecfdf5;color:#047857;font-weight:700">REQ: {{ job.req_no }}</span>
+            <span class="rc-pill" style="background:#f1f5f9;color:#334155;font-weight:600">{{ job.department or 'TVOP' }}</span>
+            {% if job.jl %}<span class="rc-pill" style="background:#f1f5f9;color:#334155;font-weight:600">ระดับ {{ job.jl }}</span>{% endif %}
+            <span class="rc-pill" style="background:#f1f5f9;color:#334155;font-weight:600">{{ job.company or rc_company }}</span>
+            <span class="rc-pill" style="background:#ecfdf5;color:#047857;font-weight:600">เปิดรับ {{ job.vacancy or 1 }} อัตรา</span>
+        </div>
+        <div class="rc-job-hero-main">
+            <div>
+                <h1 class="rc-job-hero-title">{{ job.title }}</h1>
+                <p class="rc-job-hero-sub">ประจำสำนักงาน / โรงงาน TVOP · เปิดรับสมัครออนไลน์</p>
+            </div>
+            <a href="#rcApplyForm" class="rc-btn rc-btn-primary" style="height:44px;padding:0 24px;font-size:0.95rem;border-radius:12px;box-shadow:0 4px 14px rgba(21,128,61,0.22);flex-shrink:0">
+                สมัครตำแหน่งนี้
+            </a>
+        </div>
+    </header>
+
+    <!-- Job Content Sections -->
+    {% if sections %}
+    <div class="rc-job-layout">
+        <div class="rc-acc-controls">
+            <span>รายละเอียดตำแหน่งงาน ({{ sections|length }} ส่วน)</span>
+            <div>
+                <button type="button" class="rc-btn-toggle-all" onclick="rcToggleAccordions(false)">ยุบทั้งหมด</button>
+                <span style="opacity:0.35;margin:0 4px">|</span>
+                <button type="button" class="rc-btn-toggle-all" onclick="rcToggleAccordions(true)">ขยายทั้งหมด</button>
+            </div>
+        </div>
+
+        {% for sec in sections %}
+            {% if sec.key == 'overview' %}
+            <details class="rc-acc-card" open>
+                <summary class="rc-acc-summary">
+                    <div class="rc-acc-title-group">
+                        <span class="rc-acc-title">{{ sec.title }}</span>
+                        {% if sec.badge %}<span class="rc-acc-badge">{{ sec.badge }}</span>{% endif %}
+                    </div>
+                    <span class="rc-acc-arrow"><i class="fas fa-chevron-down"></i></span>
+                </summary>
+                <div class="rc-acc-body">
+                    {% if sec.purpose %}
+                    <p class="rc-acc-lead">{{ sec.purpose }}</p>
+                    {% endif %}
+                    {% if sec.kra_items %}
+                    <div class="rc-acc-subbox">
+                        <div class="rc-acc-subhead">ผลลัพธ์หลัก (Key Result Areas - KRA)</div>
+                        <div class="rc-kra-list">
+                            {% for kra in sec.kra_items %}
+                            <span class="rc-kra-item"><span style="color:var(--rc-green-2,#059669);margin-right:5px;font-weight:700">•</span>{{ kra }}</span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </details>
+
+            {% elif sec.key == 'duties' %}
+            <details class="rc-acc-card" open>
+                <summary class="rc-acc-summary">
+                    <div class="rc-acc-title-group">
+                        <span class="rc-acc-title">{{ sec.title }}</span>
+                        {% if sec.rows %}<span class="rc-acc-badge">{{ sec.rows|length }} ข้อ</span>{% endif %}
+                    </div>
+                    <span class="rc-acc-arrow"><i class="fas fa-chevron-down"></i></span>
+                </summary>
+                <div class="rc-acc-body">
+                    <div class="rc-duty-table">
+                        {% for d in sec.rows %}
+                        <div class="rc-duty-row">
+                            <span class="rc-duty-idx">{{ "%02d"|format(loop.index) }}</span>
+                            <div class="rc-duty-main">
+                                {% if d.title %}<strong class="rc-duty-heading">{{ d.title }}</strong>{% endif %}
+                                <p class="rc-duty-text">{{ d.desc }}</p>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </details>
+
+            {% elif sec.key == 'requirements' %}
+            <details class="rc-acc-card" open>
+                <summary class="rc-acc-summary">
+                    <div class="rc-acc-title-group">
+                        <span class="rc-acc-title">{{ sec.title }}</span>
+                        {% if sec.badge %}<span class="rc-acc-badge">{{ sec.badge }}</span>{% endif %}
+                    </div>
+                    <span class="rc-acc-arrow"><i class="fas fa-chevron-down"></i></span>
+                </summary>
+                <div class="rc-acc-body">
+                    <div class="rc-qual-grid">
+                        {% for r in sec.rows %}
+                        <div class="rc-req-row {{ 'rc-span-all' if r.is_tags else '' }}">
+                            <span class="rc-req-col-label">{{ r.label or 'เกณฑ์กำหนด' }}</span>
+                            {% if r.is_tags %}
+                            <div class="rc-comp-pills">
+                                {% for tag in r.tags %}
+                                <span class="rc-comp-pill">{{ tag }}</span>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <div class="rc-req-col-val">{{ r.value }}</div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </details>
+
+            {% elif sec.key == 'benefits' %}
+            <details class="rc-acc-card" open>
+                <summary class="rc-acc-summary">
+                    <div class="rc-acc-title-group">
+                        <span class="rc-acc-title">{{ sec.title }}</span>
+                        {% if sec.rows %}<span class="rc-acc-badge">{{ sec.rows|length }} รายการ</span>{% endif %}
+                    </div>
+                    <span class="rc-acc-arrow"><i class="fas fa-chevron-down"></i></span>
+                </summary>
+                <div class="rc-acc-body">
+                    <div class="rc-benefit-compact-grid">
+                        {% for b in sec.rows %}
+                        <div class="rc-benefit-compact-item">
+                            <span class="rc-benefit-dot">•</span>
+                            <span>{{ b.text }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </details>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% else %}
+        {% set post = rc_posting(job.description) %}
+        {% if post.structured %}
+        <div class="rc-public-sections">
+            {% for label, body in post.sections %}
+            <section class="rc-card rc-job-card" style="margin-bottom:14px">
+                <h2>{{ {'ภาพรวม': 'เกี่ยวกับตำแหน่ง', 'หน้าที่': 'หน้าที่ความรับผิดชอบ', 'คุณสมบัติ': 'คุณสมบัติ', 'สวัสดิการ': 'สวัสดิการ'}.get(label, label) }}</h2>
+                <p style="white-space:pre-wrap;line-height:1.7">{{ body }}</p>
+            </section>
+            {% endfor %}
+        </div>
+        {% elif post['ภาพรวม'] %}
+        <p class="rc-public-blurb">{{ post['ภาพรวม'] }}</p>
+        {% endif %}
+    {% endif %}
+
+    <form class="rc-card rc-public-form" id="rcApplyForm" method="post" enctype="multipart/form-data" autocomplete="off" style="margin-top:20px;scroll-margin-top:24px">
+        <div style="border-bottom:1px solid var(--rc-line);padding-bottom:12px;margin-bottom:4px">
+            <h2 style="margin:0 0 4px;font-size:1.2rem;font-weight:750;color:var(--rc-ink)"><i class="fas fa-file-signature" style="color:var(--rc-green-2);margin-right:6px"></i> กรอกใบสมัครออนไลน์ (Apply Online)</h2>
+            <p class="rc-note" style="margin:0">แนบเรซูเม่เพื่อให้ AI ช่วยกรอกข้อมูลอัตโนมัติ หรือพิมพ์ข้อมูลด้วยตนเอง</p>
+        </div>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="form_key" value="{{ form_key }}">
+        <div class="rc-public-trap" aria-hidden="true">
+            <label>แฟกซ์<input type="text" name="fax_number" tabindex="-1" autocomplete="off" value=""></label>
+        </div>
+        {% if error %}<p class="rc-public-error">{{ error }}</p>{% endif %}
+        <input type="hidden" name="uploaded_resume_path" id="rcUploadedResumePath" value="{{ request.form.get('uploaded_resume_path', '') }}">
+        <input type="hidden" name="uploaded_resume_name" id="rcUploadedResumeName" value="{{ request.form.get('uploaded_resume_name', '') }}">
+        <input type="hidden" name="sensitive_hidden" id="f_sensitive_hidden" value="{{ request.form.get('sensitive_hidden', '0') }}">
+        {% set box_class = 'rc-public-ai' %}
+        {% set parse_url = url_for('recruit_bp.apply_parse_resume', token=job.apply_token) %}
+        {% set lock_req = true %}
+        {% set file_name = 'resume_file' %}
+        {% include 'recruit/_resume_box.html' %}
+        <div class="rc-public-grid">
+            <p class="rc-field-legend rc-span-2">ข้อมูลติดต่อ</p>
+            <label>ชื่อ-นามสกุล *
+                <input class="rc-input" id="f_full_name" name="full_name" required maxlength="120" value="{{ values.full_name or '' }}">
+            </label>
+            <label>อีเมล *
+                <input class="rc-input" id="f_email" type="email" name="email" required maxlength="160" value="{{ values.email or '' }}">
+            </label>
+            <label>เบอร์โทรศัพท์ *
+                <input class="rc-input" id="f_phone" name="phone" required maxlength="40" inputmode="tel" value="{{ values.phone or '' }}">
+            </label>
+            <label>จังหวัด / ที่อยู่
+                <input class="rc-input" id="f_location" name="location" maxlength="80" value="{{ values.location or '' }}">
+            </label>
+            <p class="rc-field-legend rc-span-2">การศึกษา</p>
+            <label>วุฒิการศึกษา
+                <input class="rc-input" id="f_degree" name="degree" maxlength="80" value="{{ values.degree or '' }}">
+            </label>
+            <label>สาขา
+                <input class="rc-input" id="f_major" name="major" maxlength="120" value="{{ values.major or '' }}">
+            </label>
+            <label class="rc-span-2">สถาบัน
+                <input class="rc-input" id="f_university" name="university" maxlength="160" value="{{ values.university or '' }}">
+            </label>
+            <label>ปีที่จบ
+                <input class="rc-input" id="f_graduation_year" name="graduation_year" maxlength="24" value="{{ values.graduation_year or '' }}">
+            </label>
+            <label>เกรดเฉลี่ย (GPA)
+                <input class="rc-input" id="f_gpa" name="gpa" maxlength="12" value="{{ values.gpa or '' }}">
+            </label>
+            <label class="rc-span-2">ประกาศนียบัตร
+                <input class="rc-input" id="f_certificate" name="certificate" maxlength="240" value="{{ values.certificate or '' }}">
+            </label>
+            <p class="rc-field-legend rc-span-2">งาน เงินเดือน และทักษะ</p>
+            <label>ตำแหน่งปัจจุบัน
+                <input class="rc-input" id="f_current_title" name="current_title" maxlength="120" value="{{ values.current_title or '' }}">
+            </label>
+            <label>บริษัทปัจจุบัน
+                <input class="rc-input" id="f_current_company" name="current_company" maxlength="120" value="{{ values.current_company or '' }}">
+            </label>
+            <label>ช่วงเวลาตำแหน่งล่าสุด
+                <input class="rc-input" id="f_employment_period" name="employment_period" maxlength="80" value="{{ values.employment_period or '' }}">
+            </label>
+            <label>ประสบการณ์ (ปี)
+                <input class="rc-input" id="f_experience_years" type="number" min="0" max="60" name="experience_years" value="{{ values.experience_years or '' }}">
+            </label>
+            <label>ตำแหน่งก่อนหน้า
+                <input class="rc-input" id="f_previous_title" name="previous_title" maxlength="120" value="{{ values.previous_title or '' }}">
+            </label>
+            <label>บริษัทก่อนหน้า
+                <input class="rc-input" id="f_previous_company" name="previous_company" maxlength="120" value="{{ values.previous_company or '' }}">
+            </label>
+            <label class="rc-span-2">ช่วงเวลาก่อนหน้า
+                <input class="rc-input" id="f_previous_period" name="previous_period" maxlength="80" value="{{ values.previous_period or '' }}">
+            </label>
+            <label>เงินเดือนปัจจุบัน
+                <input class="rc-input" id="f_current_salary" type="number" min="0" name="current_salary" value="{{ values.current_salary or '' }}">
+            </label>
+            <label>เงินเดือนที่คาดหวัง
+                <input class="rc-input" id="f_expected_salary" type="number" min="0" name="expected_salary" value="{{ values.expected_salary or '' }}">
+            </label>
+            <label>พร้อมเริ่มงานภายใน (วัน)
+                <input class="rc-input" id="f_available_days" type="number" min="0" name="available_days" value="{{ values.available_days or '' }}">
+            </label>
+            <label class="rc-span-2">ทักษะ (คั่นด้วยจุลภาค)
+                <input class="rc-input" id="f_skills" name="skills" maxlength="1500" value="{{ values.skills or '' }}" placeholder="เช่น PLC, ซ่อมบำรุง, ภาษาอังกฤษ">
+            </label>
+            <label class="rc-span-2">ผลงาน
+                <textarea class="rc-textarea" id="f_achievements" name="achievements" rows="3" maxlength="4000">{{ values.achievements or '' }}</textarea>
+            </label>
+            <label class="rc-span-2">สรุปหน้าที่
+                <textarea class="rc-textarea" id="f_summary" name="summary" rows="4" maxlength="4000">{{ values.summary or '' }}</textarea>
+            </label>
+        </div>
+        <label class="rc-public-pdpa">
+            <input type="checkbox" name="pdpa" value="valid" required>
+            <span>ยินยอมให้บริษัทเก็บและใช้ข้อมูลในใบสมัครนี้เพื่อการสรรหา ตามนโยบายคุ้มครองข้อมูลส่วนบุคคล</span>
+        </label>
+        <div class="rc-public-actions">
+            <button class="rc-btn rc-btn-primary" type="submit">ส่งใบสมัคร</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% if mode == 'form' %}
+<div class="rc-viewer" id="rcViewer" hidden>
+    <div class="rc-viewer-backdrop" data-rc-viewer-close></div>
+    <div class="rc-viewer-panel" role="dialog" aria-modal="true" aria-labelledby="rcViewerTitle">
+        <div class="rc-viewer-bar">
+            <b id="rcViewerTitle">เอกสาร</b>
+            <div class="rc-actions">
+                <a class="rc-btn rc-btn-ghost rc-btn-sm" id="rcViewerOpen" href="#" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> เปิดแท็บใหม่</a>
+                <button type="button" class="rc-btn rc-btn-primary rc-btn-sm" data-rc-viewer-close>ปิด</button>
+            </div>
+        </div>
+        <div class="rc-viewer-body" id="rcViewerBody"></div>
+    </div>
+</div>
+<script>
+function rcToggleAccordions(openState) {
+    document.querySelectorAll('.rc-acc-card').forEach(function(el) {
+        el.open = openState;
+    });
+}
+</script>
+<script src="{{ url_for('static', filename='js/recruit.js') }}?v=rc55"></script>
+{% endif %}
+{% endblock %}

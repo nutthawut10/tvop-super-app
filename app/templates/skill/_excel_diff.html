@@ -1,0 +1,11 @@
+{% set emp = e if e is defined else view_employee %}
+{% if emp and emp.excel_mismatches %}
+<details class="sk-compare">
+    <summary>เทียบ Excel — ชื่อ / แผนก / JL / ตำแหน่ง (ไม่ใช่แหล่งจริง)</summary>
+    <ul>
+        {% for d in emp.excel_mismatches %}
+        <li><b>{{ d.field }}</b> ใช้จาก Super App: {{ d.live }} · ในไฟล์: {{ d.excel }}</li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}

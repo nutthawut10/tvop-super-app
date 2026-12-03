@@ -1,0 +1,84 @@
+{# Shared Kaizen analytics dashboard — public home + admin #}
+{% set dash_mode = dashboard_mode|default('public') %}
+
+<section class="kz-adash-hero" aria-label="ตัวชี้วัดหลัก">
+    {% if dash_mode == 'admin' %}
+    <button type="button" class="kz-adash-kpi kz-adash-kpi--action" data-filter-status="pending_admin" id="kpiPending">
+        <span class="kz-adash-kpi-label">รอตรวจ</span>
+        <span class="kz-adash-kpi-val tone-warn" id="statPending">0</span>
+        <span class="kz-adash-kpi-hint">แตะเพื่อกรอง</span>
+    </button>
+    {% else %}
+    <article class="kz-adash-kpi">
+        <span class="kz-adash-kpi-label">อยู่ในกระบวนการ</span>
+        <span class="kz-adash-kpi-val tone-warn" id="statPending">0</span>
+        <span class="kz-adash-kpi-sub">รอตรวจ / รอหัวหน้า / ส่งกลับ</span>
+    </article>
+    {% endif %}
+    <article class="kz-adash-kpi">
+        <span class="kz-adash-kpi-label">ไอเดียทั้งหมด</span>
+        <span class="kz-adash-kpi-val tone-emerald" id="execIdeas">—</span>
+        <span class="kz-adash-kpi-sub"><span id="statApproved">0</span> อนุมัติ · <span id="statImplemented">0</span> ใช้แล้ว</span>
+    </article>
+    <article class="kz-adash-kpi">
+        <span class="kz-adash-kpi-label">Participation</span>
+        <span class="kz-adash-kpi-val tone-indigo" id="execParticipation">—</span>
+        <span class="kz-adash-kpi-sub"><span id="execEmployees">—</span> พนักงาน</span>
+    </article>
+    <article class="kz-adash-kpi">
+        <span class="kz-adash-kpi-label">คะแนนรวม</span>
+        <span class="kz-adash-kpi-val tone-violet" id="statPoints">0</span>
+        <span class="kz-adash-kpi-sub"><span id="execQuickWins">0</span> Quick Win</span>
+    </article>
+</section>
+
+<div class="kz-adash-status-strip" aria-label="สรุปสถานะ">
+    <span class="kz-adash-chip tone-pending"><i class="fas fa-clock"></i> รอ <strong id="chipPending">0</strong></span>
+    <span class="kz-adash-chip tone-approved"><i class="fas fa-check"></i> อนุมัติ <strong id="chipApproved">0</strong></span>
+    <span class="kz-adash-chip tone-rejected"><i class="fas fa-times"></i> ปฏิเสธ <strong id="chipRejected">0</strong></span>
+    <span class="kz-adash-chip tone-done"><i class="fas fa-cogs"></i> ใช้แล้ว <strong id="chipImplemented">0</strong></span>
+</div>
+
+<section class="kz-adash-grid" aria-label="Dashboard">
+    <article class="kz-adash-panel kz-adash-panel--wide">
+        <header class="kz-adash-panel-head">
+            <div>
+                <h3>แนวโน้มรายเดือน</h3>
+                <p>6 เดือนล่าสุด</p>
+            </div>
+            <span class="kz-adash-badge" id="monthChartTotal">—</span>
+        </header>
+        <div class="kz-adash-chart"><canvas id="monthChart"></canvas></div>
+    </article>
+
+    <article class="kz-adash-panel">
+        <header class="kz-adash-panel-head">
+            <div><h3>สถานะงาน</h3><p>สัดส่วนปัจจุบัน</p></div>
+        </header>
+        <div class="kz-adash-chart kz-adash-chart--donut"><canvas id="statusChart"></canvas></div>
+    </article>
+
+    <article class="kz-adash-panel">
+        <header class="kz-adash-panel-head">
+            <div><h3>Top ผู้ส่ง</h3><p>คะแนนสะสม</p></div>
+            <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}" class="kz-adash-link">ทั้งหมด</a>
+        </header>
+        <ol class="kz-adash-leaders" id="kzDashTopSubmitters">
+            <li class="kz-adash-leaders-empty">กำลังโหลด...</li>
+        </ol>
+    </article>
+
+    <article class="kz-adash-panel">
+        <header class="kz-adash-panel-head">
+            <div><h3>แผนก</h3><p>Top ส่งไอเดีย</p></div>
+        </header>
+        <div class="kz-adash-chart kz-adash-chart--donut"><canvas id="deptChart"></canvas></div>
+    </article>
+
+    <article class="kz-adash-panel">
+        <header class="kz-adash-panel-head">
+            <div><h3>หมวด Kaizen</h3><p>จำนวนตามหมวด</p></div>
+        </header>
+        <div class="kz-adash-chart kz-adash-chart--bar"><canvas id="categoryChart"></canvas></div>
+    </article>
+</section>

@@ -1,0 +1,19 @@
+<nav class="app-module-nav app-bottom-tabbar app-module-nav--uniform" aria-label="{{ _('tab.uf.menu') }}">
+    <a href="{{ url_for('uniform_bp.shop') }}" class="app-module-nav-item{% if request.endpoint == 'uniform_bp.shop' %} active{% endif %}">
+        <i class="fas fa-store"></i><span>{{ _('tab.uf.shop') }}</span>
+    </a>
+    <a href="{{ url_for('uniform_bp.cart') }}" class="app-module-nav-item{% if request.endpoint == 'uniform_bp.cart' %} active{% endif %}">
+        <i class="fas fa-bag-shopping"></i>
+        <span class="uf-nav-badge" data-uf-cart-count data-uf-cart-badge {% if not uf_cart_count %}hidden{% endif %}>{{ uf_cart_count or 0 }}</span>
+        <span>{{ _('tab.uf.cart') }}</span>
+    </a>
+    <a href="{{ url_for('uniform_bp.my_page') }}" class="app-module-nav-item{% if request.endpoint in ('uniform_bp.my_page', 'uniform_bp.order_view') %} active{% endif %}">
+        <i class="fas fa-clipboard-list"></i><span>{{ _('tab.uf.mine') }}</span>
+    </a>
+    <a href="{{ url_for('uniform_bp.size_guide') }}" class="app-module-nav-item{% if request.endpoint == 'uniform_bp.size_guide' %} active{% endif %}">
+        <i class="fas fa-ruler-combined"></i><span>{{ _('tab.uf.size') }}</span>
+    </a>
+    <a href="{{ url_for('main.index') }}" class="app-module-nav-item">
+        <i class="fas fa-house"></i><span>{{ _('tab.portal') }}</span>
+    </a>
+</nav>

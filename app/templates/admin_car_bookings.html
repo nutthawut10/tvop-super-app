@@ -1,0 +1,1026 @@
+{% extends "base.html" %}
+{% from 'car/_components.html' import car_css, car_breadcrumb, car_btn_back_calendar, car_btn %}
+{% from 'car/_admin_booking_macros.html' import admin_booking_list %}
+
+{% block title %}อนุมัติการจองรถ{% endblock %}
+
+{% block head %}
+{{ car_css() }}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 py-md-4 admin-approvals-page my-bookings-page">
+
+{{ car_breadcrumb([
+    {'label': 'Portal', 'url': url_for('main.index')},
+    {'label': 'ปฏิทินจองรถ', 'url': url_for('car_bp.calendar')},
+    {'label': 'อนุมัติการจอง', 'url': none}
+]) }}
+
+<header class="mb-page-head">
+    <div>
+        <h1 class="car-page-title mb-page-title">อนุมัติการจองรถ</h1>
+        <p class="mb-page-sub">จัดการคำขอใช้รถและตรวจสอบประวัติ</p>
+    </div>
+    <div class="mb-page-actions d-none d-md-flex">
+        {{ car_btn_back_calendar() }}
+        {{ car_btn(url_for('car_bp.manage_drivers'), 'จัดการคนขับ', 'secondary', 'fas fa-id-badge') }}
+        {{ car_btn(url_for('car_bp.driver_report'), 'ตารางงานคนขับ', 'secondary', 'fas fa-calendar-alt') }}
+        {{ car_btn(url_for('car_bp.dashboard'), 'Dashboard', 'secondary', 'fas fa-chart-pie') }}
+    </div>
+</header>
+
+{% if pending_count > 0 and active_tab == 'pending' %}
+<div class="ap-priority-banner">
+    <span class="ap-priority-kicker">ต้องดำเนินการ</span>
+    <span class="ap-priority-title">มี {{ pending_count }} คำขอรอตรวจสอบ</span>
+    <span class="ap-priority-meta">ตรวจสอบรถและคนขับก่อนกดอนุมัติ</span>
+    <span class="mb-badge mb-badge-pending">รอผล</span>
+</div>
+{% endif %}
+
+<section class="mb-shell" aria-label="อนุมัติการจอง">
+    <div class="mb-shell-toolbar">
+        <nav class="mb-seg-tabs" role="tablist" aria-label="มุมมองรายการ">
+            <a href="{{ url_for('car_bp.manage_approvals', tab='pending') }}"
+                class="mb-seg-tab {% if active_tab == 'pending' %}active{% endif %}" id="pending-tab">
+                รอตรวจสอบ <span class="mb-seg-count">{{ pending_count }}</span>
+            </a>
+            <a href="{{ url_for('car_bp.manage_approvals', tab='history') }}"
+                class="mb-seg-tab {% if active_tab == 'history' %}active{% endif %}" id="history-tab">
+                ประวัติ <span class="mb-seg-count">{{ history_total }}</span>
+            </a>
+        </nav>
+        <div class="mb-toolbar-tools">
+            <div class="mb-search-wrap">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <input type="search" class="mb-search-input" id="approvalSearch"
+                    placeholder="ค้นหา..." autocomplete="off" aria-label="ค้นหารายการจอง">
+            </div>
+            <select class="mb-sort-select" id="approvalSort" aria-label="เรียงรายการ">
+                <option value="date-asc">เก่า → ใหม่</option>
+                <option value="date-desc" selected>ใหม่ → เก่า</option>
+                <option value="user-asc">ผู้จอง ก-ฮ</option>
+                <option value="car-asc">รถ ก-ฮ</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="mb-filter-row {% if active_tab != 'history' %}d-none{% endif %}" id="historyFilterRow">
+        <button type="button" class="mb-filter active" data-status="all">ทั้งหมด</button>
+        <button type="button" class="mb-filter" data-status="approved">อนุมัติแล้ว</button>
+        <button type="button" class="mb-filter" data-status="rejected">ปฏิเสธ</button>
+        <button type="button" class="mb-filter" data-status="cancelled">ยกเลิก</button>
+    </div>
+    <p id="approvalSearchHint" class="mb-search-hint d-none" role="status"></p>
+    <p class="ap-results-line" id="approvalCount" role="status"></p>
+
+    <div id="panelPending" class="mb-list-panel {% if active_tab != 'pending' %}d-none{% endif %}">
+        {% if pending_bookings %}
+        {{ admin_booking_list(pending_bookings, now, mode='pending') }}
+        {% else %}
+        <div class="mb-empty">
+            <div class="mb-empty-icon"><i class="fas fa-check-circle"></i></div>
+            <h2 class="mb-empty-title">ไม่มีรายการรออนุมัติ</h2>
+            <p class="mb-empty-text">คำร้องขอทั้งหมดถูกตรวจสอบแล้ว</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div id="panelHistory" class="mb-list-panel {% if active_tab != 'history' %}d-none{% endif %}">
+        {% if recent_bookings %}
+        {{ admin_booking_list(recent_bookings, now, mode='history') }}
+
+        {% if history_pagination.total_pages > 1 %}
+        <nav class="mb-pagination" aria-label="ประวัติการจอง">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not history_pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('car_bp.manage_approvals', tab='history', history_page=history_pagination.prev_page, history_per_page=history_pagination.per_page) }}"><i class="fas fa-chevron-left"></i></a>
+                </li>
+                {% set start_page = [history_pagination.page - 2, 1]|max %}
+                {% set end_page = [history_pagination.page + 2, history_pagination.total_pages]|min %}
+                {% if start_page > 1 %}
+                <li class="page-item"><a class="page-link" href="{{ url_for('car_bp.manage_approvals', tab='history', history_page=1, history_per_page=history_pagination.per_page) }}">1</a></li>
+                {% if start_page > 2 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+                {% endif %}
+                {% for page_num in range(start_page, end_page + 1) %}
+                <li class="page-item {% if page_num == history_pagination.page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('car_bp.manage_approvals', tab='history', history_page=page_num, history_per_page=history_pagination.per_page) }}">{{ page_num }}</a>
+                </li>
+                {% endfor %}
+                {% if end_page < history_pagination.total_pages %}
+                {% if end_page < history_pagination.total_pages - 1 %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+                <li class="page-item"><a class="page-link" href="{{ url_for('car_bp.manage_approvals', tab='history', history_page=history_pagination.total_pages, history_per_page=history_pagination.per_page) }}">{{ history_pagination.total_pages }}</a></li>
+                {% endif %}
+                <li class="page-item {% if not history_pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('car_bp.manage_approvals', tab='history', history_page=history_pagination.next_page, history_per_page=history_pagination.per_page) }}"><i class="fas fa-chevron-right"></i></a>
+                </li>
+            </ul>
+            <p class="mb-page-info">หน้า {{ history_pagination.page }} / {{ history_pagination.total_pages }} · {{ history_pagination.per_page }} รายการต่อหน้า</p>
+        </nav>
+        {% endif %}
+        {% else %}
+        <div class="mb-empty">
+            <div class="mb-empty-icon"><i class="far fa-folder-open"></i></div>
+            <h2 class="mb-empty-title">ไม่มีประวัติการทำรายการ</h2>
+            <p class="mb-empty-text">รายการที่อนุมัติ ปฏิเสธ หรือยกเลิกแล้วจะแสดงที่นี่</p>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+</div>
+
+<!-- ==================== MODALS ==================== -->
+<!-- ==================== REJECT MODALS ==================== -->
+{% for booking in pending_bookings %}
+<div class="modal fade" id="rejectModal{{ booking.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <form method="POST" action="{{ url_for('car_bp.manage_approvals') }}" class="modal-content border-0"
+            style="border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.14);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="reject">
+            <input type="hidden" name="booking_id" value="{{ booking.id }}">
+            <div class="modal-header border-0" style="padding: 20px 24px 8px; position:relative;">
+                <div
+                    style="position:absolute;left:0;top:0;bottom:0;width:4px;background:#c4314b;border-radius:0 2px 2px 0;">
+                </div>
+                <h6 class="fw-bold" style="color:#242424;"><i class="fas fa-ban me-2"
+                        style="color:#c4314b;"></i>ปฏิเสธการจอง</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
+                    style="font-size:0.7rem;opacity:0.5;"></button>
+            </div>
+            <div class="modal-body" style="padding: 12px 24px 20px;">
+                <p style="font-size:0.88rem; color:#424242;">
+                    ต้องการปฏิเสธคำขอจองรถ
+                    <strong>{% if booking.car %}{{ booking.car.registration }}{% endif %}</strong>
+                    ของ <strong>{{ booking.user.name }}</strong> ?
+                </p>
+                <div class="mb-2">
+                    <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#797775;">เหตุผลการปฏิเสธ
+                        (ถ้ามี)</label>
+                    <textarea name="reason" class="form-control" rows="2" placeholder="เช่น รถไม่ว่าง, รถเสีย ฯลฯ"
+                        style="border-radius:6px; font-size:0.85rem;"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0" style="padding: 0 24px 20px;">
+                <button type="button" class="btn-teams btn-teams-edit" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="btn-teams btn-teams-reject px-4">ยืนยันปฏิเสธ</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+
+<!-- ==================== ASSIGN DRIVER MODALS ==================== -->
+{% for booking in pending_bookings %}
+{% if booking.need_driver %}
+<div class="modal fade" id="assignDriverModal{{ booking.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <form method="POST" action="{{ url_for('car_bp.manage_approvals') }}" class="modal-content border-0"
+            style="border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.14);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="assign_driver">
+            <input type="hidden" name="booking_id" value="{{ booking.id }}">
+            <div class="modal-header border-0" style="padding: 20px 24px 8px; position:relative;">
+                <div
+                    style="position:absolute;left:0;top:0;bottom:0;width:4px;background:#475569;border-radius:0 2px 2px 0;">
+                </div>
+                <h6 class="fw-bold" style="color:#242424;"><i class="fas fa-id-card me-2"
+                        style="color:#475569;"></i>กรอกข้อมูลคนขับรถ</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"
+                    style="font-size:0.7rem;opacity:0.5;"></button>
+            </div>
+            <div class="modal-body" style="padding: 12px 24px 20px;">
+                <div class="alert py-2 px-3 mb-3"
+                    style="background:#e8e8f8;color:#475569;border:none;border-radius:6px;font-size:0.82rem;">
+                    <i class="fas fa-info-circle me-1"></i>
+                    จองโดย <strong>{{ booking.user.name }}</strong> —
+                    {% if booking.car %}{{ booking.car.registration }}{% else %}รอจัดรถ{% endif %}
+                    วันที่ {{ booking.start_time.strftime('%d/%m/%Y %H:%M') }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#797775;">เลือกคนขับ <span
+                            class="text-danger">*</span></label>
+                    <select class="form-select driver-select" name="driver_name" required style="border-radius:6px; font-size:0.88rem;">
+                        <option value="">-- เลือกคนขับ --</option>
+                        {% for d in company_drivers %}
+                        <option value="{{ d.name }}" data-phone="{{ d.phone or '' }}" {% if booking.driver_name == d.name %}selected{% endif %}>{{ d.name }}</option>
+                        {% endfor %}
+                        <option value="__other__" {% if booking.driver_name and booking.driver_name not in company_drivers|map(attribute='name')|list %}selected{% endif %}>อื่น ๆ (ระบุเอง)</option>
+                    </select>
+                </div>
+                <div class="mb-3 driver-custom-name" style="display:none;">
+                    <label class="form-label" style="font-size:0.78rem; font-weight:600; color:#797775;">ชื่อคนขับ <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control driver-custom-input" placeholder="ระบุชื่อคนขับ"
+                        value="{% if booking.driver_name and booking.driver_name not in company_drivers|map(attribute='name')|list %}{{ booking.driver_name }}{% endif %}"
+                        style="border-radius:6px; font-size:0.88rem;">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label"
+                        style="font-size:0.78rem; font-weight:600; color:#797775;">เบอร์มือถือ</label>
+                    <input type="tel" class="form-control driver-phone-input" name="driver_phone" value="{{ booking.driver_phone or '' }}"
+                        placeholder="เช่น 081-234-5678" style="border-radius:6px; font-size:0.88rem;">
+                </div>
+            </div>
+            <div class="modal-footer border-0" style="padding: 0 24px 20px;">
+                <button type="button" class="btn-teams btn-teams-edit" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="btn-teams btn-teams-approve px-4"><i
+                        class="fas fa-user-check me-1"></i>บันทึกคนขับ</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- ==================== ASSIGN CAR MODALS ==================== -->
+<div class="modal fade" id="assignCarModal{{ booking.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <form method="POST" action="{{ url_for('car_bp.manage_approvals') }}" class="modal-content border-0"
+            style="border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.14);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="assign_car">
+            <input type="hidden" name="booking_id" value="{{ booking.id }}">
+            <div class="modal-header border-0" style="padding: 20px 24px 8px; position:relative;">
+                <div
+                    style="position:absolute;left:0;top:0;bottom:0;width:4px;background:#c4314b;border-radius:0 2px 2px 0;">
+                </div>
+                <h6 class="fw-bold" style="color:#242424;"><i class="fas fa-car-side me-2"
+                        style="color:#c4314b;"></i>{% if booking.car_id or booking.custom_car_detail %}แก้ไขรถ{% else %}จัดรถให้ผู้จอง{% endif %}</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"
+                    style="font-size:0.7rem;opacity:0.5;"></button>
+            </div>
+            <div class="modal-body" style="padding: 12px 24px 20px;">
+                <div class="alert py-2 px-3 mb-3"
+                    style="background:#fde7e9;color:#c4314b;border:none;border-radius:6px;font-size:0.82rem;">
+                    <i class="fas fa-info-circle me-1"></i>
+                    จองโดย <strong>{{ booking.user.name }}</strong><br>
+                    วันที่ {{ booking.start_time.strftime('%d/%m/%Y %H:%M') }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label"
+                        style="font-size:0.78rem; font-weight:600; color:#797775;">เลือกรถที่ต้องการจัดให้ <span
+                            class="text-danger">*</span></label>
+                    <select class="form-select" name="car_id" required style="border-radius:6px; font-size:0.88rem;">
+                        <option value="" {% if not booking.car_id and not booking.custom_car_detail %}selected{% endif %}>-- เลือกรถ --</option>
+                        {% for c in active_cars %}
+                        <option value="{{ c.id }}" {% if c.id == booking.car_id %}selected{% endif %}>{{ c.registration }} {% if c.brand %}({{ c.brand }}){% endif %}
+                        </option>
+                        {% endfor %}
+                        <option value="other" {% if not booking.car_id and booking.custom_car_detail %}selected{% endif %}>อื่น ๆ (ระบุเอง)</option>
+                    </select>
+                </div>
+                <div class="custom-car-div" id="customCarDivAssign{{ booking.id }}" {% if not booking.car_id and booking.custom_car_detail %}style="display:block;"{% endif %}>
+                    <div class="mb-2">
+                        <label class="form-label"
+                            style="font-size:0.78rem; font-weight:600; color:#c4314b;">รายละเอียดรถ <span
+                                class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="custom_car_detail"
+                            id="customCarInputAssign{{ booking.id }}" placeholder="เช่น รถตู้เช่า, รถส่วนตัว, Grab ฯลฯ"
+                            value="{{ booking.custom_car_detail or '' }}"
+                            style="border-radius:6px; font-size:0.88rem;">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label"
+                            style="font-size:0.78rem; font-weight:600; color:#c4314b;">ป้ายทะเบียนรถ <span
+                                class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="custom_car_plate"
+                            id="customCarPlateAssign{{ booking.id }}" placeholder="เช่น 1กข 1234 กทม."
+                            style="border-radius:6px; font-size:0.88rem;">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0" style="padding: 0 24px 20px;">
+                <button type="button" class="btn-teams btn-teams-edit" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="btn-teams btn-teams-approve px-4"
+                    style="background: #c4314b; color: white;"><i class="fas fa-check-circle me-1"></i>
+                    เลือกรถคันนี้</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endfor %}
+
+<!-- ==================== EDIT MODALS FOR PENDING BOOKINGS ==================== -->
+{% for booking in pending_bookings %}
+<div class="modal fade" id="editPendingModal{{ booking.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" action="{{ url_for('car_bp.manage_approvals') }}"
+            class="modal-content mb-edit-modal ap-edit-modal border-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="edit">
+            <input type="hidden" name="booking_id" value="{{ booking.id }}">
+
+            <div class="modal-header mb-edit-modal-header border-0 pb-0">
+                <div>
+                    <div class="d-flex align-items-center mb-1">
+                        <i class="fas fa-pen-to-square mb-edit-modal-icon ap-edit-modal-icon" aria-hidden="true"></i>
+                        <h5 class="modal-title fw-bold mb-0">แก้ไขและอนุมัติการจอง</h5>
+                    </div>
+                    <p class="mb-edit-modal-sub small text-muted mb-0">
+                        {{ booking.booking_id or ('CB-%06d'|format(booking.id)) }} · {{ booking.user.name }}
+                    </p>
+                </div>
+                <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body ap-edit-modal-body pt-3">
+                <div class="ap-edit-notice">
+                    <i class="fas fa-circle-check" aria-hidden="true"></i>
+                    <span>คำขอจะถูก<strong>อนุมัติทันที</strong>เมื่อบันทึก และระบบจะแจ้งผู้จองถึงการแก้ไข</span>
+                </div>
+
+                <section class="ap-edit-section">
+                    <h6 class="ap-edit-section-title"><i class="far fa-clock" aria-hidden="true"></i>ช่วงเวลา</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">วันเวลาเริ่ม <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm mb-edit-input" name="start_time"
+                                value="{{ booking.start_time.strftime('%Y-%m-%dT%H:%M') }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">วันเวลาสิ้นสุด <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm mb-edit-input" name="end_time"
+                                value="{{ booking.end_time.strftime('%Y-%m-%dT%H:%M') }}" required>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="ap-edit-section">
+                    <h6 class="ap-edit-section-title"><i class="fas fa-car-side" aria-hidden="true"></i>รถและคนขับ</h6>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small mb-1">เบอร์โทรผู้จอง</label>
+                        <input type="tel" class="form-control form-control-sm mb-edit-input" name="booker_phone"
+                            value="{{ booking.booker_phone or '' }}" placeholder="เช่น 0812345678">
+                    </div>
+
+                    <div class="mb-3 mb-edit-driver-box">
+                        <label class="form-label fw-semibold small mb-2">คนขับรถ</label>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <select class="form-select form-select-sm mb-edit-input" name="need_driver">
+                                    <option value="true" {% if booking.need_driver %}selected{% endif %}>ต้องการคนขับ</option>
+                                    <option value="false" {% if not booking.need_driver %}selected{% endif %}>ขับเอง</option>
+                                </select>
+                            </div>
+                            <div class="col-md-8">
+                                <select class="form-select form-select-sm mb-edit-input driver-select" name="driver_name">
+                                    <option value="">-- เลือกคนขับ --</option>
+                                    {% for d in company_drivers %}
+                                    <option value="{{ d.name }}" data-phone="{{ d.phone or '' }}" {% if booking.driver_name == d.name %}selected{% endif %}>{{ d.name }}</option>
+                                    {% endfor %}
+                                    <option value="__other__" {% if booking.driver_name and booking.driver_name not in company_drivers|map(attribute='name')|list %}selected{% endif %}>อื่น ๆ (ระบุเอง)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="driver-custom-name mt-2" style="display:none;">
+                            <input type="text" class="form-control form-control-sm mb-edit-input driver-custom-input"
+                                value="{% if booking.driver_name and booking.driver_name not in company_drivers|map(attribute='name')|list %}{{ booking.driver_name }}{% endif %}"
+                                placeholder="ระบุชื่อคนขับ">
+                        </div>
+                        <input type="tel" class="form-control form-control-sm mb-edit-input mt-2 driver-phone-input"
+                            name="driver_phone" value="{{ booking.driver_phone or '' }}"
+                            placeholder="เบอร์โทรคนขับ (ถ้ามี)">
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold small mb-1">เลือกรถ <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm mb-edit-input" name="car_id" required>
+                            <option value="" {% if not booking.car_id and not booking.custom_car_detail %}selected{% endif %}>-- เลือกรถ --</option>
+                            {% for c in active_cars %}
+                            <option value="{{ c.id }}" {% if c.id == booking.car_id %}selected{% endif %}>{{ c.registration }}{% if c.brand %} ({{ c.brand }}){% endif %}</option>
+                            {% endfor %}
+                            <option value="other" {% if not booking.car_id and booking.custom_car_detail %}selected{% endif %}>อื่น ๆ (ระบุเอง)</option>
+                        </select>
+                    </div>
+
+                    <div class="custom-car-div mt-3" id="customCarDivPending{{ booking.id }}"
+                        {% if not booking.car_id and booking.custom_car_detail %}style="display:block;"{% else %}style="display:none;"{% endif %}>
+                        <div class="ap-edit-custom-car">
+                            <label class="form-label fw-semibold small mb-1">รายละเอียดรถนอกระบบ <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input mb-2" name="custom_car_detail"
+                                id="customCarInputPending{{ booking.id }}"
+                                placeholder="เช่น รถตู้เช่า, รถส่วนตัว, Grab ฯลฯ"
+                                value="{{ booking.custom_car_detail or '' }}">
+                            <label class="form-label fw-semibold small mb-1">ป้ายทะเบียน <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input" name="custom_car_plate"
+                                id="customCarPlatePending{{ booking.id }}" placeholder="เช่น 1กข 1234 กทม." value="">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="ap-edit-section">
+                    <h6 class="ap-edit-section-title"><i class="fas fa-route" aria-hidden="true"></i>รายละเอียดการเดินทาง</h6>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small mb-1">หัวข้อการจอง <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm mb-edit-input" name="title"
+                            value="{{ booking.title }}" required placeholder="เช่น ไปพบลูกค้า">
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold small mb-1">วัตถุประสงค์ / สถานที่ <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm mb-edit-input" name="purpose" rows="3" required
+                            placeholder="ระบุปลายทางและรายละเอียด">{{ booking.purpose }}</textarea>
+                    </div>
+                </section>
+
+                <div class="ap-edit-reason-box">
+                    <label class="form-label fw-semibold small mb-1"><i class="fas fa-comment-dots me-1 text-warning" aria-hidden="true"></i>เหตุผลการแก้ไข <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm mb-edit-input ap-edit-reason-input" name="reason"
+                        placeholder="เช่น เปลี่ยนรถให้ตามความเหมาะสม" required>
+                    <p class="form-text small text-muted mb-0 mt-1">ผู้จองจะเห็นข้อความนี้ในการแจ้งเตือน</p>
+                </div>
+            </div>
+
+            <div class="modal-footer mb-edit-modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost car-btn-sm flex-shrink-0" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="ap-edit-approve-btn flex-grow-1">
+                    <i class="fas fa-check me-2" aria-hidden="true"></i>อนุมัติและบันทึก
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+
+<!-- ==================== EDIT & CANCEL MODALS (History) ==================== -->
+{% for booking in recent_bookings %}
+{% if booking.status != 'cancelled' %}
+<!-- Edit Modal -->
+<div class="modal fade" id="editBookingModal{{ booking.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form method="POST" action="{{ url_for('car_bp.manage_approvals') }}"
+            class="modal-content mb-edit-modal ap-edit-modal border-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="edit">
+            <input type="hidden" name="booking_id" value="{{ booking.id }}">
+
+            <div class="modal-header mb-edit-modal-header border-0 pb-0">
+                <div>
+                    <div class="d-flex align-items-center mb-1">
+                        <i class="fas fa-pen-to-square mb-edit-modal-icon" aria-hidden="true"></i>
+                        <h5 class="modal-title fw-bold mb-0">แก้ไขการจอง</h5>
+                    </div>
+                    <p class="mb-edit-modal-sub small text-muted mb-0">
+                        {{ booking.booking_id or ('CB-%06d'|format(booking.id)) }} · {{ booking.user.name }}
+                    </p>
+                </div>
+                <button type="button" class="btn-close ms-3" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body ap-edit-modal-body pt-3">
+                <div class="ap-edit-notice ap-edit-notice--info">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>การแก้ไขจะ<strong>บันทึกทันที</strong> และระบบจะแจ้งผู้จองถึงรายละเอียดที่เปลี่ยน</span>
+                </div>
+
+                <section class="ap-edit-section">
+                    <h6 class="ap-edit-section-title"><i class="far fa-clock" aria-hidden="true"></i>ช่วงเวลา</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">วันเวลาเริ่ม <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm mb-edit-input" name="start_time"
+                                value="{{ booking.start_time.strftime('%Y-%m-%dT%H:%M') }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1">วันเวลาสิ้นสุด <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm mb-edit-input" name="end_time"
+                                value="{{ booking.end_time.strftime('%Y-%m-%dT%H:%M') }}" required>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="ap-edit-section">
+                    <h6 class="ap-edit-section-title"><i class="fas fa-car-side" aria-hidden="true"></i>รถและคนขับ</h6>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small mb-1">เบอร์โทรผู้จอง</label>
+                        <input type="tel" class="form-control form-control-sm mb-edit-input" name="booker_phone"
+                            value="{{ booking.booker_phone or '' }}" placeholder="เช่น 0812345678">
+                    </div>
+
+                    <div class="mb-3 mb-edit-driver-box">
+                        <label class="form-label fw-semibold small mb-2">คนขับรถ</label>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <select class="form-select form-select-sm mb-edit-input" name="need_driver">
+                                    <option value="true" {% if booking.need_driver %}selected{% endif %}>ต้องการคนขับ</option>
+                                    <option value="false" {% if not booking.need_driver %}selected{% endif %}>ขับเอง</option>
+                                </select>
+                            </div>
+                            <div class="col-md-8">
+                                <select class="form-select form-select-sm mb-edit-input driver-select" name="driver_name">
+                                    <option value="">-- เลือกคนขับ --</option>
+                                    {% for d in company_drivers %}
+                                    <option value="{{ d.name }}" data-phone="{{ d.phone or '' }}" {% if booking.driver_name == d.name %}selected{% endif %}>{{ d.name }}</option>
+                                    {% endfor %}
+                                    <option value="__other__" {% if booking.driver_name and booking.driver_name not in company_drivers|map(attribute='name')|list %}selected{% endif %}>อื่น ๆ (ระบุเอง)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="driver-custom-name mt-2" style="display:none;">
+                            <input type="text" class="form-control form-control-sm mb-edit-input driver-custom-input"
+                                value="{% if booking.driver_name and booking.driver_name not in company_drivers|map(attribute='name')|list %}{{ booking.driver_name }}{% endif %}"
+                                placeholder="ระบุชื่อคนขับ">
+                        </div>
+                        <input type="tel" class="form-control form-control-sm mb-edit-input mt-2 driver-phone-input"
+                            name="driver_phone" value="{{ booking.driver_phone or '' }}"
+                            placeholder="เบอร์โทรคนขับ (ถ้ามี)">
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold small mb-1">เลือกรถ <span class="text-danger">*</span></label>
+                        <select class="form-select form-select-sm mb-edit-input" name="car_id" required>
+                            <option value="" {% if not booking.car_id and not booking.custom_car_detail %}selected{% endif %}>-- เลือกรถ --</option>
+                            {% for c in active_cars %}
+                            <option value="{{ c.id }}" {% if c.id == booking.car_id %}selected{% endif %}>{{ c.registration }}{% if c.brand %} ({{ c.brand }}){% endif %}</option>
+                            {% endfor %}
+                            <option value="other" {% if not booking.car_id and booking.custom_car_detail %}selected{% endif %}>อื่น ๆ (ระบุเอง)</option>
+                        </select>
+                    </div>
+
+                    <div class="custom-car-div mt-3" id="customCarDivEdit{{ booking.id }}"
+                        {% if not booking.car_id and booking.custom_car_detail %}style="display:block;"{% else %}style="display:none;"{% endif %}>
+                        <div class="ap-edit-custom-car">
+                            <label class="form-label fw-semibold small mb-1">รายละเอียดรถนอกระบบ <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input mb-2" name="custom_car_detail"
+                                id="customCarInputEdit{{ booking.id }}"
+                                placeholder="เช่น รถตู้เช่า, รถส่วนตัว, Grab ฯลฯ"
+                                value="{{ booking.custom_car_detail or '' }}">
+                            <label class="form-label fw-semibold small mb-1">ป้ายทะเบียน <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm mb-edit-input" name="custom_car_plate"
+                                id="customCarPlateEdit{{ booking.id }}" placeholder="เช่น 1กข 1234 กทม." value="">
+                        </div>
+                    </div>
+                </section>
+
+                <section class="ap-edit-section">
+                    <h6 class="ap-edit-section-title"><i class="fas fa-route" aria-hidden="true"></i>รายละเอียดการเดินทาง</h6>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small mb-1">หัวข้อการจอง <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control form-control-sm mb-edit-input" name="title"
+                            value="{{ booking.title }}" required placeholder="เช่น ไปพบลูกค้า">
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold small mb-1">วัตถุประสงค์ / สถานที่ <span class="text-danger">*</span></label>
+                        <textarea class="form-control form-control-sm mb-edit-input" name="purpose" rows="3" required
+                            placeholder="ระบุปลายทางและรายละเอียด">{{ booking.purpose }}</textarea>
+                    </div>
+                </section>
+
+                <div class="ap-edit-reason-box">
+                    <label class="form-label fw-semibold small mb-1"><i class="fas fa-comment-dots me-1 text-warning" aria-hidden="true"></i>เหตุผลการแก้ไข <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm mb-edit-input ap-edit-reason-input" name="reason"
+                        placeholder="เช่น เปลี่ยนรถให้ตามความเหมาะสม" required>
+                    <p class="form-text small text-muted mb-0 mt-1">ผู้จองจะเห็นข้อความนี้ในการแจ้งเตือน</p>
+                </div>
+            </div>
+
+            <div class="modal-footer mb-edit-modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost car-btn-sm flex-shrink-0" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="submit" class="mb-edit-save-btn flex-grow-1">
+                    <i class="fas fa-check me-2" aria-hidden="true"></i>บันทึกการแก้ไข
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Cancel Modal -->
+<div class="modal fade" id="cancelBookingModal{{ booking.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+        <form method="POST" action="{{ url_for('car_bp.manage_approvals') }}" class="modal-content border-0"
+            style="border-radius:8px; box-shadow:0 8px 32px rgba(0,0,0,0.14);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="cancel">
+            <input type="hidden" name="booking_id" value="{{ booking.id }}">
+            <div class="modal-body p-4 text-center">
+                <div style="color:#c4314b; margin-bottom:12px;">
+                    <i class="fas fa-exclamation-triangle" style="font-size:2.5rem;"></i>
+                </div>
+                <h6 class="fw-bold mb-2" style="color:#242424;">ยกเลิกการจองนี้?</h6>
+                <p class="meta-text mb-3">รถ {{ booking.car.registration if booking.car else '-' }} ของ {{
+                    booking.user.name }}</p>
+                <div class="mb-3 text-start">
+                    <label class="form-label" style="font-size:0.75rem;font-weight:600;color:#c4314b;">เหตุผลการยกเลิก
+                        <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" name="reason" placeholder="โปรดระบุเหตุผล"
+                        required style="border-color:#c4314b;border-radius:6px;">
+                </div>
+                <div class="d-flex justify-content-center gap-2 mt-3">
+                    <button type="button" class="btn-teams btn-teams-edit w-50" data-bs-dismiss="modal">กลับ</button>
+                    <button type="submit" class="btn-teams btn-teams-reject w-50">ยืนยันยกเลิก</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+<!-- ==================== CLIENT-SIDE SORTING & FILTERING ==================== -->
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var searchEl = document.getElementById('approvalSearch');
+        var sortEl = document.getElementById('approvalSort');
+        var countEl = document.getElementById('approvalCount');
+        var searchHint = document.getElementById('approvalSearchHint');
+        var historyFilterRow = document.getElementById('historyFilterRow');
+        var statusFilter = 'all';
+
+        function getActivePanel() {
+            var pending = document.getElementById('panelPending');
+            if (pending && !pending.classList.contains('d-none')) return pending;
+            return document.getElementById('panelHistory');
+        }
+
+        function applyFilters() {
+            var panel = getActivePanel();
+            if (!panel) return;
+
+            var searchVal = (searchEl ? searchEl.value : '').toLowerCase().trim();
+            var sortVal = sortEl ? sortEl.value : 'date-desc';
+            var parts = sortVal.split('-');
+            var sortField = parts[0];
+            var sortDir = parts[1] || 'desc';
+
+            var rows = Array.from(panel.querySelectorAll('.mb-booking-row'));
+            var visibleCount = 0;
+
+            rows.forEach(function (row) {
+                var searchData = (row.getAttribute('data-search') || '').toLowerCase();
+                var rowStatus = row.getAttribute('data-status') || '';
+                var matchSearch = !searchVal || searchData.indexOf(searchVal) !== -1;
+                var matchStatus = statusFilter === 'all' || rowStatus === statusFilter;
+                var show = matchSearch && matchStatus;
+                row.classList.toggle('mb-hidden-by-search', !show);
+                if (show) visibleCount++;
+            });
+
+            panel.querySelectorAll('.mb-date-group').forEach(function (group) {
+                var vis = group.querySelectorAll('.mb-booking-row:not(.mb-hidden-by-search)').length;
+                group.classList.toggle('mb-hidden-by-search', vis === 0);
+            });
+
+            panel.querySelectorAll('.mb-date-items').forEach(function (itemsContainer) {
+                var cards = Array.from(itemsContainer.querySelectorAll('.mb-booking-row'));
+                cards.sort(function (a, b) {
+                    var valA, valB;
+                    if (sortField === 'date') {
+                        valA = a.getAttribute('data-date') || '';
+                        valB = b.getAttribute('data-date') || '';
+                    } else if (sortField === 'user') {
+                        valA = a.getAttribute('data-user') || '';
+                        valB = b.getAttribute('data-user') || '';
+                    } else if (sortField === 'car') {
+                        valA = a.getAttribute('data-car') || '';
+                        valB = b.getAttribute('data-car') || '';
+                    } else {
+                        return 0;
+                    }
+                    var cmp = valA.localeCompare(valB, 'th');
+                    return sortDir === 'desc' ? -cmp : cmp;
+                });
+                cards.forEach(function (card) { itemsContainer.appendChild(card); });
+            });
+
+            if (countEl) countEl.textContent = visibleCount + ' รายการ';
+
+            if (searchHint) {
+                if (searchVal && visibleCount < rows.length) {
+                    searchHint.textContent = 'แสดง ' + visibleCount + ' จาก ' + rows.length + ' รายการ';
+                    searchHint.classList.remove('d-none');
+                } else {
+                    searchHint.textContent = '';
+                    searchHint.classList.add('d-none');
+                }
+            }
+        }
+
+        if (searchEl) searchEl.addEventListener('input', applyFilters);
+        if (sortEl) sortEl.addEventListener('change', applyFilters);
+
+        if (historyFilterRow) {
+            historyFilterRow.querySelectorAll('.mb-filter').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    historyFilterRow.querySelectorAll('.mb-filter').forEach(function (b) {
+                        b.classList.remove('active');
+                    });
+                    btn.classList.add('active');
+                    statusFilter = btn.getAttribute('data-status') || 'all';
+                    applyFilters();
+                });
+            });
+        }
+
+        applyFilters();
+
+        document.querySelectorAll('select[name="need_driver"]').forEach(function (select) {
+            var driverSelect = select.closest('.col-6, form, .modal-body');
+            driverSelect = driverSelect ? driverSelect.querySelector('select[name="driver_name"]') : null;
+            function syncDriverRequired() {
+                if (!driverSelect) return;
+                driverSelect.required = select.value === 'false';
+            }
+            select.addEventListener('change', syncDriverRequired);
+            syncDriverRequired();
+        });
+
+        document.querySelectorAll('select[name="car_id"]').forEach(function (select) {
+            toggleCustomCarInput(select);
+            select.addEventListener('change', function () { toggleCustomCarInput(this); });
+        });
+
+        function toggleCustomCarInput(selectElement) {
+            var form = selectElement.closest('form');
+            if (!form) return;
+            var customDiv = form.querySelector('.custom-car-div');
+            var customInput = form.querySelector('input[name="custom_car_detail"]');
+            var plateInput = form.querySelector('input[name="custom_car_plate"]');
+            if (customDiv && customInput) {
+                if (selectElement.value === 'other') {
+                    customDiv.style.display = 'block';
+                    customInput.required = true;
+                    if (plateInput) plateInput.required = true;
+                } else {
+                    customDiv.style.display = 'none';
+                    customInput.required = false;
+                    if (plateInput) plateInput.required = false;
+                }
+            }
+        }
+    });
+</script>
+
+<!-- ==================== ADMIN CONFIRMATION MODAL ==================== -->
+<style>
+    .admin-confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);z-index:9998;opacity:0;transition:opacity .25s ease;display:none}
+    .admin-confirm-overlay.show{display:block;opacity:1}
+    .admin-confirm-modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.92);z-index:9999;width:92%;max-width:520px;max-height:88vh;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.18);overflow:hidden;opacity:0;transition:all .3s cubic-bezier(.4,0,.2,1);display:none}
+    .admin-confirm-modal.show{display:block;opacity:1;transform:translate(-50%,-50%) scale(1)}
+    .acm-header{padding:20px 24px 12px;position:relative}
+    .acm-accent{position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:0 3px 3px 0}
+    .acm-close{position:absolute;right:16px;top:16px;background:none;border:none;font-size:.85rem;color:#aaa;cursor:pointer;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:all .15s}
+    .acm-close:hover{background:#f0efed;color:#242424}
+    .acm-title{font-weight:700;font-size:1rem;color:#242424;display:flex;align-items:center;gap:8px}
+    .acm-title i{font-size:.9rem}
+    .acm-body{padding:0 24px 16px;overflow-y:auto;max-height:50vh}
+    .acm-summary{background:#faf9f8;border:1px solid #edebe9;border-radius:10px;padding:14px 16px;margin-bottom:14px}
+    .acm-summary-row{display:flex;align-items:baseline;gap:8px;font-size:.82rem;padding:3px 0}
+    .acm-summary-label{color:#797775;font-weight:600;min-width:70px;flex-shrink:0}
+    .acm-summary-value{color:#242424;font-weight:500}
+    .acm-alert{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:10px;margin-bottom:8px;animation:acmSlideIn .3s ease forwards;opacity:0}
+    @keyframes acmSlideIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+    .acm-alert.danger{background:linear-gradient(135deg,#fde7e9 0%,#fef2f2 100%);border:1px solid rgba(196,49,75,.15)}
+    .acm-alert.warning{background:linear-gradient(135deg,#fff8e1 0%,#fffde7 100%);border:1px solid rgba(245,158,11,.15)}
+    .acm-alert.info{background:linear-gradient(135deg,#f8fafc 0%,#f1f5f9 100%);border:1px solid rgba(71,85,105,.12)}
+    .acm-alert-icon{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:.75rem}
+    .acm-alert.danger .acm-alert-icon{background:rgba(196,49,75,.12);color:#c4314b}
+    .acm-alert.warning .acm-alert-icon{background:rgba(245,158,11,.12);color:#d97706}
+    .acm-alert.info .acm-alert-icon{background:rgba(71,85,105,.12);color:#475569}
+    .acm-alert-content{flex:1;min-width:0}
+    .acm-alert-title{font-weight:700;font-size:.82rem;color:#242424;margin-bottom:2px}
+    .acm-alert-detail{font-size:.75rem;color:#616161;line-height:1.4;word-break:break-word}
+    .acm-footer{padding:12px 24px 20px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #edebe9}
+    .acm-btn{padding:8px 20px;border-radius:8px;font-size:.82rem;font-weight:600;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
+    .acm-btn-cancel{background:#f0efed;color:#424242}
+    .acm-btn-cancel:hover{background:#e5e4e2}
+    .acm-btn-confirm{color:#fff}
+    .acm-btn-confirm.green{background:#107c10}.acm-btn-confirm.green:hover{background:#0e6b0e}
+    .acm-btn-confirm.red{background:#c4314b}.acm-btn-confirm.red:hover{background:#a82b42}
+    .acm-btn-confirm.purple{background:#475569}.acm-btn-confirm.purple:hover{background:#334155}
+    .acm-btn-confirm:disabled{opacity:.5;cursor:not-allowed}
+    .acm-loading{text-align:center;padding:30px 0;color:#797775;font-size:.88rem}
+    .acm-loading i{margin-right:6px}
+    .acm-badge-ok{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:linear-gradient(135deg,#dff6dd,#ecfdf5);border:1px solid rgba(16,124,16,.12);border-radius:10px;color:#107c10;font-size:.82rem;font-weight:600;margin-bottom:10px}
+</style>
+
+<div class="admin-confirm-overlay" id="acmOverlay"></div>
+<div class="admin-confirm-modal" id="acmModal">
+    <div class="acm-header" id="acmHeader">
+        <div class="acm-accent" id="acmAccent"></div>
+        <div class="acm-title" id="acmTitle"></div>
+        <button class="acm-close" id="acmCloseBtn"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="acm-body" id="acmBody"></div>
+    <div class="acm-footer" id="acmFooter"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+(function(){
+    /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Admin Confirmation Modal Engine â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    const overlay = document.getElementById('acmOverlay');
+    const modal = document.getElementById('acmModal');
+    const acmHeader = document.getElementById('acmHeader');
+    const acmAccent = document.getElementById('acmAccent');
+    const acmTitle = document.getElementById('acmTitle');
+    const acmBody = document.getElementById('acmBody');
+    const acmFooter = document.getElementById('acmFooter');
+    const acmCloseBtn = document.getElementById('acmCloseBtn');
+    const CHECK_URL = "{{ url_for('car_bp.check_conflicts') }}";
+    const CSRF = "{{ csrf_token() }}";
+
+    function acmEsc(s){
+        return String(s == null ? '' : s)
+            .replace(/&/g,'&amp;')
+            .replace(/</g,'&lt;')
+            .replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;');
+    }
+
+    function closeModal(){ overlay.classList.remove('show'); modal.classList.remove('show'); }
+    acmCloseBtn.addEventListener('click', closeModal);
+    overlay.addEventListener('click', closeModal);
+
+    const THEME = {
+        approve:  {accent:'#107c10',icon:'fas fa-check-circle',color:'green',label:'ยืนยันอนุมัติ',title:'ยืนยันการอนุมัติ'},
+        reject:   {accent:'#c4314b',icon:'fas fa-ban',color:'red',label:'ยืนยันปฏิเสธ',title:'ยืนยันปฏิเสธ'},
+        assign_car:{accent:'#475569',icon:'fas fa-car-side',color:'purple',label:'ยืนยันเลือกรถ',title:'ยืนยันการจัดรถ'},
+        edit:     {accent:'#107c10',icon:'fas fa-edit',color:'green',label:'ยืนยันอนุมัติ',title:'ยืนยันแก้ไขและอนุมัติ'},
+        cancel:   {accent:'#c4314b',icon:'fas fa-times-circle',color:'red',label:'ยืนยันยกเลิก',title:'ยืนยันยกเลิกการจอง'},
+        assign_driver:{accent:'#475569',icon:'fas fa-id-card',color:'purple',label:'ยืนยันบันทึก',title:'ยืนยันข้อมูลคนขับ'}
+    };
+
+    function buildSummaryHTML(s){
+        if(!s||!s.booking_id) return '';
+        return `<div class="acm-summary">
+            <div class="acm-summary-row"><span class="acm-summary-label"><i class="fas fa-hashtag me-1" style="color:#475569"></i>เลขจอง</span><span class="acm-summary-value">${acmEsc(s.booking_id)}</span></div>
+            <div class="acm-summary-row"><span class="acm-summary-label"><i class="fas fa-user me-1" style="color:#475569"></i>ผู้จอง</span><span class="acm-summary-value">${acmEsc(s.user_name)}${s.department?' ('+acmEsc(s.department)+')':''}</span></div>
+            <div class="acm-summary-row"><span class="acm-summary-label"><i class="fas fa-car me-1" style="color:#475569"></i>รถ</span><span class="acm-summary-value">${acmEsc(s.car||'ไม่ระบุ')}</span></div>
+            <div class="acm-summary-row"><span class="acm-summary-label"><i class="fas fa-clock me-1" style="color:#475569"></i>เวลา</span><span class="acm-summary-value">${acmEsc(s.start_time)} → ${acmEsc(s.end_time)}</span></div>
+            ${s.driver_name?'<div class="acm-summary-row"><span class="acm-summary-label"><i class="fas fa-id-badge me-1" style="color:#475569"></i>คนขับ</span><span class="acm-summary-value">'+acmEsc(s.driver_name)+(s.driver_phone?' ('+acmEsc(s.driver_phone)+')':'')+'</span></div>':''}
+        </div>`;
+    }
+
+    function buildAlertsHTML(items){
+        return items.map((a,i)=>`<div class="acm-alert ${a.severity}" style="animation-delay:${i*0.08}s">
+            <div class="acm-alert-icon"><i class="${acmEsc(a.icon)}"></i></div>
+            <div class="acm-alert-content"><div class="acm-alert-title">${acmEsc(a.title)}</div><div class="acm-alert-detail">${acmEsc(a.detail)}</div></div>
+        </div>`).join('');
+    }
+
+    function showConfirm(action, bookingId, extraData, onConfirm){
+        const t = THEME[action]||THEME.approve;
+        acmAccent.style.background = t.accent;
+        acmTitle.innerHTML = `<i class="${t.icon}" style="color:${t.accent}"></i>${t.title}`;
+        acmBody.innerHTML = '<div class="acm-loading"><i class="fas fa-spinner fa-spin"></i>กำลังตรวจสอบ...</div>';
+        acmFooter.innerHTML = '';
+        overlay.classList.add('show');
+        modal.classList.add('show');
+
+        const payload = Object.assign({action, booking_id:bookingId}, extraData||{});
+
+        fetch(CHECK_URL, {
+            method:'POST',
+            headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+            body:JSON.stringify(payload)
+        })
+        .then(r=>r.json())
+        .then(data=>{
+            if(!data.success){ acmBody.innerHTML=`<div class="acm-alert danger"><div class="acm-alert-icon"><i class="fas fa-exclamation-circle"></i></div><div class="acm-alert-content"><div class="acm-alert-title">ข้อผิดพลาด</div><div class="acm-alert-detail">${acmEsc(data.message||'ไม่สามารถตรวจสอบได้')}</div></div></div>`; acmFooter.innerHTML=`<button class="acm-btn acm-btn-cancel" onclick="document.getElementById('acmOverlay').classList.remove('show');document.getElementById('acmModal').classList.remove('show')">ปิด</button>`; return; }
+
+            let html = buildSummaryHTML(data.summary);
+            const allAlerts = [...(data.blocking||[]),...(data.warnings||[]),...(data.info||[])];
+
+            if(allAlerts.length===0){
+                html += '<div class="acm-badge-ok"><i class="fas fa-shield-alt"></i>ไม่พบปัญหาหรือข้อขัดแย้ง ดำเนินการได้เลย</div>';
+            } else {
+                html += buildAlertsHTML(allAlerts);
+            }
+            acmBody.innerHTML = html;
+
+            const isBlocked = data.has_blocking;
+            let footerHTML = `<button class="acm-btn acm-btn-cancel" id="acmCancelAction">ยกเลิก</button>`;
+            if(isBlocked){
+                footerHTML += `<button class="acm-btn acm-btn-confirm ${t.color}" disabled title="มีรายการที่ต้องแก้ไขก่อน"><i class="fas fa-lock me-1"></i>${t.label}</button>`;
+            } else if(data.has_warnings){
+                footerHTML += `<button class="acm-btn acm-btn-confirm ${t.color}" id="acmConfirmAction"><i class="fas fa-exclamation-triangle me-1"></i>${t.label} (มีข้อควรระวัง)</button>`;
+            } else {
+                footerHTML += `<button class="acm-btn acm-btn-confirm ${t.color}" id="acmConfirmAction"><i class="${t.icon} me-1"></i>${t.label}</button>`;
+            }
+            acmFooter.innerHTML = footerHTML;
+
+            document.getElementById('acmCancelAction').addEventListener('click', closeModal);
+            const confirmBtn = document.getElementById('acmConfirmAction');
+            if(confirmBtn && !isBlocked){
+                confirmBtn.addEventListener('click', function(){
+                    closeModal();
+                    if(onConfirm) onConfirm();
+                });
+            }
+
+            // If blocked, add helper buttons
+            if(isBlocked){
+                data.blocking.forEach(b=>{
+                    if(b.type==='no_car'){
+                        acmFooter.innerHTML += `<button class="acm-btn acm-btn-confirm purple" onclick="document.getElementById('acmOverlay').classList.remove('show');document.getElementById('acmModal').classList.remove('show');var m=document.getElementById('assignCarModal${bookingId}');if(m)new bootstrap.Modal(m).show()"><i class="fas fa-car-side me-1"></i>เลือกรถ</button>`;
+                    }
+                    if(b.type==='no_driver'){
+                        acmFooter.innerHTML += `<button class="acm-btn acm-btn-confirm purple" onclick="document.getElementById('acmOverlay').classList.remove('show');document.getElementById('acmModal').classList.remove('show');var m=document.getElementById('assignDriverModal${bookingId}');if(m)new bootstrap.Modal(m).show()"><i class="fas fa-user-plus me-1"></i>กรอกข้อมูลคนขับ</button>`;
+                    }
+                });
+            }
+        })
+        .catch(err=>{
+            acmBody.innerHTML=`<div class="acm-alert warning"><div class="acm-alert-icon"><i class="fas fa-wifi"></i></div><div class="acm-alert-content"><div class="acm-alert-title">ไม่สามารถเชื่อมต่อได้</div><div class="acm-alert-detail">ระบบยังตรวจสอบรถหรือคนขับซ้อนไม่สำเร็จ กรุณาลองใหม่อีกครั้งก่อนดำเนินการ</div></div></div>`;
+            acmFooter.innerHTML=`<button class="acm-btn acm-btn-cancel" id="acmCancelAction">ปิด</button>`;
+            document.getElementById('acmCancelAction').addEventListener('click', closeModal);
+        });
+    }
+
+    /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Bypass flag to prevent re-intercept after confirm â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    const BYPASS_KEY = '_acmBypassed';
+    function prepareDriverCustomNames(form){
+        form.querySelectorAll('.driver-select').forEach(function(sel){
+            if(sel.value !== '__other__') return;
+            var container = sel.closest('.modal-body') || sel.closest('.col-6') || sel.parentElement;
+            var ci = container.querySelector('.driver-custom-input');
+            var customName = ci ? ci.value.trim() : '';
+            if(!customName) return;
+            var existing = form.querySelector('input[type="hidden"][data-driver-custom-for="' + sel.name + '"]');
+            if(!existing){
+                existing = document.createElement('input');
+                existing.type = 'hidden';
+                existing.name = sel.name;
+                existing.setAttribute('data-driver-custom-for', sel.name);
+                form.appendChild(existing);
+            }
+            existing.value = customName;
+            sel.disabled = true;
+        });
+    }
+
+    function submitWithBypass(form){
+        form[BYPASS_KEY] = true;
+        prepareDriverCustomNames(form);
+        form.submit();
+    }
+
+    /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Intercept Approve Forms â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    document.querySelectorAll('.ap-approve-form').forEach(function(form){
+        form.addEventListener('submit', function(e){
+            if(this[BYPASS_KEY]){ delete this[BYPASS_KEY]; return; }
+            e.preventDefault();
+            const bid = this.getAttribute('data-booking-id');
+            const f = this;
+            showConfirm('approve', bid, {}, function(){ submitWithBypass(f); });
+        });
+    });
+
+    /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Intercept Other Action Forms â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    document.querySelectorAll('form').forEach(function(form){
+        const actionInput = form.querySelector('input[name="action"]');
+        if(!actionInput) return;
+        const act = actionInput.value;
+        if(act==='assign_car' || act==='edit' || act==='assign_driver'){
+            form.addEventListener('submit', function(e){
+                if(this[BYPASS_KEY]){ delete this[BYPASS_KEY]; return; }
+                e.preventDefault();
+                const bid = form.querySelector('input[name="booking_id"]').value;
+                const f = this;
+                let extra = {};
+                if(act==='assign_car'){
+                    const cs = form.querySelector('select[name="car_id"]');
+                    extra = {car_id: cs?cs.value:'', custom_car_detail:(form.querySelector('input[name="custom_car_detail"]')||{}).value||''};
+                } else if(act==='edit'){
+                    const cs = form.querySelector('select[name="car_id"]');
+                    const ds = form.querySelector('.driver-select');
+                    let dn = ds?ds.value:'';
+                    if(dn==='__other__'){ const ci=form.querySelector('.driver-custom-input'); dn=ci?ci.value.trim():''; }
+                    extra = {car_id:cs?cs.value:'', start_time:(form.querySelector('input[name="start_time"]')||{}).value||'', end_time:(form.querySelector('input[name="end_time"]')||{}).value||'', driver_name:dn};
+                } else if(act==='assign_driver'){
+                    const ds = form.querySelector('.driver-select');
+                    let dn = ds?ds.value:'';
+                    if(dn==='__other__'){ const ci=form.querySelector('.driver-custom-input'); dn=ci?ci.value.trim():''; }
+                    extra = {driver_name:dn};
+                }
+                showConfirm(act, bid, extra, function(){ submitWithBypass(f); });
+            });
+        }
+    });
+
+    /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Driver Dropdown Auto-fill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+    document.querySelectorAll('.driver-select').forEach(function(sel){
+        function handleChange(){
+            var container = sel.closest('.modal-body') || sel.closest('.col-6') || sel.parentElement;
+            var phoneInput = container.querySelector('.driver-phone-input');
+            var customDiv = container.querySelector('.driver-custom-name');
+            var customInput = container.querySelector('.driver-custom-input');
+            var opt = sel.options[sel.selectedIndex];
+            if(sel.value==='__other__'){
+                if(customDiv) customDiv.style.display='block';
+                if(customInput){customInput.required=true;customInput.focus();}
+                if(phoneInput) phoneInput.value='';
+            }else{
+                if(customDiv) customDiv.style.display='none';
+                if(customInput) customInput.required=false;
+                if(phoneInput&&opt&&opt.dataset.phone) phoneInput.value=opt.dataset.phone;
+            }
+        }
+        sel.addEventListener('change', handleChange);
+        if(sel.value==='__other__') handleChange();
+    });
+
+})();
+</script>
+{% endblock %}

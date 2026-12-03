@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% import 'skill/_forms.html' as f with context %}
+{% block title %}คลังสมรรถนะ{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app sk-admin">
+    {% include 'skill/_admin_nav.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>Competency Catalog</p>
+            <h1>คลังสมรรถนะและรหัสหน่วยงาน</h1>
+            <p>{{ comps|length }} สมรรถนะ · {{ org_codes|length }} รหัสหน่วย/สายงาน — แก้ชื่อ/กลุ่มได้ทันที ลบได้เมื่อไม่มี JD หรือผลประเมินอ้างถึง</p>
+        </div>
+        <div class="sk-hero-actions">
+            <button type="button" class="sk-btn-ghost" data-sk-open="skOrgNew"><i class="fas fa-sitemap" aria-hidden="true"></i> เพิ่มรหัสหน่วย</button>
+            <button type="button" class="sk-btn" data-sk-open="skCompNew"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มสมรรถนะ</button>
+        </div>
+    </section>
+    <div class="sk-card">
+        <h2>สมรรถนะ</h2>
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead><tr><th scope="col">กลุ่ม</th><th scope="col">ประเภท</th><th scope="col">สมรรถนะ</th><th scope="col">ใช้ใน JD</th><th scope="col">ถูกประเมิน (รอบนี้)</th><th scope="col">จัดการ</th></tr></thead>
+            <tbody>
+            {% for c in comps %}
+            {% set used = req_counts.get(c.id, 0) or counts.get(c.id, 0) %}
+            <tr>
+                <td>{{ c.category }}</td>
+                <td>{{ c.comp_type or '—' }}</td>
+                <td>{{ c.name }}{% if c.description %}<div class="sk-sub" style="margin:0">{{ c.description|truncate(120) }}</div>{% endif %}</td>
+                <td>{{ req_counts.get(c.id, 0) }}</td>
+                <td>{{ counts.get(c.id, 0) }}</td>
+                <td>
+                    <div class="sk-row-actions">
+                        <button type="button" class="sk-act-btn" title="แก้ไข" aria-label="แก้ไข {{ c.name }}"
+                                data-sk-open="skCompEdit" data-sk-title="แก้ไขสมรรถนะ"
+                                data-sk-action="{{ url_for('skill_bp.admin_competency_update', comp_id=c.id) }}"
+                                data-sk-fill='{{ {"name": c.name, "category": c.category, "comp_type": c.comp_type or "", "description": c.description or ""}|skfill }}'>
+                            <i class="fas fa-pen" aria-hidden="true"></i></button>
+                        {% if not used %}
+                        <form method="post" action="{{ url_for('skill_bp.admin_competency_delete', comp_id=c.id) }}" class="sk-inline-form" data-sk-confirm="ลบสมรรถนะ {{ c.name }} ?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="sk-act-btn is-danger" title="ลบ" aria-label="ลบ {{ c.name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                        </form>
+                        {% else %}
+                        <span class="sk-act-btn" style="opacity:.35;cursor:not-allowed" title="ลบไม่ได้ — ถูกใช้อยู่" aria-hidden="true"><i class="fas fa-lock"></i></span>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6"><p class="sk-sub" style="margin:0">ยังไม่มีสมรรถนะ — เพิ่มใหม่หรือนำเข้าจากไฟล์ Matrix</p></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    <div class="sk-card">
+        <h2>รหัสสายงาน / หน่วย (Line Code · Unit Code)</h2>
+        <p class="sk-sub">ใช้เป็นตัวเลือกหน่วยในหน้าพนักงาน JD และตัวกรองรายงาน</p>
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead><tr><th scope="col">ชนิด</th><th scope="col">รหัส</th><th scope="col">ชื่อ</th><th scope="col">สังกัด</th><th scope="col">ตัวอย่าง</th><th scope="col">จัดการ</th></tr></thead>
+            <tbody>
+            {% for o in org_codes %}
+            <tr>
+                <td>{{ o.kind }}</td>
+                <td><b>{{ o.code }}</b></td>
+                <td>{{ o.name }}{% if o.rule_text %}<div class="sk-sub" style="margin:0">{{ o.rule_text }}</div>{% endif %}</td>
+                <td>{{ o.parent_name or '—' }}</td>
+                <td>{{ o.example or '—' }}</td>
+                <td>
+                    <div class="sk-row-actions">
+                        <button type="button" class="sk-act-btn" title="แก้ไข" aria-label="แก้ไข {{ o.code }}"
+                                data-sk-open="skOrgEdit" data-sk-title="แก้ไข {{ o.kind }} {{ o.code }}"
+                                data-sk-action="{{ url_for('skill_bp.admin_orgcode_update', row_id=o.id) }}"
+                                data-sk-fill='{{ {"kind": o.kind, "code": o.code, "name": o.name, "parent_name": o.parent_name or "", "example": o.example or "", "rule_text": o.rule_text or ""}|skfill }}'>
+                            <i class="fas fa-pen" aria-hidden="true"></i></button>
+                        <form method="post" action="{{ url_for('skill_bp.admin_orgcode_delete', row_id=o.id) }}" class="sk-inline-form" data-sk-confirm="ลบ {{ o.kind }} {{ o.code }} ?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="sk-act-btn is-danger" title="ลบ" aria-label="ลบ {{ o.code }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6"><p class="sk-sub" style="margin:0">ยังไม่มีรหัสหน่วย</p></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+
+{% macro comp_fields() %}
+    {{ f.text('name', 'ชื่อสมรรถนะ', required=true, maxlength=200) }}
+    {{ f.select('category', 'กลุ่ม', category_order, required=true, blank='— เลือก —') }}
+    {{ f.text('comp_type', 'ประเภท', maxlength=40, placeholder='ว่างได้ — ใช้ชื่อกลุ่ม') }}
+    {{ f.textarea('description', 'คำอธิบาย / นิยาม', rows=3) }}
+{% endmacro %}
+{% call f.modal('skCompNew', 'เพิ่มสมรรถนะ', url_for('skill_bp.admin_competency_create'), submit='เพิ่ม') %}{{ comp_fields() }}{% endcall %}
+{% call f.modal('skCompEdit', 'แก้ไขสมรรถนะ', '#') %}{{ comp_fields() }}{% endcall %}
+
+{% macro org_fields() %}
+    {{ f.select('kind', 'ชนิดรหัส', ['Line Code', 'Unit Code'], required=true, blank='— เลือก —') }}
+    {{ f.text('code', 'รหัส', required=true, maxlength=20) }}
+    {{ f.text('name', 'ชื่อหน่วย / สายงาน', required=true, maxlength=160) }}
+    {{ f.text('parent_name', 'สังกัด', maxlength=160) }}
+    {{ f.text('example', 'ตัวอย่างรหัส JD', maxlength=80) }}
+    {{ f.text('rule_text', 'กฎการตั้งรหัส', maxlength=200) }}
+{% endmacro %}
+{% call f.modal('skOrgNew', 'เพิ่มรหัสหน่วย / สายงาน', url_for('skill_bp.admin_orgcode_create'), submit='เพิ่ม') %}{{ org_fields() }}{% endcall %}
+{% call f.modal('skOrgEdit', 'แก้ไขรหัสหน่วย', '#') %}{{ org_fields() }}{% endcall %}
+{% endblock %}

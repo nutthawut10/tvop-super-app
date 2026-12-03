@@ -1,0 +1,394 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<div class="rc-top">
+    <div>
+        <p class="rc-kicker"><a href="{{ url_for('recruit_bp.candidates') }}"><i class="fas fa-arrow-left"></i> ฐานผู้สมัคร</a></p>
+        <h1>{{ cand.full_name }}</h1>
+        <p class="rc-note">
+            {{ cand.requisition.title if cand.requisition else (cand.current_title or 'ยังไม่ระบุตำแหน่ง') }}{% if cand.requisition %} · {{ cand.requisition.req_no }} · {{ cand.requisition.department }}{% endif %}
+            {% if linked_jd %}
+            · <a href="{{ url_for('skill_bp.jd_view', jd_id=linked_jd.id) }}" style="color:var(--rc-green-2);font-weight:600"><i class="fas fa-file-contract"></i> {{ linked_jd.jd_code }} ({{ linked_jd.position }})</a>
+            {% endif %}
+        </p>
+    </div>
+    <div class="rc-actions">
+        {% if cand.resume_path %}
+        <button type="button" class="rc-btn rc-btn-ghost" data-rc-view-doc data-url="{{ url_for('recruit_bp.candidate_resume_file', candidate_id=cand.id) }}" data-name="{{ cand.resume_name or 'Resume' }}" data-ext="{{ (cand.resume_name or cand.resume_path).rsplit('.', 1)[-1]|lower }}"><i class="fas fa-eye"></i> ดูเอกสาร</button>
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.candidate_resume_file', candidate_id=cand.id, download=1) }}"><i class="fas fa-download"></i> ดาวน์โหลด</a>
+        {% endif %}
+        {% if cand.email %}
+        <a class="rc-btn rc-btn-ghost" href="mailto:{{ cand.email }}?subject={{ ('TVOP Recruitment — ' ~ (cand.requisition.title if cand.requisition else cand.full_name))|urlencode }}"><i class="fas fa-envelope"></i> ส่งอีเมล</a>
+        {% endif %}
+        {% if rc_is_recruiter %}
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.candidate_new', candidate_id=cand.id) }}"><i class="fas fa-pen"></i> แก้ไขประวัติ</a>
+        <form method="post" action="{{ url_for('recruit_bp.move_stage', candidate_id=cand.id) }}" style="margin:0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select class="rc-select" name="stage" onchange="this.form.submit()" aria-label="ย้ายขั้น">
+                {% for key, label in rc_stages %}
+                <option value="{{ key }}" {% if cand.stage == key %}selected{% endif %}>ขั้น: {{ label }}</option>
+                {% endfor %}
+                <option value="talent_pool" {% if cand.stage == 'talent_pool' %}selected{% endif %}>ขั้น: Talent Pool</option>
+                <option value="rejected" {% if cand.stage == 'rejected' %}selected{% endif %}>ขั้น: ไม่ผ่าน</option>
+            </select>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<header class="rc-card rc-profile-head">
+    <div class="rc-avatar-lg">{{ rc_initials(cand.full_name) }}</div>
+    <div style="flex:1;min-width:220px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 style="margin:0;font-size:1.2rem">{{ cand.code }}</h2>
+            <span class="rc-pill ok">{{ rc_stage_label.get(cand.stage, cand.stage) }}</span>
+            <span class="rc-pill {{ 'ok' if cand.pdpa == 'valid' else 'warn' }}">PDPA {{ 'ยินยอมแล้ว' if cand.pdpa == 'valid' else 'รอเอกสาร' }}</span>
+            {% if cand.is_duplicate %}<span class="rc-pill bad"><i class="fas fa-triangle-exclamation"></i> อาจซ้ำกับผู้สมัครอื่น</span>{% endif %}
+        </div>
+        <div class="rc-profile-meta" style="margin-top:8px">
+            <span><i class="fas fa-briefcase"></i> {{ cand.source }}</span>
+            <span><i class="fas fa-location-dot"></i> {{ cand.location or '—' }}</span>
+            <span><i class="fas fa-envelope"></i> {{ cand.email or '—' }}</span>
+            <span><i class="fas fa-phone"></i> {{ cand.phone or '—' }}</span>
+        </div>
+    </div>
+</header>
+
+<div class="rc-steps">
+    {% set stage_keys = ['new', 'screening', 'shortlisted', 'interview', 'offer', 'hired'] %}
+    {% set cur_idx = stage_keys.index(cand.stage) if cand.stage in stage_keys else -1 %}
+    {% for key, label in rc_stages %}
+    {% set idx = loop.index0 %}
+    <span class="rc-step {{ 'on' if cand.stage == key else ('done' if cur_idx > idx else '') }}">
+        {% if cur_idx >= idx %}<i class="fas fa-check-circle"></i> {% endif %}{{ label }}
+    </span>
+    {% endfor %}
+</div>
+
+<section class="rc-profile-layout">
+    <div class="rc-profile-main">
+        <article class="rc-card">
+            <h2 class="rc-section-title"><i class="fas fa-graduation-cap" style="color:var(--rc-green-2)"></i> การศึกษา</h2>
+            <div class="rc-facts">
+                <div class="rc-fact"><span>วุฒิ</span><b>{{ cand.degree or cand.education or '—' }}</b></div>
+                <div class="rc-fact"><span>สาขา</span><b>{{ cand.major or '—' }}</b></div>
+                <div class="rc-fact"><span>สถาบัน</span><b>{{ cand.university or '—' }}</b></div>
+                <div class="rc-fact"><span>ปีที่จบ</span><b>{{ cand.graduation_year or '—' }}</b></div>
+                <div class="rc-fact"><span>GPA</span><b>{{ cand.gpa or '—' }}</b></div>
+                <div class="rc-fact"><span>ประกาศนียบัตร</span><b>{{ cand.certificate or '—' }}</b></div>
+            </div>
+
+            <h2 class="rc-section-title"><i class="fas fa-briefcase" style="color:var(--rc-green-2)"></i> การทำงาน</h2>
+            <div class="rc-facts">
+                <div class="rc-fact"><span>ตำแหน่งปัจจุบัน</span><b>{{ cand.current_title or '—' }}</b></div>
+                <div class="rc-fact"><span>บริษัทปัจจุบัน</span><b>{{ cand.current_company or '—' }}</b></div>
+                <div class="rc-fact"><span>ช่วงเวลา</span><b>{{ cand.employment_period or '—' }}</b></div>
+                <div class="rc-fact"><span>ตำแหน่งก่อนหน้า</span><b>{{ cand.previous_title or '—' }}</b></div>
+                <div class="rc-fact"><span>บริษัทก่อนหน้า</span><b>{{ cand.previous_company or '—' }}</b></div>
+                <div class="rc-fact"><span>ช่วงเวลาก่อนหน้า</span><b>{{ cand.previous_period or '—' }}</b></div>
+                <div class="rc-fact"><span>ประสบการณ์</span><b>{% if cand.experience_years %}{{ cand.experience_years }} ปี{% else %}ไม่ระบุ{% endif %}</b></div>
+                <div class="rc-fact"><span>พร้อมเริ่มงาน</span><b>{% if cand.available_days %}{{ cand.available_days }} วัน{% else %}ไม่ระบุ{% endif %}</b></div>
+            </div>
+
+            <h2 class="rc-section-title"><i class="fas fa-coins" style="color:var(--rc-green-2)"></i> เงินเดือน</h2>
+            <div class="rc-facts">
+                <div class="rc-fact"><span>ปัจจุบัน</span><b>{% if cand.current_salary %}{{ rc_money(cand.current_salary) }}{% else %}ไม่ระบุ{% endif %}</b></div>
+                <div class="rc-fact"><span>ที่คาดหวัง</span><b>{% if cand.expected_salary %}{{ rc_money(cand.expected_salary) }}{% else %}ไม่ระบุ{% endif %}</b></div>
+                <div class="rc-fact"><span>กรอบตำแหน่ง</span><b>{{ rc_money(salary_low) }} – {{ rc_money(salary_high) }}</b></div>
+            </div>
+
+            <h2 class="rc-section-title"><i class="fas fa-gears" style="color:var(--rc-green-2)"></i> ทักษะ</h2>
+            {% if cand.skills %}
+            <div class="rc-skill-tags">
+                {% for sk in cand.skills.split(',') if sk.strip() %}
+                <span class="rc-skill-tag">{{ sk.strip() }}</span>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="rc-note">ยังไม่ได้ระบุทักษะ</p>
+            {% endif %}
+        </article>
+
+        <article class="rc-card">
+            {% set open_tab = request.args.get('tab') if request.args.get('tab') in ['overview', 'documents', 'eval'] else 'overview' %}
+            <div class="rc-tabs" data-rc-tabs>
+                <button type="button" class="rc-tab {{ 'on' if open_tab == 'overview' else '' }}" data-rc-tab="overview">ภาพรวม</button>
+                <button type="button" class="rc-tab {{ 'on' if open_tab == 'documents' else '' }}" data-rc-tab="documents">เอกสาร</button>
+                <button type="button" class="rc-tab {{ 'on' if open_tab == 'eval' else '' }}" data-rc-tab="eval">ประเมิน</button>
+            </div>
+
+            <div data-rc-pane="overview" {% if open_tab != 'overview' %}hidden{% endif %}>
+                <h2 class="rc-section-title">สรุปหน้าที่</h2>
+                <p class="rc-summary-view">{{ cand.summary or 'ยังไม่มีสรุปหน้าที่' }}</p>
+                {% if cand.achievements %}
+                <h2 class="rc-section-title">ผลงาน</h2>
+                <p class="rc-summary-view">{{ cand.achievements }}</p>
+                {% endif %}
+
+                <h2 class="rc-section-title">ลำดับการสรรหา</h2>
+                {% for act in cand.activities %}
+                <div class="rc-list-item">
+                    <div>
+                        <b>{{ act.title }}</b>
+                        {% if act.detail %}<div class="rc-note">{{ act.detail }}</div>{% endif %}
+                    </div>
+                    <span class="rc-note">{{ act.happened_at.strftime('%d %b %Y %H:%M') if act.happened_at else '' }}</span>
+                </div>
+                {% else %}
+                <p class="rc-note">ยังไม่มีกิจกรรม</p>
+                {% endfor %}
+
+                <form method="post" action="{{ url_for('recruit_bp.add_note', candidate_id=cand.id) }}" class="rc-form" style="margin-top:14px" id="note-box">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label>บันทึกของทีมสรรหา<textarea class="rc-textarea" name="note" rows="2" placeholder="ความเห็นจากการคัดกรองหรือสัมภาษณ์" required></textarea></label>
+                    <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit" style="justify-self:start"><i class="fas fa-plus"></i> บันทึกโน้ต</button>
+                </form>
+            </div>
+
+            <div data-rc-pane="documents" {% if open_tab != 'documents' %}hidden{% endif %}>
+                <h2 class="rc-section-title">เรซูเม่และไฟล์แนบ</h2>
+                {% if cand.resume_path %}
+                {% set resume_ext = (cand.resume_name or cand.resume_path).rsplit('.', 1)[-1]|lower %}
+                {% set resume_view = url_for('recruit_bp.candidate_resume_file', candidate_id=cand.id) %}
+                <div class="rc-file-card">
+                    <button type="button" class="rc-file-open" data-rc-view-doc data-url="{{ resume_view }}" data-name="{{ cand.resume_name or 'Resume' }}" data-ext="{{ resume_ext }}">
+                        <i class="fas fa-file-lines"></i>
+                        <span><b>{{ cand.resume_name or 'Resume File' }}</b><small>กดเพื่อเปิดเต็มจอ</small></span>
+                    </button>
+                    <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.candidate_resume_file', candidate_id=cand.id, download=1) }}"><i class="fas fa-download"></i> ดาวน์โหลด</a>
+                </div>
+                <div class="rc-file-preview">
+                    <iframe src="{{ resume_view }}" title="{{ cand.resume_name or 'เอกสารแนบ' }}"></iframe>
+                </div>
+                {% else %}
+                <p class="rc-note" style="margin-bottom:12px">ยังไม่มีไฟล์เรซูเม่ อัปโหลดแล้วจะเปิดดูในหน้านี้ได้เลย</p>
+                {% endif %}
+                <form method="post" action="{{ url_for('recruit_bp.upload_candidate_resume', candidate_id=cand.id) }}" enctype="multipart/form-data" class="rc-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label>อัปโหลดไฟล์ใหม่ (.pdf, .docx, .png, .jpg)
+                        <input class="rc-input" type="file" name="resume_file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required>
+                    </label>
+                    <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit" style="justify-self:start"><i class="fas fa-upload"></i> อัปโหลดไฟล์</button>
+                </form>
+            </div>
+
+            <div data-rc-pane="eval" {% if open_tab != 'eval' %}hidden{% endif %}>
+                <h2 class="rc-section-title">คะแนนสัมภาษณ์และข้อเสนอ</h2>
+                <form method="post" action="{{ url_for('recruit_bp.update_candidate', candidate_id=cand.id) }}" class="rc-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <p class="rc-note">ความตรงตำแหน่ง {{ insights.match }}% คำนวณจากใบสมัคร คะแนนด้านล่างกรอกหลังสัมภาษณ์</p>
+                    <div class="rc-two">
+                        <label>HR Interview (%)<input class="rc-input" type="number" min="0" max="100" name="score_hr" value="{{ cand.score_hr or 0 }}"></label>
+                        <label>SIIQ Fit (%)<input class="rc-input" type="number" min="0" max="100" name="score_siiq" value="{{ cand.score_siiq or 0 }}"></label>
+                        <label>สถานะ PDPA
+                            <select class="rc-select" name="pdpa">
+                                <option value="valid" {% if cand.pdpa=='valid' %}selected{% endif %}>ยินยอมแล้ว</option>
+                                <option value="pending" {% if cand.pdpa!='valid' %}selected{% endif %}>รอเอกสาร</option>
+                            </select>
+                        </label>
+                        <label>เงินเดือนที่เสนอ (฿)<input class="rc-input" type="number" min="0" name="offer_salary" value="{{ cand.offer_salary or 0 }}"></label>
+                        <label>วันหมดเขตข้อเสนอ<input class="rc-input" type="date" name="offer_expires" value="{{ cand.offer_expires.isoformat() if cand.offer_expires else '' }}"></label>
+                        <label>วันเริ่มงาน<input class="rc-input" type="date" name="start_date" value="{{ cand.start_date.isoformat() if cand.start_date else '' }}"></label>
+                    </div>
+                    {% if cand.is_duplicate %}
+                    <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" name="clear_duplicate" value="1"> ยืนยันว่าไม่ใช่ข้อมูลซ้ำ</label>
+                    {% endif %}
+                    <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit" style="justify-self:start"><i class="fas fa-floppy-disk"></i> บันทึกผลประเมิน</button>
+                </form>
+            </div>
+        </article>
+    </div>
+
+    <aside class="rc-profile-side">
+        <article class="rc-card" id="jd-match">
+            <h2 class="rc-section-title"><i class="fas fa-chart-simple" style="color:var(--rc-green-2)"></i> ความตรงตำแหน่ง & Skill Matrix JD</h2>
+            {% if linked_jd %}
+            <div style="padding:10px 12px;border-radius:10px;background:var(--rc-surface);border:1px solid var(--rc-line);margin-bottom:12px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span class="rc-pill ok" style="font-size:0.72rem"><i class="fas fa-sitemap"></i> {{ linked_jd.jd_code }}</span>
+                    <div class="rc-actions" style="gap:4px">
+                        <a class="rc-btn rc-btn-ghost rc-btn-sm" style="padding:2px 8px;font-size:0.72rem" href="{{ url_for('skill_bp.jd_view', jd_id=linked_jd.id) }}" target="_blank" rel="noopener"><i class="fas fa-up-right-from-square"></i> เปิดใบ JD</a>
+                        <a class="rc-btn rc-btn-ghost rc-btn-sm" style="padding:2px 8px;font-size:0.72rem" href="{{ url_for('skill_bp.jd_pdf', jd_id=linked_jd.id) }}"><i class="fas fa-file-pdf"></i> PDF</a>
+                    </div>
+                </div>
+                <div style="font-weight:700;font-size:0.86rem;margin-top:4px">{{ linked_jd.position }}</div>
+                <div class="rc-note" style="font-size:0.74rem">{{ linked_jd.department or linked_jd.function_name or '' }} · {{ linked_jd.jl_uc or '' }}{% if insights.jd_comp_total %} · สมรรถนะตรง {{ insights.jd_comp_matched }}/{{ insights.jd_comp_total }} ข้อ ({{ insights.jd_comp_pct }}%){% endif %}</div>
+            </div>
+            {% endif %}
+            <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+                <div class="rc-ring" style="--pct:{{ insights.match }};--ring-color:{{ '#1f7a4d' if insights.match >= 80 else '#d97706' }}">
+                    <span>{{ insights.match }}%</span>
+                </div>
+                <div style="flex:1;min-width:0">
+                    {% for item in insights.bars %}
+                    <div style="margin-bottom:6px">
+                        <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.73rem"><span>{{ item.label }}</span><b>{{ item.pct }}%</b></div>
+                        <div class="rc-h" style="height:6px"><i style="width:{{ item.pct }}%"></i></div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <p class="rc-note">{{ 'คุณสมบัติสอดคล้องกับตำแหน่งและเกณฑ์ Skill Matrix JD สูง' if insights.match >= 80 else 'ควรดูประกอบผลสัมภาษณ์และสมรรถนะตาม JD' }}</p>
+            {% if insights.jd_competencies %}
+            <details class="rc-score-how" style="margin-bottom:6px">
+                <summary>เทียบสมรรถนะ Skill Matrix JD ({{ insights.jd_comp_matched }}/{{ insights.jd_comp_total }} ข้อ)</summary>
+                <div style="display:grid;gap:6px;margin-top:8px">
+                    {% for comp in insights.jd_competencies %}
+                    <div class="rc-score-line" style="align-items:flex-start;padding:4px 0;border-bottom:1px dashed var(--rc-line)">
+                        <div style="min-width:0;flex:1">
+                            <div style="font-weight:600;font-size:0.78rem">{{ comp.name }}</div>
+                            <div class="rc-note" style="font-size:0.71rem">{{ comp.category }} · คาดหวัง L{{ comp.required_level }} · {{ comp.evidence }}</div>
+                        </div>
+                        <span class="rc-pill {{ 'ok' if comp.matched else 'muted' }}" style="font-size:0.68rem;white-space:nowrap">{{ 'สอดคล้อง' if comp.matched else 'รอสัมภาษณ์' }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </details>
+            {% endif %}
+            <details class="rc-score-how">
+                <summary>วิธีคำนวณ {{ insights.match }}%</summary>
+                <p class="rc-note">{{ insights.note }}</p>
+                <div class="rc-score-math">
+                    {% for row in insights.math %}
+                    <div>{{ row }}</div>
+                    {% endfor %}
+                </div>
+                {% for item in insights.bars %}
+                <div class="rc-score-block">
+                    <b>{{ item.label }} · {{ item.pct }}%</b>
+                    {% for line in item.lines %}
+                    <div class="rc-score-line">
+                        <span>{{ line.text }}</span>
+                        <b>{{ '%+d'|format(line.points) if line.points else '0' }}</b>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </details>
+        </article>
+
+        <article class="rc-card">
+            <h2 class="rc-section-title"><i class="fas fa-star" style="color:var(--rc-green-2)"></i> คะแนนสัมภาษณ์</h2>
+            <div class="rc-facts">
+                <div class="rc-fact"><span>HR Interview</span><b>{{ (cand.score_hr ~ '%') if cand.score_hr else 'ยังไม่ประเมิน' }}</b></div>
+                <div class="rc-fact"><span>SIIQ Fit</span><b>{{ (cand.score_siiq ~ '%') if cand.score_siiq else 'ยังไม่ประเมิน' }}</b></div>
+            </div>
+        </article>
+
+        <article class="rc-card">
+            <h2 class="rc-section-title"><i class="fas fa-calendar-check" style="color:var(--rc-green-2)"></i> ขั้นตอนถัดไป</h2>
+            {% if next_interview %}
+            <p style="margin:0 0 10px"><b>{{ next_interview.title }}</b><br><span class="rc-note">{{ next_interview.starts_at.strftime('%d %b %Y • %H:%M') }} · {{ next_interview.place or next_interview.interviewer }}</span></p>
+            {% else %}
+            <p class="rc-note" style="margin-top:0">ยังไม่มีนัดสัมภาษณ์</p>
+            {% endif %}
+            <div class="rc-actions">
+                <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.interviews', cand=cand.id) }}"><i class="fas fa-calendar-plus"></i> นัดสัมภาษณ์</a>
+                <a class="rc-btn rc-btn-ghost rc-btn-sm" href="#note-box"><i class="fas fa-note-sticky"></i> เพิ่มโน้ต</a>
+            </div>
+            {% if rc_is_recruiter %}
+            <div class="rc-actions" style="margin-top:8px">
+                <form method="post" action="{{ url_for('recruit_bp.move_stage', candidate_id=cand.id) }}" style="margin:0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="stage" value="rejected">
+                    <button class="rc-btn rc-btn-bad rc-btn-sm" type="submit"><i class="fas fa-ban"></i> ไม่ผ่าน</button>
+                </form>
+                <form method="post" action="{{ url_for('recruit_bp.move_stage', candidate_id=cand.id) }}" style="margin:0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="stage" value="{{ 'offer' if cand.stage == 'interview' else ('interview' if cand.stage == 'shortlisted' else 'shortlisted') }}">
+                    <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit"><i class="fas fa-user-check"></i> {{ 'เสนอจ้าง' if cand.stage == 'interview' else 'คัดเลือก' }}</button>
+                </form>
+            </div>
+            {% endif %}
+        </article>
+    </aside>
+</section>
+
+<section class="rc-grid" style="margin-top:12px">
+    <article class="rc-card">
+        <h2 class="rc-section-title">ข้อเสนอจ้าง</h2>
+        <p class="rc-note">กรอบ {{ rc_money(salary_low) }} – {{ rc_money(salary_high) }} · ปัจจุบัน {{ rc_money(cand.current_salary) }} · คาดหวัง {{ rc_money(cand.expected_salary) }} · {{ cand.offer_status or 'ยังไม่ส่ง' }}</p>
+        {% if cand.offer_ref %}<p><b>{{ cand.offer_ref }}</b> {% if cand.offer_approved_on %}อนุมัติ {{ cand.offer_approved_on.strftime('%d %b %Y') }}{% endif %}</p>{% endif %}
+        {% if cand.offer_reason %}<p class="rc-note">เหตุผลนอกกรอบ: {{ cand.offer_reason }}</p>{% endif %}
+        {% if rc_is_recruiter %}
+        <form method="post" action="{{ url_for('recruit_bp.offer_submit', candidate_id=cand.id) }}" class="rc-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="rc-two">
+                <label>เงินเดือนที่เสนอ<input class="rc-input" type="number" name="offer_salary" value="{{ cand.offer_salary or cand.expected_salary or '' }}" required></label>
+                <label>เหตุผลถ้าอยู่นอกกรอบ<input class="rc-input" name="offer_reason" value="{{ cand.offer_reason or '' }}"></label>
+            </div>
+            <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit">ส่งให้เจ้าของระบบ</button>
+        </form>
+        {% endif %}
+        {% if rc_is_owner and cand.offer_status == 'pending_owner' %}
+        <form method="post" action="{{ url_for('recruit_bp.offer_approve', candidate_id=cand.id) }}" style="margin-top:8px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="rc-btn rc-btn-primary" type="submit">อนุมัติและออกเลขที่หนังสือ</button>
+        </form>
+        {% endif %}
+        {% if cand.offer_status == 'approved' %}
+        <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.offer_letter', candidate_id=cand.id) }}">เปิดหนังสือเสนอจ้าง</a>
+        {% endif %}
+    </article>
+    <article class="rc-card">
+        <h2 class="rc-section-title">Talent Pool</h2>
+        {% if rc_is_recruiter %}
+        <form method="post" action="{{ url_for('recruit_bp.save_pool', candidate_id=cand.id) }}" class="rc-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label>แท็กทักษะ<input class="rc-input" name="pool_tags" value="{{ cand.pool_tags or cand.skills or '' }}" placeholder="ไฟฟ้า, คลัง"></label>
+            <div class="rc-two">
+                <label>ติดต่อได้อีกครั้ง<input class="rc-input" type="date" name="pool_ready_on" value="{{ cand.pool_ready_on.isoformat() if cand.pool_ready_on else '' }}"></label>
+                <label>เหตุผลที่ยังไม่รับรอบนี้<input class="rc-input" name="pool_reason" value="{{ cand.pool_reason or '' }}"></label>
+            </div>
+            <button class="rc-btn rc-btn-ghost rc-btn-sm" type="submit">เก็บเข้า Talent Pool</button>
+        </form>
+        {% else %}
+        <p class="rc-note">{{ cand.pool_tags or 'ยังไม่ได้ติดแท็ก' }}</p>
+        {% endif %}
+        {% if cand.stage == 'hired' %}
+        <h2 class="rc-section-title">ส่งต่องานวันแรก</h2>
+        <p class="rc-note">แผนก {{ cand.requisition.department if cand.requisition else '—' }} · เริ่ม {{ cand.start_date.strftime('%d %b %Y') if cand.start_date else '—' }}</p>
+        {% if rc_is_recruiter %}
+        <form method="post" action="{{ url_for('recruit_bp.save_onboarding', candidate_id=cand.id) }}" class="rc-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="rc-two">
+                <label>วันเริ่มงาน<input class="rc-input" type="date" name="start_date" value="{{ cand.start_date.isoformat() if cand.start_date else '' }}"></label>
+                <label>ขนาดยูนิฟอร์ม
+                    <select class="rc-select" name="uniform_size">
+                        {% for size in ['S','M','L','XL','XXL'] %}
+                        <option {% if cand.uniform_size == size %}selected{% endif %}>{{ size }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>อบรมความปลอดภัย<input class="rc-input" name="training_note" value="{{ cand.training_note or 'Safety induction วันแรก' }}"></label>
+                <label>พี่เลี้ยง<input class="rc-input" name="buddy_name" value="{{ cand.buddy_name or '' }}"></label>
+            </div>
+            <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit">บันทึกการส่งต่อ</button>
+        </form>
+        {% endif %}
+        <div class="rc-actions" style="margin-top:8px;flex-wrap:wrap">
+            <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('uniform_bp.shop') }}">เปิดชุดยูนิฟอร์ม</a>
+            <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('lms_bp.catalog') }}">เปิดหลักสูตรอบรม</a>
+            {% if skill_emp %}
+            <a class="rc-btn rc-btn-primary rc-btn-sm" href="{{ url_for('skill_bp.person_view', emp_id=skill_emp.id) }}"><i class="fas fa-sitemap"></i> ดูผลใน Skill Matrix ({{ skill_emp.employee_code }})</a>
+            {% endif %}
+        </div>
+        {% if rc_is_recruiter %}
+        <form method="post" action="{{ url_for('recruit_bp.sync_candidate_to_skill_matrix', candidate_id=cand.id) }}" style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input class="rc-input" name="employee_code" value="{{ skill_emp.employee_code if skill_emp else cand.code }}" placeholder="รหัสพนักงาน" style="max-width:150px">
+            <button class="rc-btn rc-btn-ghost rc-btn-sm" type="submit"><i class="fas fa-wand-magic-sparkles"></i> {{ 'อัปเดตข้อมูลใน Skill Matrix' if skill_emp else 'ส่งเข้า Skill Matrix & สร้างใบประเมินจาก JD' }}</button>
+        </form>
+        {% endif %}
+        {% endif %}
+    </article>
+</section>
+
+{% if scorecards %}
+<section class="rc-card" style="margin-top:12px">
+    <h2 class="rc-section-title">ใบบันทึกคะแนน</h2>
+    {% for card in scorecards %}
+    <p class="rc-note"><b>{{ card.reviewer_name }}</b> · ฝีมือ {{ card.skill }} · ปลอดภัย {{ card.safety }} · แก้ปัญหา {{ card.problem }} · สื่อสาร {{ card.communication }} · นำทีม {{ card.leadership }} · {{ card.recommendation }} · {{ card.evidence or '' }}</p>
+    {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

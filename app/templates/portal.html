@@ -1,0 +1,713 @@
+{% extends "base.html" %}
+{% from "portal/_macros.html" import app_tile %}
+
+{% block title %}{{ _('app.title') }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/portal.css') }}">
+{% endblock %}
+
+{% block content %}
+<style>
+.pt-tide-wrap {
+    margin: 0 0 8px;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.pt-tide-banner {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 10px 12px;
+    border-radius: 14px;
+    background: var(--app-card, #fff);
+    border: 0.5px solid var(--app-border, rgba(60, 60, 67, 0.12));
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+    animation: ptSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        position: relative;
+    overflow: hidden;
+}
+
+.pt-tide-banner::before {
+    content: '';
+        position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    border-radius: 14px 0 0 14px;
+    background: #ef4444;
+}
+
+.pt-tide-banner.pt-tide--watch::before { background: #f59e0b; }
+.pt-tide-banner.pt-tide--warning::before { background: #f97316; }
+.pt-tide-banner.pt-tide--danger::before { background: #ef4444; }
+.pt-tide-banner.pt-tide--low-watch::before { background: #22c55e; }
+.pt-tide-banner.pt-tide--low-warning::before { background: #16a34a; }
+.pt-tide-banner.pt-tide--low-danger::before { background: #15803d; }
+
+@keyframes ptSlideIn {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.pt-tide-main {
+    flex: 1;
+    min-width: 0;
+        display: flex;
+        align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: inherit;
+}
+
+.pt-tide-main:active { opacity: 0.72; }
+
+.pt-tide-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    background: rgba(14, 165, 233, 0.12);
+    color: #0284c7;
+}
+
+.pt-tide--watch .pt-tide-icon { background: rgba(245, 158, 11, 0.12); color: #d97706; }
+.pt-tide--warning .pt-tide-icon { background: rgba(249, 115, 22, 0.12); color: #ea580c; }
+.pt-tide--danger .pt-tide-icon { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+.pt-tide--low-watch .pt-tide-icon { background: rgba(34, 197, 94, 0.12); color: #16a34a; }
+.pt-tide--low-warning .pt-tide-icon { background: rgba(22, 163, 74, 0.12); color: #15803d; }
+.pt-tide--low-danger .pt-tide-icon { background: rgba(21, 128, 61, 0.15); color: #166534; }
+
+.pt-tide-body { flex: 1; min-width: 0; }
+
+.pt-tide-row {
+        display: flex;
+        align-items: center;
+    gap: 6px;
+        flex-wrap: wrap;
+    line-height: 1.2;
+}
+
+.pt-tide-badge {
+    font-size: 0.62rem;
+        font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.06);
+    color: #475569;
+}
+
+.pt-tide--watch .pt-tide-badge { background: rgba(245, 158, 11, 0.15); color: #b45309; }
+.pt-tide--warning .pt-tide-badge { background: rgba(249, 115, 22, 0.15); color: #c2410c; }
+.pt-tide--danger .pt-tide-badge { background: rgba(239, 68, 68, 0.12); color: #b91c1c; }
+.pt-tide--low-watch .pt-tide-badge { background: rgba(34, 197, 94, 0.15); color: #15803d; }
+.pt-tide--low-warning .pt-tide-badge { background: rgba(22, 163, 74, 0.15); color: #166534; }
+.pt-tide--low-danger .pt-tide-badge { background: rgba(21, 128, 61, 0.18); color: #14532d; }
+
+.pt-tide-kind {
+    font-size: 0.78rem;
+        font-weight: 600;
+        color: #1e293b;
+    }
+
+.pt-tide-meta {
+    font-size: 0.72rem;
+    color: #64748b;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pt-tide-chevron {
+        flex-shrink: 0;
+    font-size: 0.65rem;
+    color: #cbd5e1;
+    margin-right: 2px;
+}
+
+.pt-tide-close {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #94a3b8;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    font-size: 0.75rem;
+    transition: background 0.15s, color 0.15s;
+}
+
+.pt-tide-close:hover {
+    background: rgba(0, 0, 0, 0.06);
+        color: #64748b;
+}
+
+body.dark-mode .pt-tide-banner {
+    background: #1c1c1e;
+    border-color: rgba(84, 84, 88, 0.45);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+body.dark-mode .pt-tide-kind { color: #f1f5f9; }
+body.dark-mode .pt-tide-meta { color: #94a3b8; }
+body.dark-mode .pt-tide-close { color: #636366; }
+body.dark-mode .pt-tide-close:hover { background: rgba(255, 255, 255, 0.08); color: #a1a1aa; }
+
+    @media (max-width: 640px) {
+    .pt-tide-wrap { margin-bottom: 8px; }
+    .pt-tide-banner { padding: 9px 8px 9px 11px; gap: 8px; border-radius: 12px; }
+    .pt-tide-icon { width: 32px; height: 32px; font-size: 0.85rem; border-radius: 9px; }
+    .pt-tide-kind { font-size: 0.76rem; }
+}
+</style>
+
+<div class="sa-portal">
+    <div class="pt-tide-wrap">
+        <div id="ptTideBanner" class="pt-tide-banner" role="alert" aria-live="polite">
+            <a href="{{ url_for('main.tide_page') }}" class="pt-tide-main" id="ptTideLink">
+                <div class="pt-tide-icon" aria-hidden="true"><i class="fas fa-water"></i></div>
+                <div class="pt-tide-body">
+                    <div class="pt-tide-row">
+                        <span class="pt-tide-badge" id="ptTideBadge"></span>
+                        <span class="pt-tide-kind" id="ptTideKind"></span>
+                    </div>
+                    <div class="pt-tide-meta" id="ptTideMeta"></div>
+                </div>
+                <i class="fas fa-chevron-right pt-tide-chevron" aria-hidden="true"></i>
+            </a>
+            <button type="button" class="pt-tide-close" id="ptTideClose" title="ปิดการแจ้งเตือน" aria-label="ปิด">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <section class="sa-hero-panel">
+        <div class="sa-hero-top">
+            <div class="sa-hero-copy">
+                <h1 class="sa-greeting" id="heroGreeting">{{ _('greet.choose_app') }}, <span class="sa-name">{{ current_user.name }}</span></h1>
+                <p class="sa-date" id="heroDate">{{ _('greet.choose_app') }}</p>
+            </div>
+            <div class="sa-header-actions">
+                <button type="button" class="sa-notif-btn notification-bell-native" aria-label="{{ _('nav.notifications') }}" title="{{ _('nav.notifications') }}">
+                    <i class="fas fa-bell"></i>
+                    <span class="sa-notif-badge notification-badge" style="display: none;">0</span>
+                </button>
+                <a href="{{ url_for('main.profile') }}" class="sa-avatar-link{% if current_user.employee_id == '0949' %} sa-aura-gold{% endif %}" title="{{ _('nav.profile') }}">
+                {% if current_user.profile_picture %}
+                <img loading="lazy" decoding="async" src="{{ url_for('static', filename=current_user.profile_picture) }}" alt="" class="sa-avatar-img"
+                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                <div class="sa-avatar" style="display:none">{{ current_user.name[0] | upper }}</div>
+                {% else %}
+                <div class="sa-avatar">{{ current_user.name[0] | upper }}</div>
+                {% endif %}
+                </a>
+            </div>
+        </div>
+        <div class="sa-search-wrap sa-search-wrap--hero">
+            <i class="fas fa-search sa-search-icon"></i>
+            <input type="search" id="portalSearch" class="sa-search" placeholder="{{ _('portal.search') }}" autocomplete="off">
+            <kbd class="sa-search-kbd" id="searchKbd">Ctrl K</kbd>
+            <button type="button" class="sa-search-clear" id="searchClear" onclick="clearSearch()" title="{{ _('common.clear') }}"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="sa-chips">
+            {% if current_user.department %}<span class="sa-chip">{{ current_user.department }}</span>{% endif %}
+            {% if current_user.job_title %}<span class="sa-chip">{{ current_user.job_title }}</span>{% endif %}
+            {% if current_user.office_location %}<span class="sa-chip">{{ current_user.office_location }}</span>{% endif %}
+        </div>
+    </section>
+
+    <section class="sa-spotlight sa-spotlight--compact" id="oilSpotlight" aria-label="{{ _('portal.featured') }}">
+        {% set oil_br = portal_brands.oil %}
+        {% set oil_ok = oil_status != 'maintenance' or current_user.is_superadmin or current_user.role == 'admin' %}
+        {{ app_tile('oil', branded_name(oil_br), branded_desc(oil_br), oil_br.icon, oil_br.color, url_for('main.entry_point'), oil_status, oil_ok, 'oil', 'sa-app-featured sa-app-featured--compact', '<i class="fas fa-fire"></i> ' + _('portal.featured'), oil_br.logo_url) }}
+    </section>
+
+    <section class="sa-quick" id="favSection">
+        <div class="sa-quick-head-row">
+            <p class="sa-quick-head"><i class="fas fa-star"></i> {{ _('portal.quick') }}</p>
+            <button type="button" class="sa-quick-show-all" id="favShowAllBtn" hidden>{{ _('portal.see_favs') }}</button>
+        </div>
+        <div class="sa-quick-scroll" id="favGrid"></div>
+        <p class="sa-quick-empty" id="favEmptyHint" hidden>{{ _('portal.fav_hint_star') }} <i class="fas fa-star"></i> {{ _('portal.fav_hint_tail') }}</p>
+    </section>
+
+    <div class="sa-launcher">
+        <div class="sa-launcher-head">
+            <div class="sa-cats" id="saCats">
+                <button type="button" class="sa-cat-btn active" data-cat="all">{{ _('portal.cat.all') }}</button>
+                <button type="button" class="sa-cat-btn sa-cat-btn-fav" data-cat="favorites"><i class="fas fa-star"></i> {{ _('portal.cat.favorites') }}</button>
+                <button type="button" class="sa-cat-btn" data-cat="environment">{{ _('portal.cat.environment') }}</button>
+                <button type="button" class="sa-cat-btn" data-cat="kaizen">{{ branded_name(portal_brands.get('kaizen') or {'id': 'kaizen', 'name': kz_app_name}) }}</button>
+                <button type="button" class="sa-cat-btn" data-cat="oil">{{ _('portal.cat.oil') }}</button>
+                <button type="button" class="sa-cat-btn" data-cat="car">{{ _('portal.cat.car') }}</button>
+                <button type="button" class="sa-cat-btn" data-cat="lms">{{ _('portal.cat.lms') }}</button>
+                <button type="button" class="sa-cat-btn" data-cat="people">บุคคล</button>
+                <button type="button" class="sa-cat-btn" data-cat="ai">{{ _('portal.cat.ai') }}</button>
+            </div>
+        </div>
+        <div class="sa-grid" id="appGrid">
+        {% set tide_br = portal_brands.tide %}
+        {{ app_tile('tide', branded_name(tide_br), branded_desc(tide_br), tide_br.icon, tide_br.color, url_for('main.tide_page'), 'normal', true, 'environment', '', '', tide_br.logo_url) }}
+
+        {% set kz_br = portal_brands.kaizen %}
+        {% set kz_ok = kaizen_status != 'maintenance' or current_user.has_kaizen_access %}
+        {{ app_tile('kaizen', branded_name(kz_br), branded_desc(kz_br), kz_br.icon, kz_br.color, url_for('kaizen_bp.kaizen_home'), kaizen_status, kz_ok, 'kaizen', kz_br.portal_extra_class, '', kz_br.logo_url) }}
+
+        {% set oil_sales_br = portal_brands.oil_sales %}
+        {% set sales_ok = oil_sales_status != 'maintenance' or current_user.is_superadmin or current_user.role == 'admin' %}
+        {{ app_tile('oil_sales', branded_name(oil_sales_br), branded_desc(oil_sales_br), oil_sales_br.icon, oil_sales_br.color, url_for('oil_sales_bp.shop'), oil_sales_status, sales_ok, 'oil', '', '', oil_sales_br.logo_url) }}
+
+        {% set uf_br = portal_brands.get('uniform') %}
+        {% if uf_br %}
+        {% set uf_ok = (uniform_status|default('normal')) != 'maintenance' or (current_user.has_uniform_access|default(false)) %}
+        {{ app_tile('uniform', branded_name(uf_br), branded_desc(uf_br), uf_br.icon, uf_br.color, url_for('uniform_bp.shop'), uniform_status|default('normal'), uf_ok, 'oil', '', '', uf_br.logo_url) }}
+        {% endif %}
+
+        {% set car_br = portal_brands.car %}
+        {% set car_ok = car_status != 'maintenance' or current_user.is_superadmin or current_user.role == 'admin' %}
+        {{ app_tile('car', branded_name(car_br), branded_desc(car_br), car_br.icon, car_br.color, url_for('car_bp.calendar'), car_status, car_ok, 'car', '', '', car_br.logo_url) }}
+
+        {% set lms_br = portal_brands.lms %}
+        {% set lms_ok = lms_status != 'maintenance' or current_user.has_lms_access %}
+        {{ app_tile('lms', branded_name(lms_br), branded_desc(lms_br), lms_br.icon, lms_br.color, url_for('lms_bp.catalog'), lms_status, lms_ok, 'lms', '', '', lms_br.logo_url) }}
+
+        {% set sk_br = portal_brands.get('skill') %}
+        {% if sk_br %}
+        {% set sk_ok = (skill_status|default('normal')) != 'maintenance' or (current_user.has_skill_access|default(false)) %}
+        {{ app_tile('skill', branded_name(sk_br), branded_desc(sk_br), sk_br.icon, sk_br.color, url_for('skill_bp.home'), skill_status|default('normal'), sk_ok, 'lms', '', '', sk_br.logo_url) }}
+        {% endif %}
+
+        {% set rc_br = portal_brands.get('recruit') %}
+        {% if rc_br %}
+        {% set rc_ok = (recruit_status|default('normal')) != 'maintenance' or (current_user.has_recruit_access|default(false)) %}
+        {{ app_tile('recruit', branded_name(rc_br), branded_desc(rc_br), rc_br.icon, rc_br.color, url_for('recruit_bp.home'), recruit_status|default('normal'), rc_ok, 'people', '', '', rc_br.logo_url) }}
+        {% endif %}
+
+        {% set ai_br = portal_brands.ai %}
+        {{ app_tile('ai', branded_name(ai_br), branded_desc(ai_br), ai_br.icon, ai_br.color, url_for('ai_bp.chat_page'), 'normal', true, 'ai', '', '', ai_br.logo_url) }}
+
+        {% if current_user.has_admin_access %}
+        <a href="{{ url_for('admin.dashboard') }}" class="sa-app" data-cat="admin" data-fav-id="admin" data-fav-name="{{ _('portal.admin_name') }}" data-fav-icon="fas fa-shield-halved" data-fav-color="#64748b" data-fav-url="{{ url_for('admin.dashboard') }}">
+            <button type="button" class="sa-fav-btn" data-fav-toggle title="{{ _('portal.fav_toggle') }}" aria-label="{{ _('portal.fav_toggle') }}" aria-pressed="false"><i class="far fa-star"></i></button>
+            <div class="sa-app-icon" style="--app-color:#64748b"><i class="fas fa-shield-halved"></i></div>
+            <div class="sa-app-body">
+                <span class="sa-app-name">{{ _('portal.admin_name') }}</span>
+                <span class="sa-app-desc">{{ _('portal.admin_desc') }}</span>
+            </div>
+            <span class="sa-tag sa-tag-on"><i class="fas fa-circle"></i> {{ _('portal.admin_tag') }}</span>
+        </a>
+        {% endif %}
+
+        <div class="sa-empty" id="searchEmpty" style="display:none">
+            <i class="fas fa-search"></i>
+            <p>{{ _('portal.search_empty') }} "<strong id="searchEmptyTerm"></strong>"</p>
+        </div>
+        <div class="sa-empty" id="favFilterEmpty" style="display:none">
+            <i class="far fa-star"></i>
+            <p>{{ _('portal.fav_filter_empty') }}<br>{{ _('portal.fav_filter_hint') }}</p>
+        </div>
+        </div>
+    </div>
+
+    <p class="sa-foot">HR Service Center · Super App</p>
+</div>
+
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function() {
+    var h = new Date().getHours();
+    var greeting, emoji;
+    if (h >= 5 && h < 12)       { greeting = t('greet.morning', 'สวัสดี'); emoji = '☀️'; }
+    else if (h >= 12 && h < 17) { greeting = t('greet.afternoon', 'สวัสดี'); emoji = '🌤️'; }
+    else if (h >= 17 && h < 20) { greeting = t('greet.evening', 'สวัสดี'); emoji = '🌅'; }
+    else                        { greeting = t('greet.night', 'สวัสดี'); emoji = '🌙'; }
+    var el = document.getElementById('heroGreeting');
+    if (el) el.innerHTML = emoji + ' ' + greeting + ', <span class="sa-name">{{ current_user.name }}</span>';
+    var now = new Date();
+    var dateEl = document.getElementById('heroDate');
+    if (dateEl) {
+        var dayName = t('day.' + now.getDay(), '');
+        var monthName = t('month.' + (now.getMonth() + 1), '');
+        var year = (window.APP_LANG === 'en') ? now.getFullYear() : (now.getFullYear() + 543);
+        if (window.APP_LANG === 'en') {
+            dateEl.textContent = dayName + ', ' + now.getDate() + ' ' + monthName + ' ' + year;
+        } else {
+            dateEl.textContent = t('date.prefix', 'วัน') + dayName + t('date.on', 'ที่') + ' ' + now.getDate() + ' ' + monthName + ' ' + year;
+        }
+    }
+})();
+
+var FAV_API = '{{ url_for("main.get_favorites") }}';
+var _favCache = [];
+var _activeCat = 'all';
+var _favBusy = false;
+
+function getCSRF() {
+    var el = document.querySelector('meta[name="csrf-token"]');
+    return el ? el.getAttribute('content') : '';
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function favIds() {
+    return _favCache.map(function (f) { return f.id; });
+}
+
+function isFavorited(id) {
+    return favIds().indexOf(id) >= 0;
+}
+
+function cardPayload(card) {
+    return {
+        id: card.dataset.favId,
+        name: card.dataset.favName || '',
+        icon: card.dataset.favIcon || 'fas fa-th',
+        color: card.dataset.favColor || '#64748b',
+        url: card.dataset.favUrl || '',
+        logo: card.dataset.favLogo || ''
+    };
+}
+
+function setFavButtonState(btn, active) {
+    if (!btn) return;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    var icon = btn.querySelector('i');
+    if (icon) icon.className = active ? 'fas fa-star' : 'far fa-star';
+}
+
+function syncFavButtons() {
+    document.querySelectorAll('[data-fav-id]').forEach(function (card) {
+        setFavButtonState(card.querySelector('.sa-fav-btn'), isFavorited(card.dataset.favId));
+    });
+}
+
+async function loadFavs() {
+    try {
+        var resp = await fetch(FAV_API, { credentials: 'same-origin' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        var data = await resp.json();
+        _favCache = Array.isArray(data) ? data : [];
+    } catch (e) {
+        _favCache = [];
+    }
+    syncFavButtons();
+    return _favCache;
+}
+
+async function toggleFav(btn) {
+    if (_favBusy) return;
+    var card = btn.closest('[data-fav-id]');
+    if (!card) return;
+    var payload = cardPayload(card);
+    if (!payload.id || !payload.url) return;
+
+    var idx = favIds().indexOf(payload.id);
+    var removing = idx >= 0;
+    _favBusy = true;
+    btn.disabled = true;
+
+    try {
+        if (removing) {
+            var delResp = await fetch(FAV_API + '/' + encodeURIComponent(payload.id), {
+                method: 'DELETE',
+                headers: { 'X-CSRFToken': getCSRF() },
+                credentials: 'same-origin'
+            });
+            var delData = await delResp.json().catch(function () { return {}; });
+            if (!delResp.ok || delData.success === false) throw new Error((delData && delData.message) || 'ลบไม่สำเร็จ');
+            _favCache.splice(idx, 1);
+        } else {
+            var addResp = await fetch(FAV_API, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRF()
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify(payload)
+            });
+            var addData = await addResp.json().catch(function () { return {}; });
+            if (!addResp.ok || addData.success === false) throw new Error((addData && addData.message) || 'บันทึกไม่สำเร็จ');
+            _favCache.push(payload);
+        }
+        syncFavButtons();
+        renderFavs();
+        applyFilters();
+    } catch (err) {
+        alert(err.message || 'ไม่สามารถจัดการรายการโปรดได้');
+        await loadFavs();
+        renderFavs();
+        applyFilters();
+    } finally {
+        _favBusy = false;
+        btn.disabled = false;
+    }
+}
+
+async function removeFav(id) {
+    if (_favBusy) return;
+    _favBusy = true;
+    try {
+        var resp = await fetch(FAV_API + '/' + encodeURIComponent(id), {
+            method: 'DELETE',
+            headers: { 'X-CSRFToken': getCSRF() },
+            credentials: 'same-origin'
+        });
+        var data = await resp.json().catch(function () { return {}; });
+        if (!resp.ok || data.success === false) throw new Error((data && data.message) || 'ลบไม่สำเร็จ');
+        _favCache = _favCache.filter(function (f) { return f.id !== id; });
+        syncFavButtons();
+        renderFavs();
+        applyFilters();
+    } catch (err) {
+        alert(err.message || 'ลบรายการโปรดไม่สำเร็จ');
+        await loadFavs();
+        renderFavs();
+        applyFilters();
+    } finally {
+        _favBusy = false;
+    }
+}
+
+function renderFavs() {
+    var section = document.getElementById('favSection');
+    var grid = document.getElementById('favGrid');
+    var emptyHint = document.getElementById('favEmptyHint');
+    var showAllBtn = document.getElementById('favShowAllBtn');
+    if (!section || !grid) return;
+
+    if (_activeCat === 'favorites') {
+        section.style.display = 'none';
+        if (showAllBtn) showAllBtn.hidden = true;
+        return;
+    }
+
+    section.style.display = '';
+    grid.innerHTML = '';
+
+    if (!_favCache.length) {
+        if (emptyHint) emptyHint.hidden = false;
+        if (showAllBtn) showAllBtn.hidden = true;
+        return;
+    }
+
+    if (emptyHint) emptyHint.hidden = true;
+    if (showAllBtn) showAllBtn.hidden = false;
+
+    _favCache.forEach(function (f) {
+        var a = document.createElement('a');
+        a.href = f.url || '#';
+        a.className = 'sa-quick-item';
+        a.style.setProperty('--app-color', f.color || '#64748b');
+        if (f.id) a.dataset.favId = f.id;
+        var iconHtml = f.logo
+            ? '<div class="sa-quick-icon sa-quick-icon--logo"><img loading="lazy" decoding="async" src="' + escapeHtml(f.logo) + '" alt=""></div>'
+            : '<div class="sa-quick-icon"><i class="' + escapeHtml(f.icon || 'fas fa-th') + '"></i></div>';
+        a.innerHTML = '<button type="button" class="sa-quick-remove" data-fav-remove="' + escapeHtml(f.id) + '" aria-label="ลบออกจากรายการโปรด"><i class="fas fa-times"></i></button>'
+            + iconHtml
+            + '<span class="sa-quick-label">' + escapeHtml(f.name || f.id) + '</span>';
+        grid.appendChild(a);
+    });
+}
+
+function applyFilters() {
+    var q = (document.getElementById('portalSearch').value || '').trim().toLowerCase();
+    var favSet = favIds();
+    var hasVisible = false;
+    var favOnly = _activeCat === 'favorites';
+
+    document.querySelectorAll('#appGrid .sa-app, #oilSpotlight .sa-app').forEach(function (app) {
+        var name = (app.dataset.favName || app.textContent || '').toLowerCase();
+        var descEl = app.querySelector('.sa-app-desc');
+        var desc = descEl ? descEl.textContent : '';
+        var cat = app.dataset.cat || '';
+        var favId = app.dataset.favId || '';
+        var matchSearch = !q || name.indexOf(q) >= 0 || desc.toLowerCase().indexOf(q) >= 0;
+        var matchCat = !favOnly && (_activeCat === 'all' || cat === _activeCat);
+        var matchFav = favOnly && favSet.indexOf(favId) >= 0;
+        var show = matchSearch && (matchCat || matchFav);
+        app.style.display = show ? '' : 'none';
+        if (show) hasVisible = true;
+    });
+
+    var favSec = document.getElementById('favSection');
+    if (favSec && !favOnly) {
+        favSec.style.display = (q || (_activeCat !== 'all' && _activeCat !== 'favorites')) ? 'none' : '';
+    }
+
+    var spotlight = document.getElementById('oilSpotlight');
+    if (spotlight) {
+        if (favOnly) {
+            var oilCard = spotlight.querySelector('.sa-app');
+            var oilVisible = oilCard && oilCard.style.display !== 'none';
+            spotlight.style.display = oilVisible ? '' : 'none';
+        } else {
+            var oilName = t('app.oil.name', 'สแกนรับน้ำมันพืช');
+            var oilDesc = t('app.oil.desc', 'เบิกสวัสดิการ 3 ขวด/เดือน');
+            var matchOilSearch = !q || oilName.toLowerCase().indexOf(q) >= 0 || oilDesc.toLowerCase().indexOf(q) >= 0 || 'สแกน'.indexOf(q) >= 0 || 'น้ำมัน'.indexOf(q) >= 0;
+            var matchOilCat = _activeCat === 'all' || _activeCat === 'oil';
+            spotlight.style.display = (matchOilSearch && matchOilCat) ? '' : 'none';
+        }
+    }
+
+    var empty = document.getElementById('searchEmpty');
+    var favEmpty = document.getElementById('favFilterEmpty');
+    if (empty) {
+        empty.style.display = (q && !favOnly && !hasVisible) ? '' : 'none';
+        if (q) document.getElementById('searchEmptyTerm').textContent = q;
+    }
+    if (favEmpty) {
+        favEmpty.style.display = (favOnly && !hasVisible) ? '' : 'none';
+    }
+
+    renderFavs();
+}
+
+window.clearSearch = function() {
+    var input = document.getElementById('portalSearch');
+    input.value = '';
+    document.getElementById('searchClear').style.display = 'none';
+    document.getElementById('searchKbd').style.display = '';
+    applyFilters();
+    input.focus();
+};
+
+(function() {
+    var searchInput = document.getElementById('portalSearch');
+    var searchClear = document.getElementById('searchClear');
+    var searchKbd = document.getElementById('searchKbd');
+    if (searchKbd && /Mac/i.test(navigator.platform)) searchKbd.textContent = '⌘ K';
+
+    searchInput.addEventListener('input', function() {
+        var q = this.value.trim();
+        searchClear.style.display = q ? 'flex' : 'none';
+        if (searchKbd) searchKbd.style.display = q ? 'none' : '';
+        applyFilters();
+    });
+
+    document.addEventListener('keydown', function(e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+            e.preventDefault();
+            searchInput.focus();
+            searchInput.select();
+        }
+        if (e.key === 'Escape' && document.activeElement === searchInput) {
+            clearSearch();
+            searchInput.blur();
+        }
+    });
+
+    document.querySelectorAll('.sa-cat-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.sa-cat-btn').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            _activeCat = btn.dataset.cat || 'all';
+            applyFilters();
+        });
+    });
+
+    document.addEventListener('click', function(e) {
+        var favBtn = e.target.closest('[data-fav-toggle]');
+        if (favBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleFav(favBtn);
+            return;
+        }
+        var removeBtn = e.target.closest('[data-fav-remove]');
+        if (removeBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            removeFav(removeBtn.getAttribute('data-fav-remove'));
+            return;
+        }
+    });
+
+    var favShowAllBtn = document.getElementById('favShowAllBtn');
+    if (favShowAllBtn) {
+        favShowAllBtn.addEventListener('click', function() {
+            var favTab = document.querySelector('.sa-cat-btn[data-cat="favorites"]');
+            if (favTab) favTab.click();
+        });
+    }
+})();
+
+(async function() {
+    await loadFavs();
+    renderFavs();
+    applyFilters();
+})();
+
+(async function() {
+    try {
+        let thrH = 3.0, thrL = 0.5, alertEnabled = true, alertLowEnabled = true;
+        try {
+            const res = await fetch('{{ url_for("main.api_tide_settings") }}');
+            if (res.ok) {
+                const cfg = await res.json();
+                if (!cfg.portal_alert_enabled) return;
+                if (cfg.alert_high_threshold != null) thrH = cfg.alert_high_threshold;
+                if (cfg.alert_low_threshold != null) thrL = cfg.alert_low_threshold;
+                alertEnabled = cfg.alert_enabled !== false;
+                alertLowEnabled = cfg.alert_low_enabled !== false;
+            }
+        } catch (e) {}
+
+        const station = TideEngine.getStation(TideEngine.PRIMARY_STATION_KEY);
+        const alert = TideEngine.findNextAlert(station, {
+            hoursAhead: 48, bannerHours: 24,
+            highThreshold: thrH, lowThreshold: thrL,
+            alertHigh: alertEnabled, alertLow: alertLowEnabled
+        });
+
+        const b = document.getElementById('ptTideBanner');
+        if (!b || !alert || !alert.withinBannerWindow) return;
+
+        const timeStr = TideEngine.formatTime(alert.time);
+        const levelLabels = { danger: 'อันตราย', warning: 'คำเตือน', watch: 'เฝ้าระวัง' };
+        const kindLabels = { high: 'น้ำขึ้นสูงสุด', low: 'น้ำลงต่ำสุด' };
+
+        let levelKey;
+        if (alert.kind === 'high') {
+            levelKey = alert.level;
+        } else {
+            levelKey = 'low-' + alert.level.replace('low-', '');
+        }
+
+        document.getElementById('ptTideBadge').textContent = levelLabels[alert.kind === 'high' ? alert.level : alert.level.replace('low-', '')] || 'แจ้งเตือน';
+        document.getElementById('ptTideKind').textContent = kindLabels[alert.kind] || '';
+        document.getElementById('ptTideMeta').textContent =
+            station.shortName + ' · ' + timeStr + ' · ' + alert.height.toFixed(2) + ' ม.';
+
+        b.className = 'pt-tide-banner pt-tide--' + levelKey;
+        b.style.display = 'flex';
+
+        document.getElementById('ptTideClose').addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            b.style.display = 'none';
+        });
+    } catch (e) {}
+})();
+</script>
+{% endblock %}

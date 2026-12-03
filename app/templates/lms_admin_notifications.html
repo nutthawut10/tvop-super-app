@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการการแจ้งเตือน LMS{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-bell"></i>จัดการการแจ้งเตือน</h1>
+                <p class="lms-page-subtitle">สร้าง ดูแล และส่งการแจ้งเตือนถึงผู้ใช้ในระบบ LMS</p>
+            </div>
+            <div class="lms-page-actions">
+                <button class="lms-btn-primary" data-bs-toggle="modal" data-bs-target="#createNotifModal">
+                    <i class="fas fa-plus"></i>สร้างการแจ้งเตือน
+                </button>
+            </div>
+        </div>
+
+        <!-- Notifications List -->
+        <div class="row g-3">
+            {% for notif in notifications %}
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4 {{ 'opacity-50' if not notif.is_active }}">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-start gap-3">
+                            <div class="notif-icon-box flex-shrink-0"
+                                style="width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:{{ notif.color }}15;color:{{ notif.color }};font-size:1.2rem;">
+                                <i class="{{ notif.icon }}"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <h6 class="fw-bold mb-1">{{ notif.title }}</h6>
+                                        <p class="text-muted mb-2 small">{{ notif.message }}</p>
+                                        <div class="d-flex gap-2 flex-wrap">
+                                            <span class="badge rounded-pill"
+                                                style="background:{{ notif.color }}20;color:{{ notif.color }}">
+                                                {{ notif.type }}
+                                            </span>
+                                            <span class="badge bg-light text-dark border">
+                                                <i class="fas fa-bullseye me-1"></i>
+                                                {% if notif.target == 'all' %}ทุกคน
+                                                {% elif notif.target == 'admin' %}Admin
+                                                {% elif notif.target == 'superadmin' %}Super Admin
+                                                {% elif notif.target == 'user' %}User
+                                                {% endif %}
+                                            </span>
+                                            {% if notif.action_url %}
+                                            <span class="badge bg-light text-primary border">
+                                                <i class="fas fa-link me-1"></i>มีลิงก์
+                                            </span>
+                                            {% endif %}
+                                            <span
+                                                class="badge {{ 'bg-success' if notif.is_active else 'bg-secondary' }} rounded-pill">
+                                                {{ 'เปิดใช้งาน' if notif.is_active else 'ปิดอยู่' }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex gap-1 flex-shrink-0">
+                                        <small class="text-muted me-2 pt-1">
+                                            {{ notif.created_at.strftime('%d/%m/%Y %H:%M') if notif.created_at else ''
+                                            }}
+                                        </small>
+                                        <form method="POST" class="d-inline">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="action" value="toggle">
+                                            <input type="hidden" name="notif_id" value="{{ notif.id }}">
+                                            <button type="submit" class="btn btn-sm btn-light rounded-circle"
+                                                style="width:32px;height:32px;"
+                                                title="{{ 'ปิด' if notif.is_active else 'เปิด' }}"
+                                                aria-label="{{ 'ปิดการแจ้งเตือน' if notif.is_active else 'เปิดการแจ้งเตือน' }}">
+                                                <i
+                                                    class="fas {{ 'fa-toggle-on text-success' if notif.is_active else 'fa-toggle-off text-muted' }}"></i>
+                                            </button>
+                                        </form>
+                                        <form method="POST" class="d-inline"
+                                            data-lms-confirm="ต้องการลบการแจ้งเตือนนี้หรือไม่?"
+                                            data-lms-confirm-title="ลบการแจ้งเตือน"
+                                            data-lms-confirm-danger>
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="notif_id" value="{{ notif.id }}">
+                                            <button type="submit" class="btn btn-sm btn-light rounded-circle"
+                                                style="width:32px;height:32px;" title="ลบ" aria-label="ลบการแจ้งเตือน">
+                                                <i class="fas fa-trash-alt text-danger"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            {% if not notifications %}
+            <div class="col-12 text-center py-5">
+                <i class="fas fa-bell-slash fa-3x text-muted mb-3 d-block" style="opacity:0.3;"></i>
+                <h5 class="text-muted">ยังไม่มีการแจ้งเตือน</h5>
+                <p class="text-muted">กดปุ่ม "สร้างการแจ้งเตือน" เพื่อเริ่มต้น</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Create Notification Modal -->
+<div class="modal fade" id="createNotifModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header text-white border-0 px-4 py-3"
+                style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
+                <h5 class="modal-title fw-bold text-white"><i class="fas fa-bell me-2"></i>สร้างการแจ้งเตือนใหม่</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="create">
+                <div class="modal-body p-4 bg-light">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">หัวข้อ <span
+                                    class="text-danger">*</span></label>
+                            <input type="text" name="title" class="form-control rounded-3"
+                                placeholder="เช่น หลักสูตรใหม่เปิดแล้ว!" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small text-muted">ข้อความ <span
+                                    class="text-danger">*</span></label>
+                            <textarea name="message" class="form-control rounded-3" rows="3"
+                                placeholder="รายละเอียดการแจ้งเตือน..." required></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">ประเภท</label>
+                            <select name="type" class="form-select rounded-3">
+                                <option value="info">ℹ️ ข้อมูลทั่วไป</option>
+                                <option value="success">✅ สำเร็จ</option>
+                                <option value="warning">⚠️ แจ้งเตือน</option>
+                                <option value="course">📚 หลักสูตร</option>
+                                <option value="badge">🏅 รางวัล</option>
+                                <option value="system">⚙️ ระบบ</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">กลุ่มเป้าหมาย</label>
+                            <select name="target" class="form-select rounded-3">
+                                <option value="all">👥 ทุกคน</option>
+                                <option value="user">👤 User ทั่วไป</option>
+                                <option value="admin">🔧 Admin</option>
+                                <option value="superadmin">🛡️ Super Admin</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold small text-muted">สี</label>
+                            <input type="color" name="color" class="form-control form-control-color w-100 rounded-3"
+                                value="#6366f1">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">ไอคอน (FontAwesome)</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-icons"></i></span>
+                                <input type="text" name="icon" class="form-control rounded-end-3" value="fas fa-bell"
+                                    placeholder="fas fa-bell">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small text-muted">ลิงก์ (ไม่บังคับ)</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-link"></i></span>
+                                <input type="text" name="action_url" class="form-control rounded-end-3"
+                                    placeholder="/lms/...">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 py-3 bg-white">
+                    <button type="button" class="lms-btn-outline rounded-pill px-4"
+                        data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="lms-btn-primary rounded-pill px-4">
+                        <i class="fas fa-paper-plane me-2"></i>ส่งการแจ้งเตือน
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    body.dark-mode .card {
+        background: #16213e !important;
+    }
+
+    body.dark-mode h6 {
+        color: #e0e0f0 !important;
+    }
+</style>
+<script>
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log LMS — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-history me-2"></i>Audit Log LMS</h1>
+                <p class="lms-page-subtitle">บันทึกการกระทำที่ขึ้นต้นด้วย <code>lms.</code></p>
+            </div>
+            <div class="lms-page-actions">
+                <a href="{{ url_for('lms_bp.admin_lms_audit_log', q=filters.q or none, days=filters.days or none, export='csv') }}" class="lms-btn-primary">
+                    <i class="fas fa-file-csv"></i>ส่งออก CSV
+                </a>
+            </div>
+        </div>
+
+        <div class="lms-card mb-4 lms-animate-in">
+            <div class="lms-card-body" style="padding: 16px 24px;">
+                <form method="GET" action="{{ url_for('lms_bp.admin_lms_audit_log') }}" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold mb-1">ค้นหา</label>
+                        <input type="text" name="q" value="{{ filters.q or '' }}" class="form-control lms-form-control" placeholder="action / รายละเอียด / เป้าหมาย">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">ช่วงเวลา</label>
+                        <select name="days" class="form-select lms-form-control">
+                            <option value="7" {% if filters.days == '7' %}selected{% endif %}>7 วัน</option>
+                            <option value="30" {% if filters.days == '30' %}selected{% endif %}>30 วัน</option>
+                            <option value="90" {% if filters.days == '90' %}selected{% endif %}>90 วัน</option>
+                            <option value="all" {% if filters.days == 'all' %}selected{% endif %}>ทั้งหมด</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="lms-btn-primary w-100" style="padding: 10px;">
+                            <i class="fas fa-filter"></i>กรอง
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="lms-card lms-animate-in">
+            <div class="lms-card-header">
+                <h2 class="lms-card-title">รายการ</h2>
+                <span class="badge rounded-pill bg-secondary">{{ total }} รายการ · หน้า {{ page }}/{{ total_pages }}</span>
+            </div>
+            <div class="lms-card-body p-0">
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th>เวลา</th>
+                                <th>การกระทำ</th>
+                                <th>ผู้ใช้</th>
+                                <th>เป้าหมาย</th>
+                                <th>รายละเอียด</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in logs %}
+                            <tr>
+                                <td class="text-nowrap small">{{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '—' }}</td>
+                                <td><code>{{ log.action }}</code></td>
+                                <td>
+                                    {% if log.user %}{{ log.user.name }}{% elif log.user_id %}ID {{ log.user_id }}{% else %}—{% endif %}
+                                </td>
+                                <td class="small">
+                                    {% if log.target_type %}{{ log.target_type }}{% endif %}
+                                    {% if log.target_id %} #{{ log.target_id }}{% endif %}
+                                </td>
+                                <td class="small">
+                                    {% if log.details %}
+                                    <div class="text-break font-monospace" style="max-width: 420px; max-height: 5rem; overflow: auto;">{{ log.details }}</div>
+                                    {% else %}—{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not logs %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-5">ไม่มีบันทึก LMS ตามตัวกรองนี้</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% if total_pages > 1 %}
+            <div class="lms-card-body d-flex justify-content-between align-items-center">
+                {% if page > 1 %}
+                <a class="lms-btn-ghost" href="{{ url_for('lms_bp.admin_lms_audit_log', q=filters.q or none, days=filters.days or none, page=page-1) }}">← ก่อนหน้า</a>
+                {% else %}<span></span>{% endif %}
+                <span class="small text-muted">หน้า {{ page }} / {{ total_pages }}</span>
+                {% if page < total_pages %}
+                <a class="lms-btn-ghost" href="{{ url_for('lms_bp.admin_lms_audit_log', q=filters.q or none, days=filters.days or none, page=page+1) }}">ถัดไป →</a>
+                {% else %}<span></span>{% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('profile.title') }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="pf-wrap">
+    <div class="pf-page-header">
+        <a href="{{ url_for('main.index') }}" class="pf-back" aria-label="{{ _('common.back_home') }}"><i class="fas fa-arrow-left"></i></a>
+        <div class="pf-page-copy">
+            <p class="pf-page-label">PROFILE</p>
+            <h1 class="pf-page-title">{{ _('profile.title') }}</h1>
+        </div>
+        <div class="pf-page-lang" aria-label="{{ _('profile.lang_title') }}">
+            {% include 'portal/_lang_switch.html' %}
+        </div>
+    </div>
+
+    <section class="pf-hero">
+        <div class="pf-hero-glow" aria-hidden="true"></div>
+        <div class="pf-hero-main">
+            <div class="pf-hero-id">
+            <div class="pf-avatar-wrap">
+                {% if current_user.profile_picture %}
+                <img src="{{ current_user.profile_picture|lms_media_url }}" alt="รูปโปรไฟล์ {{ current_user.name }}" class="pf-avatar-img" id="avatarPreview">
+                {% else %}
+                <div class="pf-avatar-letter" id="avatarLetter" aria-hidden="true">{{ (current_user.name or '?')[0]|upper }}</div>
+                {% endif %}
+                <label class="pf-avatar-edit" for="photoInput" title="{{ _('profile.change_photo') }}" aria-label="{{ _('profile.change_photo') }}">
+                    <i class="fas fa-camera"></i>
+                </label>
+            </div>
+            <div class="pf-hero-copy">
+                <h2 class="pf-name">{{ current_user.name }}</h2>
+                <div class="pf-thai-name-hero" id="thaiNameHero">
+                    {% if current_user.thai_name %}
+                    <span class="pf-thai-text">{{ current_user.thai_name }}</span>
+                    {% else %}
+                    <span class="pf-thai-placeholder">{{ _('profile.no_thai_name') }}</span>
+                    {% endif %}
+                    <button type="button" class="pf-thai-edit-btn" onclick="openThaiNameEdit()" title="{{ _('profile.edit_thai_name') }}" aria-label="{{ _('profile.edit_thai_name') }}"><i class="fas fa-pen"></i></button>
+                </div>
+                <div class="pf-chips">
+                    {% if current_user.employee_id %}<span class="pf-chip"><i class="fas fa-id-badge"></i> {{ current_user.employee_id }}</span>{% endif %}
+                    {% if current_user.department %}<span class="pf-chip"><i class="fas fa-building"></i> {{ current_user.department }}</span>{% endif %}
+                    {% if current_user.job_title %}<span class="pf-chip"><i class="fas fa-layer-group"></i> {{ current_user.job_title }}</span>{% endif %}
+                    <span class="pf-chip pf-chip-role">
+                        {% if current_user.is_superadmin %}Super Admin
+                        {% elif current_user.role == 'admin' %}Admin
+                        {% elif current_user.role == 'it' %}IT
+                        {% else %}User{% endif %}
+                    </span>
+                </div>
+                <div class="pf-photo-actions">
+                    <label for="photoInput" class="pf-btn-sm"><i class="fas fa-camera"></i> {% if current_user.profile_picture %}{{ _('profile.replace_photo') }}{% else %}{{ _('profile.upload_photo') }}{% endif %}</label>
+                    {% if current_user.profile_picture %}
+                    <form id="removePhotoForm" action="{{ url_for('main.remove_profile_photo') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="pf-btn-sm pf-btn-danger"><i class="fas fa-trash-alt"></i> {{ _('profile.remove_photo') }}</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            </div>
+            <div class="pf-hero-skill" id="heroSkill" aria-live="polite"></div>
+        </div>
+        <dl class="pf-facts">
+            <div><dt>{{ _('profile.email') }}</dt><dd>{{ current_user.email or '—' }}</dd></div>
+            <div><dt>{{ _('profile.office') }}</dt><dd>{{ current_user.office_location or '—' }}</dd></div>
+            <div><dt>{{ _('profile.org') }}</dt><dd>{{ current_user.org_unit_l3 or '—' }}</dd></div>
+            <div><dt>{{ _('profile.supervisor') }}</dt><dd>{{ (current_user.kaizen_supervisor.thai_name or current_user.kaizen_supervisor.name) if current_user.kaizen_supervisor else '—' }}</dd></div>
+            <div><dt>{{ _('profile.phone') }}</dt><dd>{{ current_user.car_booker_phone or '—' }}</dd></div>
+        </dl>
+    </section>
+
+    <form id="uploadForm" action="{{ url_for('main.upload_profile_photo') }}" method="POST" enctype="multipart/form-data" style="display:none;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="file" id="photoInput" name="photo" accept="image/png,image/jpeg,image/jpg,image/gif,image/webp" onchange="previewAndSubmit(this)">
+    </form>
+
+    <section class="pf-dash" id="pfDash">
+        <div class="pf-tabbar" role="tablist" aria-label="{{ _('profile.tabs') }}">
+            <button type="button" class="pf-tab is-on" role="tab" id="tab-overview" data-tab="overview" aria-selected="true" aria-controls="panel-overview"><i class="fas fa-border-all"></i><span>{{ _('profile.overview') }}</span></button>
+            <button type="button" class="pf-tab" role="tab" id="tab-oil" data-tab="oil" aria-selected="false" aria-controls="panel-oil"><i class="fas fa-oil-can"></i><span>{{ _('profile.oil') }}</span></button>
+            <button type="button" class="pf-tab" role="tab" id="tab-kaizen" data-tab="kaizen" aria-selected="false" aria-controls="panel-kaizen"><i class="fas fa-lightbulb"></i><span>Kaizen</span></button>
+            <button type="button" class="pf-tab" role="tab" id="tab-lms" data-tab="lms" aria-selected="false" aria-controls="panel-lms"><i class="fas fa-graduation-cap"></i><span>LMS</span></button>
+            <button type="button" class="pf-tab" role="tab" id="tab-skill" data-tab="skill" aria-selected="false" aria-controls="panel-skill"><i class="fas fa-chart-pie"></i><span>Skill</span></button>
+            <button type="button" class="pf-tab" role="tab" id="tab-car" data-tab="car" aria-selected="false" aria-controls="panel-car"><i class="fas fa-car"></i><span>{{ _('profile.car') }}</span></button>
+            <button type="button" class="pf-tab" role="tab" id="tab-sales" data-tab="sales" aria-selected="false" aria-controls="panel-sales"><i class="fas fa-shopping-bag"></i><span>{{ _('profile.sales') }}</span></button>
+            <button type="button" class="pf-tab" role="tab" id="tab-uniform" data-tab="uniform" aria-selected="false" aria-controls="panel-uniform"><i class="fas fa-shirt"></i><span>{{ _('profile.uniform') }}</span></button>
+        </div>
+
+        <div class="pf-panel is-on" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" data-panel="overview">
+            <div class="pf-kpi-row" id="kpiRow" aria-live="polite">
+                <div class="pf-kpi pf-kpi-skel"></div><div class="pf-kpi pf-kpi-skel"></div><div class="pf-kpi pf-kpi-skel"></div>
+                <div class="pf-kpi pf-kpi-skel"></div><div class="pf-kpi pf-kpi-skel"></div><div class="pf-kpi pf-kpi-skel"></div>
+            </div>
+            <div class="pf-ov">
+                <article class="pf-card">
+                    <div class="pf-card-head"><i class="fas fa-chart-bar"></i><span>{{ _('profile.mix') }}</span></div>
+                    <div class="pf-card-body" id="overviewMix"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+                </article>
+                <article class="pf-card">
+                    <div class="pf-card-head"><i class="fas fa-clock"></i><span>{{ _('profile.latest') }}</span></div>
+                    <div class="pf-card-body" id="overviewFeed"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+                </article>
+            </div>
+            <div class="pf-ov">
+                <article class="pf-card" id="badgesSection">
+                    <div class="pf-card-head"><i class="fas fa-trophy"></i><span>{{ _('profile.badges') }}</span></div>
+                    <div class="pf-badges-wrap" id="badgesContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+                </article>
+                <article class="pf-card" id="loginCard">
+                    <div class="pf-card-head"><i class="fas fa-fingerprint"></i><span>{{ _('profile.login_history') }}</span></div>
+                    <div id="loginContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+                </article>
+            </div>
+        </div>
+
+        <div class="pf-panel" id="panel-oil" role="tabpanel" aria-labelledby="tab-oil" data-panel="oil" hidden>
+            <article class="pf-card" id="oilCard">
+                <div class="pf-card-head"><i class="fas fa-oil-can"></i><span>{{ _('profile.oil_stats') }}</span><a href="{{ url_for('main.user_dashboard') }}">{{ _('profile.oil') }}</a></div>
+                <div class="pf-card-body" id="oilContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+            </article>
+        </div>
+        <div class="pf-panel" id="panel-kaizen" role="tabpanel" aria-labelledby="tab-kaizen" data-panel="kaizen" hidden>
+            <article class="pf-card" id="kaizenCard">
+                <div class="pf-card-head"><i class="fas fa-lightbulb"></i><span>{{ _('profile.kaizen') }}</span><a href="{{ url_for('kaizen_bp.kaizen_my') }}">{{ _('profile.kaizen') }}</a></div>
+                <div class="pf-card-body" id="kaizenContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+            </article>
+        </div>
+        <div class="pf-panel" id="panel-lms" role="tabpanel" aria-labelledby="tab-lms" data-panel="lms" hidden>
+            <article class="pf-card" id="coursesCard">
+                <div class="pf-card-head"><i class="fas fa-graduation-cap"></i><span>{{ _('profile.courses') }}</span><a href="{{ url_for('lms_bp.catalog') }}">LMS</a></div>
+                <div class="pf-card-body" id="coursesContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+            </article>
+        </div>
+        <div class="pf-panel" id="panel-skill" role="tabpanel" aria-labelledby="tab-skill" data-panel="skill" hidden>
+            <article class="pf-card" id="skillRadarCard">
+                <div class="pf-card-head"><i class="fas fa-chart-pie"></i><span>{{ _('profile.skill') }}</span><a href="{{ url_for('skill_bp.my_matrix') }}">Matrix</a></div>
+                <div class="pf-skill-split">
+                    <div id="skillGapContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+                    <div id="skillRadarContent"></div>
+                </div>
+            </article>
+        </div>
+        <div class="pf-panel" id="panel-car" role="tabpanel" aria-labelledby="tab-car" data-panel="car" hidden>
+            <article class="pf-card" id="carCard">
+                <div class="pf-card-head"><i class="fas fa-car"></i><span>{{ _('profile.car_history') }}</span><a href="{{ url_for('car_bp.my_bookings') }}">{{ _('profile.car') }}</a></div>
+                <div class="pf-card-body" id="carContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+            </article>
+        </div>
+        <div class="pf-panel" id="panel-sales" role="tabpanel" aria-labelledby="tab-sales" data-panel="sales" hidden>
+            <article class="pf-card" id="salesCard">
+                <div class="pf-card-head"><i class="fas fa-shopping-bag"></i><span>{{ _('profile.sales') }}</span><a href="{{ url_for('oil_sales_bp.shop') }}">{{ _('profile.sales') }}</a></div>
+                <div class="pf-card-body" id="salesContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+            </article>
+        </div>
+        <div class="pf-panel" id="panel-uniform" role="tabpanel" aria-labelledby="tab-uniform" data-panel="uniform" hidden>
+            <article class="pf-card" id="uniformCard">
+                <div class="pf-card-head"><i class="fas fa-shirt"></i><span>{{ _('profile.uniform') }}</span><a href="{{ url_for('uniform_bp.my_page') }}">{{ _('profile.uniform') }}</a></div>
+                <div class="pf-card-body" id="uniformContent"><div class="pf-loading"><i class="fas fa-circle-notch fa-spin"></i> {{ _('common.loading') }}</div></div>
+            </article>
+        </div>
+    </section>
+    {% if current_user.has_admin_access %}
+    <article class="pf-card pf-admin">
+        <div class="pf-card-head"><i class="fas fa-shield-alt"></i><span>{{ _('profile.permissions') }}</span></div>
+        <div class="pf-perm-grid">
+            {% set perms = [
+                (_('profile.perm.oil'), current_user.has_oil_access),
+                (_('profile.perm.car'), current_user.has_car_access),
+                (_('profile.perm.lms'), current_user.has_lms_access),
+                ('Kaizen', current_user.has_kaizen_access),
+                ('AI', current_user.has_ai_access),
+                ('Uniform', current_user.has_uniform_access),
+                ('Skill', current_user.has_skill_access),
+                ('Recruit', current_user.has_recruit_access),
+            ] %}
+            {% for label, on in perms %}
+            <div class="pf-perm {{ 'is-on' if on else '' }}"><i class="fas {{ 'fa-check' if on else 'fa-minus' }}"></i><span>{{ label }}</span></div>
+            {% endfor %}
+        </div>
+    </article>
+    {% endif %}
+    <p class="pf-note"><i class="fas fa-info-circle"></i> {{ _('profile.hr_note') }}</p>
+</div>
+
+<div class="pf-toast" id="pfToast" role="status" aria-live="polite"></div>
+
+<div class="pf-thai-modal-overlay" id="thaiNameModal" role="dialog" aria-modal="true" aria-labelledby="thaiNameModalTitle" onclick="if(event.target===this)closeThaiNameEdit()">
+    <div class="pf-thai-modal">
+        <div class="pf-thai-modal-head">
+            <h3 id="thaiNameModalTitle"><i class="fas fa-pen"></i> {{ _('profile.edit_thai_name') }}</h3>
+            <button type="button" class="pf-thai-edit-btn" onclick="closeThaiNameEdit()" aria-label="{{ _('common.close') }}"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="pf-thai-modal-body">
+            <label for="thaiNameInput" class="visually-hidden">{{ _('profile.thai_name') }}</label>
+            <input type="text" id="thaiNameInput" class="pf-thai-input" maxlength="100" onkeydown="if(event.key==='Enter')saveThaiName()">
+        </div>
+        <div class="pf-thai-modal-foot">
+            <button type="button" class="pf-thai-btn" onclick="closeThaiNameEdit()">{{ _('common.cancel') }}</button>
+            <button type="button" class="pf-thai-btn pf-thai-btn-primary" id="thaiNameSaveBtn" onclick="saveThaiName()"><i class="fas fa-check"></i> {{ _('common.save') }}</button>
+        </div>
+    </div>
+</div>
+
+<script>
+window.PROFILE_CONFIG = {
+    apiProfile: {{ url_for('main.profile_data_api')|tojson }},
+    apiSkills: {{ url_for('lms_bp.my_skills_api')|tojson }},
+    apiThaiName: {{ url_for('main.update_thai_name')|tojson }},
+    lmsCatalog: {{ url_for('lms_bp.catalog')|tojson }},
+    oilDash: {{ url_for('main.user_dashboard')|tojson }},
+    carMy: {{ url_for('car_bp.my_bookings')|tojson }},
+    kaizenMy: {{ url_for('kaizen_bp.kaizen_my')|tojson }},
+    salesShop: {{ url_for('oil_sales_bp.shop')|tojson }},
+    uniformMy: {{ url_for('uniform_bp.my_page')|tojson }},
+    skillMatrix: {{ url_for('skill_bp.my_matrix')|tojson }},
+    csrfToken: {{ csrf_token()|tojson }},
+    lang: {{ (lang_html|default('th'))|tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='js/profile.js') }}"></script>
+{% endblock %}

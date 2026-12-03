@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Import มอบหมาย — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-file-import me-2"></i>Import มอบหมายด้วย CSV</h1>
+                <p class="lms-page-subtitle">เพิ่มการลงทะเบียนเป็นชุดจากไฟล์</p>
+            </div>
+            <div class="lms-page-actions">
+                <a href="{{ url_for('lms_bp.admin_enrollments') }}" class="lms-btn-outline">
+                    <i class="fas fa-list"></i>ลงทะเบียน
+                </a>
+                <a href="{{ url_for('lms_bp.admin_assign_page') }}" class="lms-btn-outline">
+                    <i class="fas fa-user-plus"></i>มอบหมายทีละคน
+                </a>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}{% endif %}
+        {% endwith %}
+
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="lms-card h-100 lms-animate-in">
+                    <div class="lms-card-header">
+                        <h2 class="lms-card-title">รูปแบบไฟล์</h2>
+                    </div>
+                    <div class="lms-card-body">
+                        <p class="text-muted mb-3">ระบุหัวคอลัมน์อังกฤษดังต่อไปนี้ (รองรับ encoding <code>utf-8-sig</code>):</p>
+                        <ul class="small mb-3">
+                            <li><strong>employee_id</strong> — รหัสพนักงานในระบบ</li>
+                            <li><strong>course_id</strong> — รหัสหลักสูตร</li>
+                            <li><strong>due_date</strong> — ใช้ได้ทั้งรูปแบบ <code>DD/MM/YYYY</code> หรือ <code>YYYY-MM-DD</code></li>
+                        </ul>
+                        <p class="small text-muted mb-0">ถ้าการลงทะเบียนมีอยู่แล้วระบบจะข้าม แต่จะใส่วันที่ครบกำหนดให้เมื่อว่างอยู่</p>
+                        <hr>
+                        <p class="small mb-2">ตัวอย่าง:</p>
+                        <pre class="bg-dark text-white p-3 rounded small mb-0" style="font-size:.75rem;">employee_id,course_id,due_date
+E001,12,31/12/2026
+E002,12,2026-06-01</pre>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-header">
+                        <h2 class="lms-card-title">อัปโหลดไฟล์</h2>
+                    </div>
+                    <div class="lms-card-body">
+                        <form method="POST" action="{{ url_for('lms_bp.admin_bulk_assign') }}" enctype="multipart/form-data">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="mb-4">
+                                <label class="form-label fw-semibold">เลือกไฟล์ CSV</label>
+                                <input type="file" name="csv_file" class="form-control lms-form-control" accept=".csv,text/csv" required>
+                            </div>
+                            <button type="submit" class="lms-btn-primary"><i class="fas fa-cloud-upload-alt me-2"></i>ประมวลผล</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

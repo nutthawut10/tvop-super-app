@@ -1,0 +1,194 @@
+{% set peeks = peeks|default({}) %}
+{% set header_peeks = {
+    'ชุดเอวจั๊ม': ['jump-set'],
+    'ชุดเวสปอยท์': ['vestpoint-set'],
+    'ชุดซาฟารี (เสื้อ+กางเกง)': ['safari-set'],
+    'เสื้อโปโล': ['polo-men', 'polo-women'],
+    'กางเกงสแล็ค': ['slack-pants'],
+} %}
+{% macro peek(label, slugs) %}
+{% if slugs %}
+<span class="uf-peek" tabindex="0" data-uf-peek="{{ slugs|join(',') }}">{{ label }}</span>
+{% else %}
+{{ label }}
+{% endif %}
+{% endmacro %}
+{% set profile = job_profile or {} %}
+{% set mine = profile.group %}
+{% set can_apply = apply_enabled|default(false) and campaign_open and not order and profile.known %}
+{% set office = entitlement.office %}
+{% set factory = entitlement.factory %}
+
+{% macro office_body(office, mine, can_apply) %}
+{% set header_peeks = {
+    'ชุดเอวจั๊ม': ['jump-set'],
+    'ชุดเวสปอยท์': ['vestpoint-set'],
+    'ชุดซาฟารี (เสื้อ+กางเกง)': ['safari-set'],
+    'เสื้อโปโล': ['polo-men', 'polo-women'],
+    'กางเกงสแล็ค': ['slack-pants'],
+} %}
+<div class="uf-rule-board-h">
+    <h3>{{ office.title }}</h3>
+    {% if mine == 'office_jl5' %}<span class="uf-rule-pill">ของคุณ</span>{% else %}<span class="uf-rule-pill dim">ล็อกไว้</span>{% endif %}
+</div>
+<p class="uf-note">{{ office.note }}</p>
+{% set office_action = can_apply and mine == 'office_jl5' %}
+<div class="uf-table-wrap">
+    <table class="uf-table uf-rule-table{% if office_action %} has-action{% endif %}">
+        <colgroup>
+            <col class="uf-rule-col-name">
+            {% for h in office.headers %}<col class="uf-rule-col-qty">{% endfor %}
+            {% if office_action %}<col class="uf-rule-col-act">{% endif %}
+        </colgroup>
+        <thead>
+            <tr>
+                <th>รูปแบบ</th>
+                {% for h in office.headers %}<th>{{ peek(h, header_peeks.get(h)) }}</th>{% endfor %}
+                {% if office_action %}<th></th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in office.rows %}
+            <tr class="{{ 'is-custom' if row.custom }}">
+                <td>{{ row.name }}{% if office_action and row.package_id %}<button type="button" class="uf-btn uf-btn-primary uf-rule-go uf-rule-go-m" data-uf-package="{{ row.package_id }}">ใช้รูปแบบนี้</button>{% endif %}</td>
+                {% for c in row.cells %}<td>{{ c }}</td>{% endfor %}
+                {% if office_action %}
+                <td>
+                    {% if row.package_id %}
+                    <button type="button" class="uf-btn uf-btn-primary uf-rule-go" data-uf-package="{{ row.package_id }}">ใช้รูปแบบนี้</button>
+                    {% else %}
+                    <span class="uf-note">เลือกเองจากร้าน</span>
+                    {% endif %}
+                </td>
+                {% endif %}
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% macro factory_body(factory, mine, can_apply) %}
+{% set header_peeks = {
+    'ชุดเอวจั๊ม': ['jump-set'],
+    'ชุดเวสปอยท์': ['vestpoint-set'],
+    'ชุดซาฟารี (เสื้อ+กางเกง)': ['safari-set'],
+    'เสื้อโปโล': ['polo-men', 'polo-women'],
+    'กางเกงสแล็ค': ['slack-pants'],
+} %}
+<div class="uf-rule-board-h">
+    <h3>{{ factory.title }}</h3>
+    {% if mine == 'factory_jl1_4' %}<span class="uf-rule-pill">ของคุณ</span>{% else %}<span class="uf-rule-pill dim">ล็อกไว้</span>{% endif %}
+</div>
+<p class="uf-note">{{ factory.note }}</p>
+{% set factory_action = can_apply and mine == 'factory_jl1_4' %}
+<div class="uf-rule-tracks">
+{% for track in factory.tracks %}
+<h4 class="uf-rule-track">{{ peek(track.set_name, header_peeks.get(track.set_name)) }} <small>({{ track.set_hint }})</small></h4>
+<div class="uf-table-wrap">
+    <table class="uf-table uf-rule-table{% if factory_action %} has-action{% endif %}">
+        <colgroup>
+            <col class="uf-rule-col-name">
+            {% for h in track.headers %}<col class="uf-rule-col-qty">{% endfor %}
+            {% if factory_action %}<col class="uf-rule-col-act">{% endif %}
+        </colgroup>
+        <thead>
+            <tr>
+                <th>รูปแบบ</th>
+                {% for h in track.headers %}<th>{{ peek(h, header_peeks.get(h)) }}</th>{% endfor %}
+                {% if factory_action %}<th></th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in track.rows %}
+            <tr>
+                <td>{{ row.name }}{% if factory_action and row.package_id %}<button type="button" class="uf-btn uf-btn-primary uf-rule-go uf-rule-go-m" data-uf-package="{{ row.package_id }}">ใช้รูปแบบนี้</button>{% endif %}</td>
+                {% for c in row.cells %}<td>{{ c }}</td>{% endfor %}
+                {% if factory_action %}
+                <td>
+                    {% if row.package_id %}
+                    <button type="button" class="uf-btn uf-btn-primary uf-rule-go" data-uf-package="{{ row.package_id }}">ใช้รูปแบบนี้</button>
+                    {% endif %}
+                </td>
+                {% endif %}
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endfor %}
+</div>
+{% set cover_parts = factory.coverall.split('—', 1) %}
+<p class="uf-rule-cover"><i class="fas fa-person-digging"></i> {{ peek('ชุดหมี', ['coverall']) }}{% if cover_parts|length > 1 %} —{{ cover_parts[1] }}{% endif %}</p>
+{% endmacro %}
+
+<section class="uf-rule" aria-label="ระเบียบชุดตามหน่วยงานที่ 3">
+    <div class="uf-rule-you">
+        <div>
+            <p class="uf-rule-kicker">สิทธิ์ตามหน่วยงานที่ 3</p>
+            <h2>{{ profile.track or 'ระเบียบชุดฟอร์ม' }}</h2>
+            <p>พนักงานทุกคนได้รับ <strong>เสื้อ {{ entitlement.quota_shirts }} ตัว</strong> และ <strong>กางเกง {{ entitlement.quota_pants }} ตัว</strong> ไม่ว่าจะเลือกรูปแบบใด</p>
+        </div>
+        <div class="uf-rule-badge">
+            <b>{{ profile.badge }}</b>
+            <span>{{ profile.track or 'ชุด' }}</span>
+            {% if profile.org_unit_l3 and profile.badge != profile.org_unit_l3 %}<span>{{ profile.org_unit_l3 }}</span>{% endif %}
+            {% if profile.department %}<span>{{ profile.department }}</span>{% endif %}
+        </div>
+    </div>
+    {% if not profile.known %}
+    <p class="uf-rule-warn"><i class="fas fa-lock"></i> ยังไม่ระบุหน่วยงานที่ 3 — เลือกโปโลและกางเกงได้ แต่ชุดเซ็ตถูกล็อกไว้ จนกว่าแอดมินชุดจะจัดกลุ่มให้</p>
+    {% endif %}
+
+    {% if mine == 'office_jl5' %}
+    <div class="uf-rule-board is-mine">{{ office_body(office, mine, can_apply) }}</div>
+    {% endif %}
+    {% if mine == 'factory_jl1_4' %}
+    <div class="uf-rule-board is-mine">{{ factory_body(factory, mine, can_apply) }}</div>
+    {% endif %}
+
+    {% if mine != 'office_jl5' %}
+    <details class="uf-rule-fold">
+        <summary>ชุดซาฟารีล็อกไว้ — ไม่ใช่ของหน่วยงานคุณ</summary>
+        <div class="uf-rule-board is-other">{{ office_body(office, mine, can_apply) }}</div>
+    </details>
+    {% endif %}
+    {% if mine != 'factory_jl1_4' %}
+    <details class="uf-rule-fold">
+        <summary>ชุดโรงงานล็อกไว้ — ไม่ใช่ของหน่วยงานคุณ</summary>
+        <div class="uf-rule-board is-other">{{ factory_body(factory, mine, can_apply) }}</div>
+    </details>
+    {% endif %}
+</section>
+<script type="application/json" id="ufPeekData">{{ peeks|tojson }}</script>
+<div class="uf-pick" id="ufPick" hidden>
+    <div class="uf-pick-card" role="dialog" aria-modal="true" aria-labelledby="ufPickTitle">
+        <p class="uf-kicker">ใช้รูปแบบ</p>
+        <h2 id="ufPickTitle">เลือกชนิดสินค้า</h2>
+        <p class="uf-note" id="ufPickLead">เลือกเพศก่อน แล้วเลือกเสื้อและกางเกงจากสินค้าที่เปิดขาย</p>
+        <div class="uf-pick-step">
+            <span>1. เพศ</span>
+            <div class="uf-pick-grid" id="ufPickGender"></div>
+        </div>
+        <div class="uf-pick-step" id="ufPickShirtStep" hidden>
+            <span>2. เสื้อ</span>
+            <div class="uf-pick-grid" id="ufPickShirt"></div>
+        </div>
+        <div class="uf-pick-step" id="ufPickPantsStep" hidden>
+            <div class="uf-pick-step-h">
+                <span id="ufPickPantsLabel">3. กางเกง</span>
+                <b id="ufPickPantsMeter"></b>
+            </div>
+            <p class="uf-note" id="ufPickPantsHint">เลือกได้หลายแบบ กดการ์ดเพื่อเลือก แล้วจัดจำนวนให้ครบตามรูปแบบ</p>
+            <div class="uf-pick-grid is-pants" id="ufPickPants"></div>
+        </div>
+        <div class="uf-pick-step" id="ufPickCutStep" hidden>
+            <span>แบบชุด</span>
+            <div class="uf-pick-grid is-cuts" id="ufPickCut"></div>
+        </div>
+        <div class="uf-pick-actions">
+            <button type="button" class="uf-btn uf-btn-ghost" id="ufPickCancel">ยกเลิก</button>
+            <button type="button" class="uf-btn uf-btn-primary" id="ufPickOk">ใส่ตะกร้า</button>
+        </div>
+    </div>
+</div>

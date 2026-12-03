@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% import 'skill/_forms.html' as f with context %}
+{% block title %}ความพร้อมเลื่อนตำแหน่ง{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set rec_th = {
+    'Pending': 'รอพิจารณา',
+    'Recommended': 'เสนอชื่อ',
+    'Not Recommended': 'ไม่เสนอ',
+    'Approved': 'เห็นชอบ',
+    'Deferred': 'เลื่อนพิจารณา',
+} %}
+{% set current_explain = readiness_explain.get(filter_readiness) if filter_readiness else none %}
+<div class="sk-app sk-admin sk-promo-page">
+    {% include 'skill/_admin_nav.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+
+    <section class="sk-hero sk-hero-dash sk-promo-hero">
+        <div class="sk-hero-copy">
+            <p>Promotion Readiness</p>
+            <h1>ความพร้อมเลื่อนตำแหน่ง</h1>
+            <p>{{ cycle.name }} · สถานะระบบจากผลประเมินในรอบนี้ ไม่ใช่คำสั่งเลื่อนตำแหน่ง</p>
+        </div>
+        <div class="sk-hero-actions">
+            <button type="button" class="sk-btn-ghost" data-sk-open="skPromoNew"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มรายชื่อ</button>
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_idp', **qs) }}"><i class="fas fa-list-check"></i> แผน IDP</a>
+            <a class="sk-btn" href="{{ url_for('skill_bp.admin_export', kind='promotion', **qs) }}"><i class="fas fa-download"></i> Export</a>
+        </div>
+    </section>
+
+    <details class="sk-promo-guide" open>
+        <summary>วิธีอ่านสถานะความพร้อม</summary>
+        <p>ระบบจัดสถานะให้อัตโนมัติตามลำดับ: <b>ผลประเมินครบหรือไม่</b> → <b>ความเชื่อมั่นของคะแนนสะสม</b> → <b>Critical Gap (ขาด ≥ 2 ระดับ)</b> → <b>ช่องว่างที่ต้องพัฒนา (ขาด 1 ระดับ)</b></p>
+        <div class="sk-promo-guide-grid">
+            {% for key in readiness_order %}
+            {% set info = readiness_explain.get(key, {}) %}
+            <article class="sk-promo-tip {{ readiness_tone.get(key, 'pending') }}{% if filter_readiness==key %} is-on{% endif %}">
+                <span class="sk-tone {{ readiness_tone.get(key, 'pending') }}">{{ readiness_th.get(key, key) }}</span>
+                <p>{{ info.why }}</p>
+                <small>{{ info.next }}</small>
+            </article>
+            {% endfor %}
+        </div>
+    </details>
+
+    <div class="sk-kpis sk-kpis-6">
+        <a class="sk-kpi{{ ' is-on' if not filter_readiness else '' }}" href="{{ url_for('skill_bp.admin_promotion', q=q, **qs) }}">
+            <b>{{ ready_total }}</b><span>ทั้งหมดในรอบ</span>
+        </a>
+        {% for key in readiness_order %}
+        <a class="sk-kpi {{ readiness_tone.get(key, 'pending') }}{{ ' is-on' if filter_readiness==key else '' }}" href="{{ url_for('skill_bp.admin_promotion', readiness=key, q=q, **qs) }}">
+            <b>{{ ready_counts.get(key, 0) }}</b><span>{{ readiness_th.get(key, key) }}</span>
+        </a>
+        {% endfor %}
+    </div>
+
+    {% if current_explain %}
+    <div class="sk-promo-focus {{ readiness_tone.get(filter_readiness, 'pending') }}">
+        <div>
+            <strong>กำลังกรอง: {{ readiness_th.get(filter_readiness, filter_readiness) }}</strong>
+            <p>{{ current_explain.why }} {{ current_explain.next }}</p>
+        </div>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_promotion', q=q, **qs) }}">แสดงทุกสถานะ</a>
+    </div>
+    {% endif %}
+
+    <form class="sk-toolbar sk-filter-bar" method="get">
+        {% include 'skill/_qs_hidden.html' %}
+        {% if filter_readiness %}<input type="hidden" name="readiness" value="{{ filter_readiness }}">{% endif %}
+        <span class="sk-filter-label">ค้นหารายชื่อ</span>
+        <input class="sk-input" name="q" value="{{ q }}" placeholder="รหัส / ชื่อ / แผนก / ตำแหน่ง" autocomplete="off">
+        <button class="sk-btn-lite" type="submit">ค้นหา</button>
+        {% if q %}
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_promotion', readiness=filter_readiness, **qs) if filter_readiness else url_for('skill_bp.admin_promotion', **qs) }}">ล้างคำค้น</a>
+        {% endif %}
+    </form>
+
+    <div class="sk-promo-card" data-sk-promo>
+        <div class="sk-mx-toolbar">
+            <label class="sk-mx-live">
+                <i class="fas fa-filter" aria-hidden="true"></i>
+                <input type="search" data-sk-promo-q placeholder="กรองในหน้านี้ทันที" aria-label="กรองรายชื่อในหน้านี้" autocomplete="off">
+            </label>
+            <span class="sk-sub" data-sk-promo-count style="margin:0">{{ items|length }} รายการในหน้านี้</span>
+        </div>
+        {% if not items %}
+        <div class="sk-empty sk-empty-soft"><i class="fas fa-stairs"></i><p>ไม่พบรายการตามตัวกรองนี้</p></div>
+        {% else %}
+        <div class="sk-table-wrap">
+            <table class="sk-table sk-promo-table">
+                <thead>
+                    <tr>
+                        <th>พนักงาน</th>
+                        <th title="Job Level จาก Super App">JL</th>
+                        <th title="ระยะเวลาอยู่ในตำแหน่งปัจจุบัน (ปี)">Tenure</th>
+                        <th title="คะแนนสะสมถ่วงน้ำหนัก">Rating</th>
+                        <th title="กลุ่มศักยภาพจากรอบประเมิน">Talent</th>
+                        <th title="จำนวนสมรรถนะที่ขาดตั้งแต่ 2 ระดับ">Critical</th>
+                        <th title="จำนวนสมรรถนะที่ขาด 1 ระดับ">ต้องพัฒนา</th>
+                        <th title="สถานะที่ระบบจัดให้จากผลในรอบนี้">ความพร้อม</th>
+                        <th title="ความเห็นหัวหน้า — รอพิจารณาจนกว่าจะมีการสอบเทียบ">หัวหน้า</th>
+                        <th title="มติคณะกรรมการ — รอพิจารณาจนกว่าจะมีมติ">คณะกรรมการ</th>
+                        <th>จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for i in items %}
+                {% set e = i.employee %}
+                {% set tone = readiness_tone.get(i.system_readiness, 'pending') %}
+                <tr data-search="{{ (e.live_name ~ ' ' ~ e.employee_code ~ ' ' ~ (e.live_department or '') ~ ' ' ~ (e.live_jl or '') ~ ' ' ~ (i.talent_indicator or '') ~ ' ' ~ (readiness_th.get(i.system_readiness, i.system_readiness) or ''))|lower }}">
+                    <td>
+                        <a class="sk-promo-who" href="{{ url_for('skill_bp.admin_person', emp_id=e.id, **qs) }}">
+                            <span class="sk-mx-av" aria-hidden="true">{{ (e.live_name or '?')[:1] }}</span>
+                            <span>
+                                <b>{{ e.live_name }}</b>
+                                <small>{{ e.employee_code }} · {{ e.live_department or '—' }}</small>
+                            </span>
+                        </a>
+                    </td>
+                    <td>{{ e.live_jl or '—' }}</td>
+                    <td>{{ '%.1f'|format(i.role_tenure_years) if i.role_tenure_years is not none else '—' }}</td>
+                    <td>{{ i.weighted_rating if i.weighted_rating is not none else '—' }}</td>
+                    <td>{% if i.talent_indicator %}<span class="sk-chip-soft current">{{ i.talent_indicator }}</span>{% else %}—{% endif %}</td>
+                    <td>{% if i.critical_gaps %}<span class="sk-tone critical">{{ i.critical_gaps }}</span>{% else %}0{% endif %}</td>
+                    <td>{% if i.development_gaps %}<span class="sk-tone develop">{{ i.development_gaps }}</span>{% else %}0{% endif %}</td>
+                    <td>
+                        <span class="sk-tone {{ tone }}" title="{{ readiness_explain.get(i.system_readiness, {}).why if i.system_readiness else '' }}">{{ readiness_th.get(i.system_readiness, i.system_readiness or '—') }}</span>
+                    </td>
+                    <td>{{ rec_th.get(i.manager_recommendation, i.manager_recommendation or 'รอพิจารณา') }}</td>
+                    <td>{{ rec_th.get(i.committee_decision, i.committee_decision or 'รอพิจารณา') }}</td>
+                    <td>
+                        <div class="sk-row-actions">
+                            <button type="button" class="sk-act-btn" title="แก้ไข" aria-label="แก้ความพร้อมของ {{ e.live_name }}"
+                                    data-sk-open="skPromoEdit" data-sk-title="ความพร้อมเลื่อนตำแหน่ง — {{ e.live_name }}" data-sk-sub="{{ e.employee_code }} · {{ e.live_department or '—' }} · {{ e.live_jl or '—' }}"
+                                    data-sk-action="{{ url_for('skill_bp.api_save_promotion', pid=i.id) }}"
+                                    data-sk-fill='{{ {"role_tenure_years": i.role_tenure_years, "weighted_rating": i.weighted_rating, "rating_years": i.rating_years, "rating_confidence": i.rating_confidence or "", "talent_indicator": i.talent_indicator or "", "target_position": i.target_position or "", "target_jl": i.target_jl or "", "manager_recommendation": i.manager_recommendation or "Pending", "committee_decision": i.committee_decision or "Pending", "effective_date": i.effective_date.isoformat() if i.effective_date else "", "comments": i.comments or "", "system_readiness": ""}|skfill }}'>
+                                <i class="fas fa-pen" aria-hidden="true"></i></button>
+                            <form method="post" action="{{ url_for('skill_bp.api_recompute_promotion', pid=i.id) }}" class="sk-inline-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="sk-act-btn" title="คำนวณความพร้อมใหม่จากผลประเมิน" aria-label="คำนวณใหม่"><i class="fas fa-rotate" aria-hidden="true"></i></button>
+                            </form>
+                            <form method="post" action="{{ url_for('skill_bp.api_delete_promotion', pid=i.id) }}" class="sk-inline-form" data-sk-confirm="ลบแถวความพร้อมของ {{ e.live_name }} ?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="sk-act-btn is-danger" title="ลบแถว" aria-label="ลบแถว"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'skill/_pager.html' %}
+        {% endif %}
+    </div>
+</div>
+
+{% set rec_opts = rec_th.items()|list %}
+{% macro promo_fields(rec_opts) %}
+    {{ f.text('role_tenure_years', 'Tenure ในตำแหน่ง (ปี)', type='number', step='any', min=0, max=60) }}
+    {{ f.text('weighted_rating', 'คะแนนถ่วงน้ำหนัก (0–5)', type='number', step='any', min=0, max=5) }}
+    {{ f.text('rating_years', 'จำนวนปีที่มีคะแนน', type='number', step='1', min=0, max=30) }}
+    {{ f.select('rating_confidence', 'ความเชื่อมั่นคะแนน', ['High', 'Medium', 'Low', 'No Rating'], blank='— ไม่ระบุ —', hint='Low / No Rating → สถานะ "ตรวจสอบข้อมูลคะแนน"') }}
+    {{ f.text('talent_indicator', 'กลุ่มศักยภาพ (Talent)', maxlength=40) }}
+    {{ f.text('target_position', 'ตำแหน่งเป้าหมาย', maxlength=200) }}
+    {{ f.text('target_jl', 'JL เป้าหมาย', maxlength=20) }}
+    {{ f.text('effective_date', 'วันที่มีผล', type='date') }}
+    {{ f.select('manager_recommendation', 'ความเห็นหัวหน้า', rec_opts, 'Pending', blank=none) }}
+    {{ f.select('committee_decision', 'มติคณะกรรมการ', rec_opts, 'Pending', blank=none) }}
+    {{ f.select('system_readiness', 'ยืนยันสถานะความพร้อมเอง', readiness_options, '', blank='ให้ระบบคำนวณจากผลประเมิน', hint='จะถูกคำนวณทับเมื่อคะแนนของคนนี้เปลี่ยน') }}
+    {{ f.textarea('comments', 'ความเห็น / บันทึก', rows=3) }}
+{% endmacro %}
+{% call f.modal('skPromoEdit', 'ความพร้อมเลื่อนตำแหน่ง', '#', sub=' ') %}{{ promo_fields(rec_opts) }}{% endcall %}
+{% call f.modal('skPromoNew', 'เพิ่มรายชื่อพิจารณาเลื่อนตำแหน่ง', url_for('skill_bp.api_create_promotion'), submit='เพิ่ม', sub='สร้างแถวในรอบ ' ~ cycle.name ~ ' — ระบบนับ Gap จากผลประเมินของคนนี้ให้อัตโนมัติ') %}
+    {{ f.text('employee_code', 'รหัสพนักงาน', required=true, maxlength=20, placeholder='เช่น 0949') }}
+    {{ promo_fields(rec_opts) }}
+{% endcall %}
+{% endblock %}

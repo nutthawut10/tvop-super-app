@@ -1,0 +1,711 @@
+{% extends "base.html" %}
+{% block title %}รายงานชุดยูนิฟอร์ม{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+{% block content %}
+{% set k = report.kpis %}
+{% set sz = report.sizes %}
+<div class="uf-app uf-admin-page uf-rpt">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin · รายงานส่งร้าน</p>
+            <h1>{{ report.campaign_title }}</h1>
+            <p class="uf-note" style="margin-top:4px">
+                รายงานเฉพาะรอบนี้
+                · คำขอที่ไม่ถูกยกเลิก
+                · ค่าตัดขา ฿{{ report.hemming_fee }}/ตัว
+            </p>
+        </div>
+        <div class="uf-admin-head-stats">
+            <div><b>{{ k.orders }}</b><span>คำขอ</span></div>
+            <div><b>{{ k.people }}</b><span>คนที่เลือกแล้ว</span></div>
+            <div><b>{{ k.missing }}</b><span>ยังไม่เลือก</span></div>
+        </div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+    {% include "uniform/_report_rounds.html" %}
+
+    <section class="uf-rpt-export">
+        <div>
+            <p class="uf-kicker" style="margin:0">ไฟล์ Excel ของรอบนี้</p>
+            <h2>ส่งออก {{ report.campaign_title }}</h2>
+            <p>ทุกชีตในไฟล์นับเฉพาะคำขอของรอบที่เลือก ชีตแรกชื่อ สรุป Overview รวมเสื้อ กางเกง และชุดที่แตกเป็นเสื้อกับกางเกงแล้ว</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="uf-btn uf-rpt-ghost" href="{{ url_for('uniform_bp.admin_report_viz', campaign=campaign.id if campaign else none) }}"><i class="fas fa-chart-column"></i> แดชบอร์ด</a>
+            <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.admin_export', campaign=campaign.id if campaign else none) }}">
+                <i class="fas fa-file-excel"></i> ดาวน์โหลด Excel
+            </a>
+        </div>
+    </section>
+
+    <div class="uf-kpi uf-rpt-kpi">
+        <div class="uf-kpi-card"><span>รวมเสื้อ</span><b>{{ report.overview.shirts }}</b><em>ชุดนับเป็นเสื้อแล้ว</em></div>
+        <div class="uf-kpi-card"><span>รวมกางเกง</span><b>{{ report.overview.pants }}</b><em>ชุดนับเป็นกางเกงแล้ว</em></div>
+        <div class="uf-kpi-card"><span>ตรวจยอด</span><b>{% if report.overview.check.ok %}ตรง{% else %}ไม่ตรง{% endif %}</b><em>{% if report.overview.check.ok %}ตรงกับคำขอ{% else %}{{ report.overview.check.mismatch_count }} คำขอ{% endif %}</em></div>
+        <div class="uf-kpi-card"><span>เสื้อโปโล</span><b>{{ k.polo_qty }}</b></div>
+        <div class="uf-kpi-card"><span>กางเกงสำนักงานชาย</span><b>{{ k.pants_qty }}</b></div>
+        <div class="uf-kpi-card"><span>กางเกงผู้หญิง</span><b>{{ k.female_pants_qty }}</b></div>
+        <div class="uf-kpi-card"><span>ชุดเซ็ต</span><b>{{ k.set_qty }}</b></div>
+        <div class="uf-kpi-card"><span>ค่าตัดขา</span><b>฿{{ '{:,}'.format(k.hemming_total) }}</b><em>{{ k.hemming_pcs }} ตัว</em></div>
+        <div class="uf-kpi-card"><span>พนักงานทั้งหมด</span><b>{{ k.staff }}</b></div>
+        <div class="uf-kpi-card"><span>เลือกแล้ว</span><b>{{ k.people }}</b></div>
+        <div class="uf-kpi-card"><span>ยังไม่เลือก</span><b>{{ k.missing }}</b></div>
+        <div class="uf-kpi-card"><span>คำขอใช้งาน</span><b>{{ k.orders }}</b></div>
+    </div>
+
+    <details class="uf-rpt-sheets">
+        <summary>ชีตในไฟล์ Excel ({{ report.excel_sheets|length }} แผ่น — ชื่อตามไฟล์ตัวอย่าง)</summary>
+        <ol>
+            {% for name, hint in report.excel_sheets %}
+            <li><strong>{{ name }}</strong><span>{{ hint }}</span></li>
+            {% endfor %}
+        </ol>
+    </details>
+
+    <div class="uf-rpt-toolbar">
+        <div class="uf-chips" role="tablist" aria-label="มุมมองรายงาน">
+            <button type="button" class="uf-chip active" role="tab" aria-selected="true" data-rpt-tab="overview">ภาพรวมสินค้า</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="shop">สรุปส่งร้าน</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="pants">กางเกงสำนักงาน</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="fpants">กางเกงผู้หญิง</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="polo">โปโล ForPrint</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="pantsprint">กางเกง ForPrint</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="hemming">ค่าตัดขา</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="sets">ชุดเซ็ต</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="missing">ยังไม่เลือก</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="dept">ตามแผนก</button>
+            <button type="button" class="uf-chip" role="tab" aria-selected="false" data-rpt-tab="notes">หมายเหตุ <b>{{ k.notes }}</b></button>
+        </div>
+        <div class="uf-rpt-tools" id="ufRptTools" hidden>
+            <div class="uf-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="ufRptSearch" placeholder="ค้นหารหัส ชื่อ แผนก หรือตำแหน่ง" aria-label="ค้นหารายงาน" autocomplete="off">
+            </div>
+            <label class="uf-rpt-pagesize">แสดง
+                <select id="ufRptPageSize" aria-label="จำนวนต่อหน้า">
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                </select>
+                แถว
+            </label>
+        </div>
+    </div>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="overview">
+        <h2>สรุปจำนวนสินค้า</h2>
+        <p class="uf-note">เสื้อระบุจำนวนเสื้อ กางเกงระบุจำนวนกางเกง ชุด 1 ชิ้นแตกเป็นเสื้อและกางเกงตามหน่วยต่อชิ้น ตัวเลขชุดเดียวกับชีต สรุป Overview</p>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table">
+                <thead>
+                    <tr><th>ประเภท</th><th>จำนวนชิ้น</th><th>รวมเสื้อ</th><th>รวมกางเกง</th><th>เกณฑ์</th></tr>
+                </thead>
+                <tbody>
+                {% for kind in report.overview.kinds %}
+                <tr>
+                    <td>{{ kind.kind }}</td>
+                    <td>{{ kind.pieces }}</td>
+                    <td>{{ kind.shirts }}</td>
+                    <td>{{ kind.pants }}</td>
+                    <td>{{ kind.rule }}</td>
+                </tr>
+                {% endfor %}
+                <tr class="uf-total-row">
+                    <td>รวม</td>
+                    <td>{{ report.overview.pieces }}</td>
+                    <td>{{ report.overview.shirts }}</td>
+                    <td>{{ report.overview.pants }}</td>
+                    <td></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 style="margin-top:22px">รายสินค้า</h2>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table">
+                <thead>
+                    <tr><th>สินค้า</th><th>ประเภท</th><th>จำนวนชิ้น</th><th>เสื้อต่อชิ้น</th><th>กางเกงต่อชิ้น</th><th>รวมเสื้อ</th><th>รวมกางเกง</th></tr>
+                </thead>
+                <tbody>
+                {% for item in report.overview.products %}
+                <tr data-search="{{ item.name }} {{ item.kind }}">
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.kind }}</td>
+                    <td>{{ item.pieces }}</td>
+                    <td>{{ item.shirt_each if item.shirt_each is not none else 'หลายค่า' }}</td>
+                    <td>{{ item.pants_each if item.pants_each is not none else 'หลายค่า' }}</td>
+                    <td class="uf-num-strong">{{ item.shirts }}</td>
+                    <td class="uf-num-strong">{{ item.pants }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">ยังไม่มีคำขอในรอบนี้</td></tr>
+                {% endfor %}
+                <tr class="uf-total-row">
+                    <td>รวม</td><td></td>
+                    <td>{{ report.overview.pieces }}</td><td></td><td></td>
+                    <td>{{ report.overview.shirts }}</td>
+                    <td>{{ report.overview.pants }}</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 style="margin-top:22px">แยกไซซ์</h2>
+        <p class="uf-note">ชุดแสดงไซซ์เสื้อกับไซซ์กางเกงแยกกัน จำนวนเสื้อและกางเกงคูณจากจำนวนชุด</p>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table">
+                <thead>
+                    <tr><th>สินค้า</th><th>ประเภท</th><th>ไซซ์เสื้อ</th><th>ไซซ์กางเกง</th><th>จำนวนชิ้น</th><th>รวมเสื้อ</th><th>รวมกางเกง</th></tr>
+                </thead>
+                <tbody>
+                {% for item in report.overview.sizes %}
+                <tr data-search="{{ item.name }} {{ item.kind }} {{ item.shirt_size }} {{ item.pants_size }}">
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.kind }}</td>
+                    <td>{{ item.shirt_size }}</td>
+                    <td>{{ item.pants_size }}</td>
+                    <td>{{ item.pieces }}</td>
+                    <td>{{ item.shirts }}</td>
+                    <td>{{ item.pants }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">ยังไม่มีรายการ</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <h2 style="margin-top:22px">ตรวจความถูกต้อง</h2>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table">
+                <thead>
+                    <tr><th>รายการ</th><th>จากสินค้า</th><th>จากคำขอ</th><th>ส่วนต่าง</th><th>ผล</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>รวมเสื้อ</td>
+                        <td>{{ report.overview.check.shirts_items }}</td>
+                        <td>{{ report.overview.check.shirts_orders }}</td>
+                        <td>{{ report.overview.check.shirts_diff }}</td>
+                        <td>{% if report.overview.check.shirts_diff == 0 %}ตรง{% else %}ไม่ตรง{% endif %}</td>
+                    </tr>
+                    <tr>
+                        <td>รวมกางเกง</td>
+                        <td>{{ report.overview.check.pants_items }}</td>
+                        <td>{{ report.overview.check.pants_orders }}</td>
+                        <td>{{ report.overview.check.pants_diff }}</td>
+                        <td>{% if report.overview.check.pants_diff == 0 %}ตรง{% else %}ไม่ตรง{% endif %}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {% if report.overview.check.mismatches %}
+        <h2 style="margin-top:22px">คำขอที่ยอดไม่ตรง</h2>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table">
+                <thead>
+                    <tr><th>เลขที่</th><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>เสื้อในคำขอ</th><th>เสื้อจากสินค้า</th><th>กางเกงในคำขอ</th><th>กางเกงจากสินค้า</th></tr>
+                </thead>
+                <tbody>
+                {% for item in report.overview.check.mismatches %}
+                <tr>
+                    <td>{{ item.order_no }}</td>
+                    <td>{{ item.code }}</td>
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.dept }}</td>
+                    <td>{{ item.shirts_order }}</td>
+                    <td>{{ item.shirts_items }}</td>
+                    <td>{{ item.pants_order }}</td>
+                    <td>{{ item.pants_items }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="shop" hidden>
+        <h2>สรุปส่งร้าน · เสื้อโปโล</h2>
+        <p class="uf-note">แถวสำรองเว้นว่างไว้ให้ร้านกรอกเอง — ตรงกับชีต สรุปส่งร้าน</p>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-matrix">
+                <thead>
+                    <tr>
+                        <th rowspan="2">รายละเอียด</th>
+                        <th colspan="{{ sz.polo_w|length + 1 }}">เสื้อ POLO หญิง</th>
+                        <th colspan="{{ sz.polo_m|length + 1 }}">เสื้อ POLO ชาย</th>
+                    </tr>
+                    <tr>
+                        {% for s in sz.polo_w %}<th>{{ s }}</th>{% endfor %}
+                        <th>รวม</th>
+                        {% for s in sz.polo_m %}<th>{{ s }}</th>{% endfor %}
+                        <th>รวม</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>จำนวนสั่งซื้อ</td>
+                        {% for s in sz.polo_w %}<td>{{ report.shop_w[s] }}</td>{% endfor %}
+                        <td class="uf-num-strong">{{ report.shop_w_total }}</td>
+                        {% for s in sz.polo_m %}<td>{{ report.shop_m[s] }}</td>{% endfor %}
+                        <td class="uf-num-strong">{{ report.shop_m_total }}</td>
+                    </tr>
+                    <tr class="uf-muted-row">
+                        <td>สำรอง</td>
+                        {% for s in sz.polo_w %}<td></td>{% endfor %}<td></td>
+                        {% for s in sz.polo_m %}<td></td>{% endfor %}<td></td>
+                    </tr>
+                    <tr class="uf-total-row">
+                        <td>รวม</td>
+                        {% for s in sz.polo_w %}<td>{{ report.shop_w[s] }}</td>{% endfor %}
+                        <td>{{ report.shop_w_total }}</td>
+                        {% for s in sz.polo_m %}<td>{{ report.shop_m[s] }}</td>{% endfor %}
+                        <td>{{ report.shop_m_total }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2 style="margin-top:22px">จำนวนกางเกงผู้ชาย</h2>
+        <p class="uf-note">แยกไม่จีบ/มีจีบ ผ้าหนา/ผ้าบาง และกางเกงโรงงานตามชื่อสินค้า แสดงเฉพาะเอวที่มียอดสั่ง</p>
+        {% if report.male_kinds %}
+        {% include "uniform/_male_pants_matrix.html" %}
+        {% else %}
+        <p class="uf-note">ยังไม่มีคำขอกางเกงผู้ชาย</p>
+        {% endif %}
+
+        <h2 style="margin-top:22px">จำนวนกางเกงผู้หญิง</h2>
+        <p class="uf-note">แยกตามชื่อแบบในคำขอ ไซซ์วัดตัวถูกรวมในคอลัมน์สุดท้ายก่อนรวม</p>
+        {% include "uniform/_female_pants_matrix.html" %}
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="fpants" hidden>
+        <h2>รายงานจำนวนกางเกงผู้หญิง</h2>
+        <p class="uf-note">รวม {{ k.female_pants_qty }} ตัว จากคำขอที่ยังไม่ยกเลิก · แบบอ่านจากชื่อสินค้า และไซซ์วัดตัวไม่ถูกตัดออก</p>
+        {% include "uniform/_female_pants_matrix.html" %}
+        <h2 style="margin-top:22px">รายคน</h2>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-pager-table">
+                <thead>
+                    <tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>แบบ</th><th>ไซซ์</th><th>จำนวน</th><th>หมายเหตุ</th></tr>
+                </thead>
+                <tbody>
+                {% for r in report.female_print %}
+                <tr data-search="{{ r.code }} {{ r.name }} {{ r.dept }} {{ r.kind }} {{ r.size }}">
+                    <td>{{ r.code }}</td>
+                    <td>{{ r.name }}</td>
+                    <td>{{ r.dept or '—' }}</td>
+                    <td>{{ r.kind }}</td>
+                    <td>{{ r.size }}</td>
+                    <td>{{ r.qty }}</td>
+                    <td class="uf-rpt-note-show">{% if r.staff %}{{ r.staff }}{% endif %}{% if r.staff and r.shop %} · {% endif %}{% if r.shop %}{{ r.shop }}{% endif %}{% if not r.staff and not r.shop %}—{% endif %}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">ยังไม่มีคำขอกางเกงผู้หญิง</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="uf-pager" hidden></nav>
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="pants" hidden>
+        <h2>สรุปกางเกงสำนักงานชาย</h2>
+        <p class="uf-note">เอว 29–49 · ไม่จีบ/มีจีบ ตามชีตตัวอย่าง และกางเกงโรงงานแยกจากกางเกงสำนักงาน</p>
+        {% for block in [
+            ('กางเกงสำนักงานชาย (ไม่จีบ)', 'ชายไม่จีบหนา', 'ชายไม่จีบบาง', 'ผ้าหนา', 'ผ้าบาง'),
+            ('กางเกงสำนักงานชาย (มีจีบ)', 'ชายมีจีบบาง', 'ชายมีจีบหนา', 'ผ้าบาง', 'ผ้าหนา')
+        ] %}
+        {% set left = report.pants_matrix[block[1]] %}
+        {% set right = report.pants_matrix[block[2]] %}
+        <h3 class="uf-rpt-block-title">{{ block[0] }}</h3>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-matrix">
+                <thead>
+                    <tr>
+                        <th rowspan="2">รายละเอียด</th>
+                        <th colspan="{{ sz.waist|length + 1 }}">{{ block[3] }}</th>
+                        <th colspan="{{ sz.waist|length + 1 }}">{{ block[4] }}</th>
+                    </tr>
+                    <tr>
+                        {% for w in sz.waist %}<th>{{ w }}</th>{% endfor %}<th>รวม</th>
+                        {% for w in sz.waist %}<th>{{ w }}</th>{% endfor %}<th>รวม</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>จำนวนสั่งซื้อ</td>
+                        {% for w in sz.waist %}<td>{{ left[w] }}</td>{% endfor %}
+                        <td class="uf-num-strong">{{ report.pants_totals[block[1]] }}</td>
+                        {% for w in sz.waist %}<td>{{ right[w] }}</td>{% endfor %}
+                        <td class="uf-num-strong">{{ report.pants_totals[block[2]] }}</td>
+                    </tr>
+                    <tr class="uf-total-row">
+                        <td>รวมทั้งสิ้น</td>
+                        {% for w in sz.waist %}<td>{{ left[w] }}</td>{% endfor %}
+                        <td>{{ report.pants_totals[block[1]] }}</td>
+                        {% for w in sz.waist %}<td>{{ right[w] }}</td>{% endfor %}
+                        <td>{{ report.pants_totals[block[2]] }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {% endfor %}
+        {% if report.extra_male_kinds %}
+        <h2 style="margin-top:22px">กางเกงโรงงาน</h2>
+        <p class="uf-note">แยกตามชื่อสินค้า ไม่นำไปรวมกับกางเกงสำนักงานไม่จีบหรือมีจีบ</p>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-matrix">
+                <thead>
+                    <tr>
+                        <th>แบบ</th>
+                        {% for s in report.male_sizes %}<th>{{ s }}</th>{% endfor %}
+                        <th>รวม</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for kind in report.extra_male_kinds %}
+                    <tr>
+                        <td>{{ report.male_labels.get(kind, kind) }}</td>
+                        {% for s in report.male_sizes %}<td>{{ report.pants_matrix[kind][s] }}</td>{% endfor %}
+                        <td class="uf-num-strong">{{ report.pants_totals[kind] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="polo" hidden>
+        <h2>โปโล ForPrint</h2>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-pager-table">
+                <thead><tr><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>เพศ</th><th>ขนาด</th><th>จำนวน</th><th>หมายเหตุ</th></tr></thead>
+                <tbody>
+                {% for r in report.polo_print %}
+                <tr data-search="{{ r.code }} {{ r.name }} {{ r.dept }} {{ r.size }}">
+                    <td>{{ r.code }}</td><td>{{ r.name }}</td><td>{{ r.dept }}</td>
+                    <td>{{ r.gender }}</td><td>{{ r.size }}</td><td>{{ r.qty }}</td>
+                    <td class="uf-rpt-note-show">{{ r.shop or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">ยังไม่มีคำขอเสื้อโปโล</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="uf-pager" hidden></nav>
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="pantsprint" hidden>
+        <h2>กางเกงชาย ForPrint</h2>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-pager-table">
+                <thead><tr><th>ID</th><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>ประเภท</th><th>ขนาด/จำนวน</th><th>หมายเหตุ</th></tr></thead>
+                <tbody>
+                {% for r in report.pants_print %}
+                <tr data-search="{{ r.code }} {{ r.name }} {{ r.dept }} {{ r.type }}">
+                    <td>{{ loop.index }}</td><td>{{ r.code }}</td><td>{{ r.name }}</td>
+                    <td>{{ r.dept }}</td><td>{{ r.type }}</td><td>{{ r.detail }}</td>
+                    <td class="uf-rpt-note-show">{{ r.shop or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">ยังไม่มีคำขอกางเกงสำนักงานชาย</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="uf-pager" hidden></nav>
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="hemming" hidden>
+        <h2>จ่ายค่าตัดขากางเกงชาย</h2>
+        <p class="uf-note">ตัวละ ฿{{ report.hemming_fee }} · รวม ฿{{ '{:,}'.format(k.hemming_total) }}</p>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-pager-table">
+                <thead>
+                    <tr><th>ID</th><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>ประเภท</th><th>ขนาด/จำนวน</th><th>จำนวนตัว</th><th>บาท/ตัว</th><th>รวม</th></tr>
+                </thead>
+                <tbody>
+                {% for r in report.hemming_rows %}
+                <tr data-search="{{ r.code }} {{ r.name }} {{ r.dept }}">
+                    <td>{{ loop.index }}</td><td>{{ r.code }}</td><td>{{ r.name }}</td>
+                    <td>{{ r.dept }}</td><td>{{ r.type }}</td><td>{{ r.detail }}</td>
+                    <td>{{ r.qty }}</td><td>{{ r.fee }}</td><td>{{ '{:,}'.format(r.total) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9">ยังไม่มีรายการตัดขา</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="uf-pager" hidden></nav>
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="sets" hidden>
+        <h2>ชุดเซ็ต ForPrint</h2>
+        <p class="uf-note">ชีตเพิ่มจากระบบใหม่ (ซาฟารี / จั๊ม / กั๊ก / หมี) — ไม่มีในไฟล์สำรวจเดิม</p>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-pager-table">
+                <thead><tr><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>สินค้า</th><th>ขนาด</th><th>จำนวน</th><th>ตัดขา</th><th>หมายเหตุ</th></tr></thead>
+                <tbody>
+                {% for r in report.set_print %}
+                <tr data-search="{{ r.code }} {{ r.name }} {{ r.dept }} {{ r.product }}">
+                    <td>{{ r.code }}</td><td>{{ r.name }}</td><td>{{ r.dept }}</td>
+                    <td>{{ r.product }}</td><td>{{ r.size }}</td><td>{{ r.qty }}</td><td>{{ r.hemming }}</td>
+                    <td class="uf-rpt-note-show">{{ r.shop or '—' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8">ยังไม่มีคำขอชุดเซ็ต</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="uf-pager" hidden></nav>
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="missing" hidden>
+        <h2>คนยังไม่เลือก Size</h2>
+        <p class="uf-note">พนักงานที่ยังใช้งานอยู่ และยังไม่มีคำขอที่ไม่ได้ยกเลิก · {{ k.missing }} คน</p>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-pager-table">
+                <thead><tr><th>Department TH</th><th>ชื่อ-สกุล</th><th>รหัส</th><th>ตำแหน่ง</th></tr></thead>
+                <tbody>
+                {% for r in report.missing %}
+                <tr data-search="{{ r.code }} {{ r.name }} {{ r.dept }} {{ r.title }}">
+                    <td>{{ r.dept }}</td><td>{{ r.name }}</td><td>{{ r.code }}</td><td>{{ r.title }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">พนักงานทุกคนมีคำขอแล้ว</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="uf-pager" hidden></nav>
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="dept" hidden>
+        <h2>สรุปตามแผนก</h2>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-pager-table">
+                <thead><tr><th>แผนก</th><th>จำนวนคำขอ</th></tr></thead>
+                <tbody>
+                {% for dept, cnt in report.dept_rows %}
+                <tr data-search="{{ dept }}"><td>{{ dept }}</td><td>{{ cnt }}</td></tr>
+                {% else %}
+                <tr><td colspan="2">ยังไม่มีคำขอ</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="uf-pager" hidden></nav>
+    </section>
+
+    <section class="uf-rpt-panel" role="tabpanel" data-rpt-panel="notes" hidden>
+        <h2>หมายเหตุส่งร้าน</h2>
+        <p class="uf-note">พิมพ์แล้วกดบันทึก ข้อความนี้ตามไปกับ Excel ของรอบนี้ ทั้งชีตหมายเหตุ คอลัมน์ท้ายชีต ForPrint และชีตคำขอชุด หมายเหตุพนักงานแก้จากหน้าคำขอไม่ได้จากที่นี่</p>
+        <div class="uf-note-tools">
+            <div class="uf-chips" id="ufNoteChips">
+                <button type="button" class="uf-chip" data-uf-note-add="วัดตัว">วัดตัว</button>
+                <button type="button" class="uf-chip" data-uf-note-add="ไซซ์พิเศษ">ไซซ์พิเศษ</button>
+                <button type="button" class="uf-chip" data-uf-note-add="รอผ้า">รอผ้า</button>
+                <button type="button" class="uf-chip" data-uf-note-add="เปลี่ยนไซซ์">เปลี่ยนไซซ์</button>
+                <button type="button" class="uf-chip" data-uf-note-add="ส่งร้านแล้ว">ส่งร้านแล้ว</button>
+            </div>
+            <label class="uf-note-only"><input type="checkbox" id="ufNoteOnly"> เฉพาะที่มีหมายเหตุ</label>
+        </div>
+        <div class="uf-table-wrap">
+            <table class="uf-admin-table uf-pager-table" id="ufNoteTable">
+                <thead>
+                    <tr><th>เลขที่</th><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>หมายเหตุพนักงาน</th><th>ไซซ์พิเศษ</th><th>หมายเหตุส่งร้าน</th></tr>
+                </thead>
+                <tbody>
+                {% for r in report.remarks %}
+                <tr data-search="{{ r.order_no }} {{ r.code }} {{ r.name }} {{ r.dept }} {{ r.staff }} {{ r.shop }} {{ r.size }}" data-noted="{{ '1' if r.shop or r.staff or r.size else '0' }}">
+                    <td>{{ r.order_no }}</td>
+                    <td>{{ r.code }}</td>
+                    <td>{{ r.name }}</td>
+                    <td>{{ r.dept }}</td>
+                    <td class="uf-rpt-note-show">{{ r.staff or '—' }}</td>
+                    <td class="uf-rpt-note-show">{{ r.size or '—' }}</td>
+                    <td>
+                        <div class="uf-note-edit-row">
+                            <input class="uf-input" data-uf-note="{{ r.id }}" value="{{ r.shop }}" maxlength="400" placeholder="หมายเหตุถึงร้านตัด">
+                            <button type="button" class="uf-btn uf-btn-primary" data-uf-note-save="{{ r.id }}">บันทึก</button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7">ยังไม่มีคำขอในรอบนี้</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="uf-pager" hidden></nav>
+    </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js') }}"></script>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var tabs = document.querySelectorAll('[data-rpt-tab]');
+    var panels = document.querySelectorAll('[data-rpt-panel]');
+    var search = document.getElementById('ufRptSearch');
+    var pageSizeEl = document.getElementById('ufRptPageSize');
+    var tools = document.getElementById('ufRptTools');
+    var page = 1;
+
+    function activePanel() {
+        return document.querySelector('.uf-rpt-panel:not([hidden])');
+    }
+    function activeTable() {
+        var panel = activePanel();
+        return panel ? panel.querySelector('table.uf-pager-table') : null;
+    }
+    function pageButtons(current, total) {
+        var start = Math.max(1, current - 2);
+        var end = Math.min(total, start + 4);
+        start = Math.max(1, end - 4);
+        var html = '';
+        for (var i = start; i <= end; i++) {
+            html += '<button type="button" class="uf-pager-btn' + (i === current ? ' on' : '') + '" data-page="' + i + '">' + i + '</button>';
+        }
+        return html;
+    }
+    function apply() {
+        var table = activeTable();
+        document.querySelectorAll('.uf-pager').forEach(function (el) { el.hidden = true; el.innerHTML = ''; });
+        if (tools) tools.hidden = !table;
+        if (!table) return;
+        var q = (search && search.value || '').trim().toLowerCase();
+        var size = parseInt(pageSizeEl && pageSizeEl.value, 10) || 25;
+        var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr[data-search]'));
+        var placeholder = table.querySelector('tbody tr:not([data-search])');
+        var onlyNotes = document.getElementById('ufNoteOnly');
+        var matched = rows.filter(function (tr) {
+            if (onlyNotes && onlyNotes.checked && table.id === 'ufNoteTable' && tr.getAttribute('data-noted') !== '1') return false;
+            return !q || (tr.getAttribute('data-search') || '').toLowerCase().indexOf(q) !== -1;
+        });
+        var pages = Math.max(1, Math.ceil(matched.length / size) || 1);
+        if (page > pages) page = pages;
+        if (page < 1) page = 1;
+        var start = matched.length ? (page - 1) * size : 0;
+        var end = Math.min(start + size, matched.length);
+        rows.forEach(function (tr) { tr.hidden = true; });
+        matched.forEach(function (tr, i) { tr.hidden = i < start || i >= end; });
+        if (placeholder) placeholder.hidden = matched.length > 0 || !!q;
+        var pager = table.closest('.uf-table-wrap');
+        pager = pager ? pager.nextElementSibling : null;
+        if (!pager || !pager.classList.contains('uf-pager')) return;
+        if (!rows.length) return;
+        pager.hidden = false;
+        var range = matched.length ? (start + 1) + '–' + end : '0';
+        pager.innerHTML =
+            '<p class="uf-pager-status">' + (q ? 'พบ ' : 'แสดง ') + range + ' จาก ' + matched.length.toLocaleString() +
+            (q ? ' รายการที่ตรงคำค้น' : ' รายการ') + '</p>' +
+            (matched.length ? '<div class="uf-pager-btns">' +
+                '<button type="button" class="uf-pager-btn" data-page="prev" ' + (page <= 1 ? 'disabled' : '') + '>ก่อนหน้า</button>' +
+                pageButtons(page, pages) +
+                '<button type="button" class="uf-pager-btn" data-page="next" ' + (page >= pages ? 'disabled' : '') + '>ถัดไป</button>' +
+            '</div>' : '<p class="uf-pager-empty">ไม่พบรายการที่ตรงกับคำค้น</p>');
+        pager.querySelectorAll('[data-page]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var v = btn.getAttribute('data-page');
+                if (v === 'prev') page -= 1;
+                else if (v === 'next') page += 1;
+                else page = parseInt(v, 10) || 1;
+                apply();
+                table.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            });
+        });
+    }
+    tabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            tabs.forEach(function (b) { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+            panels.forEach(function (p) { p.hidden = true; });
+            btn.classList.add('active');
+            btn.setAttribute('aria-selected', 'true');
+            var panel = document.querySelector('[data-rpt-panel="' + btn.getAttribute('data-rpt-tab') + '"]');
+            if (panel) panel.hidden = false;
+            page = 1;
+            apply();
+        });
+    });
+    if (search) search.addEventListener('input', function () { page = 1; apply(); });
+    if (pageSizeEl) pageSizeEl.addEventListener('change', function () { page = 1; apply(); });
+    var onlyNotesEl = document.getElementById('ufNoteOnly');
+    if (onlyNotesEl) onlyNotesEl.addEventListener('change', function () { page = 1; apply(); });
+    apply();
+})();
+</script>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var focused = null;
+    var noteBase = {{ url_for('uniform_bp.admin_order_note', order_id=0) | tojson }};
+    var tokenEl = document.querySelector('meta[name="csrf-token"]');
+    var token = tokenEl ? tokenEl.getAttribute('content') : '';
+    document.addEventListener('focusin', function (e) {
+        if (e.target && e.target.matches && e.target.matches('[data-uf-note]')) focused = e.target;
+    });
+    var chips = document.getElementById('ufNoteChips');
+    if (chips) chips.addEventListener('click', function (e) {
+        var chip = e.target.closest('[data-uf-note-add]');
+        if (!chip) return;
+        var input = focused || document.querySelector('[data-uf-note]');
+        if (!input) return;
+        var add = chip.getAttribute('data-uf-note-add') || '';
+        if (!add) return;
+        if (input.value.indexOf(add) === -1) {
+            input.value = (input.value ? input.value.replace(/\s+$/, '') + ' · ' : '') + add;
+        }
+        input.focus();
+        focused = input;
+    });
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-uf-note-save]');
+        if (!btn) return;
+        var id = btn.getAttribute('data-uf-note-save');
+        var input = document.querySelector('[data-uf-note="' + id + '"]');
+        if (!input) return;
+        btn.disabled = true;
+        fetch(noteBase.replace('/0/note', '/' + id + '/note'), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': token,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ admin_note: input.value })
+        }).then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+        .then(function (out) {
+            btn.disabled = false;
+            if (!out.ok || !out.body || !out.body.success) {
+                if (window.ufToast) window.ufToast((out.body && out.body.message) || 'บันทึกไม่สำเร็จ');
+                return;
+            }
+            input.value = out.body.admin_note || '';
+            var row = input.closest('tr');
+            if (row) {
+                var has = (input.value || row.querySelector('.uf-rpt-note-show') && row.querySelector('.uf-rpt-note-show').textContent !== '—');
+                var staff = row.querySelectorAll('.uf-rpt-note-show');
+                var noted = !!(input.value || '').trim();
+                staff.forEach(function (cell) {
+                    if ((cell.textContent || '').trim() && cell.textContent.trim() !== '—') noted = true;
+                });
+                row.setAttribute('data-noted', noted ? '1' : '0');
+            }
+            if (window.ufToast) window.ufToast('บันทึกแล้ว ดาวน์โหลด Excel รอบนี้ใหม่เพื่อให้หมายเหตุไปกับไฟล์');
+        }).catch(function () {
+            btn.disabled = false;
+            if (window.ufToast) window.ufToast('บันทึกไม่สำเร็จ');
+        });
+    });
+})();
+</script>
+{% endblock %}

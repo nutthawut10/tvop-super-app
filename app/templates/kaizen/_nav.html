@@ -1,0 +1,29 @@
+<nav class="kz-nav app-module-nav app-module-nav--kaizen" aria-label="{{ _('nav.main_menu') }} {{ kz_app_name }}">
+    <a href="{{ url_for('kaizen_bp.kaizen_home') }}" class="kz-nav-item app-module-nav-item{% if active_page == 'home' %} active{% endif %}" aria-label="{{ _('tab.kz.home') }}">
+        <i class="fas fa-home" aria-hidden="true"></i><span>{{ _('tab.kz.home') }}</span>
+    </a>
+    <a href="{{ url_for('kaizen_bp.kaizen_submit') }}" class="kz-nav-item app-module-nav-item app-module-nav-fab{% if active_page == 'submit' %} active{% endif %}" aria-label="{{ _('tab.kz.submit') }}">
+        <i class="fas fa-plus-circle" aria-hidden="true"></i><span>{{ _('tab.kz.submit') }}</span>
+    </a>
+    <a href="{{ url_for('kaizen_bp.kaizen_my') }}" class="kz-nav-item app-module-nav-item{% if active_page == 'my' %} active{% endif %}" aria-label="{{ _('tab.kz.mine') }}">
+        <i class="fas fa-folder-open" aria-hidden="true"></i><span>{{ _('tab.kz.mine') }}</span>
+    </a>
+    <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}" class="kz-nav-item app-module-nav-item{% if active_page == 'leaderboard' %} active{% endif %}" aria-label="{{ _('tab.kz.rank') }}">
+        <i class="fas fa-trophy" aria-hidden="true"></i><span>{{ _('tab.kz.rank') }}</span>
+    </a>
+    {% if current_user.has_kaizen_team_dashboard %}
+    <a href="{{ url_for('kaizen_bp.kaizen_supervisor_team') }}" class="kz-nav-item app-module-nav-item{% if active_page == 'supervisor_team' %} active{% endif %}" aria-label="{{ _('tab.kz.team') }}">
+        <i class="fas fa-chart-line" aria-hidden="true"></i><span>{{ _('tab.kz.team') }}</span>
+    </a>
+    {% endif %}
+    {% if current_user.has_kaizen_supervisor_access %}
+    <a href="{{ url_for('kaizen_bp.kaizen_supervisor_dashboard') }}" class="kz-nav-item app-module-nav-item{% if active_page == 'supervisor' %} active{% endif %}" aria-label="{{ _('tab.kz.review') }}">
+        <i class="fas fa-user-tie" aria-hidden="true"></i><span>{{ _('tab.kz.review') }}</span>
+    </a>
+    {% endif %}
+    {% if current_user.has_kaizen_access %}
+    <a href="{{ url_for('kaizen_bp.kaizen_admin_dashboard') }}" class="kz-nav-item app-module-nav-item kz-nav-admin app-module-nav-admin{% if active_page == 'admin' %} active{% endif %}" aria-label="{{ _('tab.manage') }}">
+        <i class="fas fa-shield-halved" aria-hidden="true"></i><span>{{ _('tab.manage') }}</span>
+    </a>
+    {% endif %}
+</nav>

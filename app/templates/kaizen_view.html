@@ -1,0 +1,354 @@
+{% extends "base.html" %}
+
+{% from "kaizen/_macros.html" import status_badge, idea_timeline, lightbox_thumb, author_avatar, engagement_bar %}
+
+
+
+{% block title %}{{ submission.title }} — Kaizen{% endblock %}
+
+
+
+{% block head %}
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+{% include "kaizen/_dialog_head.html" %}
+<meta name="kz-api-reaction" content="{{ url_for('kaizen_bp.api_reaction') }}">
+<meta name="kz-api-comments" content="{{ url_for('kaizen_bp.api_comments_list', submission_id=0) }}">
+<meta name="kz-api-comment-edit" content="{{ url_for('kaizen_bp.api_comment_update', comment_id=0) }}">
+<meta name="app-static" content="{{ url_for('static', filename='') }}">
+<meta name="kz-viewer-id" content="{{ current_user.id }}">
+
+{% endblock %}
+
+
+
+{% block content %}
+
+{% set s = submission %}
+
+{% set photo_group = 'kz-view-' ~ s.id %}
+
+{% set kz_title = s.title %}
+
+{% set kz_subtitle = s.code ~ ' · โดย ' ~ (s.user.name if s.user else '—') %}
+
+{% set kz_actions %}
+
+<a href="{{ url_for('kaizen_bp.kaizen_home') }}" class="kz-btn kz-btn-ghost kz-btn-sm"><i class="fas fa-arrow-left"></i> กลับ</a>
+
+{% if is_owner and s.status == 'pending' %}
+
+<a href="{{ url_for('kaizen_bp.kaizen_edit', submission_id=s.id) }}" class="kz-btn kz-btn-outline kz-btn-sm"><i class="fas fa-pen"></i> แก้ไข</a>
+
+{% endif %}
+
+<a href="{{ url_for('kaizen_bp.kaizen_export_pdf', submission_id=s.id) }}" class="kz-btn kz-btn-outline kz-btn-sm" title="ดาวน์โหลด PDF พร้อมรูปภาพ">
+
+<i class="fas fa-file-pdf"></i> Export PDF
+
+</a>
+
+{% endset %}
+
+{% include "kaizen/_header.html" %}
+
+
+
+<div class="kz-page">
+
+    <article class="kz-view-card">
+
+        <div class="kz-view-hero">
+
+            {% set after_photos = s.photos.filter_by(photo_type='after').all() %}
+
+            {% set before_photos = s.photos.filter_by(photo_type='before').all() %}
+
+            {% set hero = after_photos[0] if after_photos else (before_photos[0] if before_photos else none) %}
+
+            {% if hero %}
+
+            {% set hero_src = url_for('static', filename=hero.file_path) %}
+
+            {% set hero_cap = 'After 1' if hero.photo_type == 'after' else 'Before 1' %}
+
+            <button type="button" class="kz-view-cover kz-lightbox-trigger"
+
+                    data-src="{{ hero_src }}"
+
+                    data-caption="{{ hero_cap }}"
+
+                    data-group="{{ photo_group }}"
+
+                    aria-label="เปิดดูรูปหน้าปก">
+
+                <img loading="lazy" decoding="async" src="{{ hero_src }}" alt="">
+
+                <span class="kz-view-cover-zoom"><i class="fas fa-search-plus"></i></span>
+
+            </button>
+
+            {% endif %}
+
+            <div class="kz-view-hero-body">
+
+                <div class="kz-view-top">
+
+                    {{ status_badge(s.status) }}
+
+                    {% if s.points %}<span class="kz-view-points"><i class="fas fa-star"></i> {{ s.points }} คะแนน</span>{% endif %}
+
+                </div>
+
+                <div class="kz-view-author">
+
+                    {{ author_avatar(s.user, 'lg') }}
+
+                    <div>
+
+                        <strong>{{ s.user.name if s.user else '—' }}</strong>
+
+                        <small>{{ s.submitter_department or (s.user.department if s.user else '—') }} · {{ s.submitter_position or '—' }}</small>
+
+                    </div>
+
+                </div>
+
+                <div class="kz-my-meta">
+
+                    {% if s.location %}<span><i class="fas fa-map-marker-alt"></i> {{ s.location }}</span>{% endif %}
+
+                    {% if s.category %}<span><i class="fas fa-tag"></i> {{ s.category.name }}</span>{% endif %}
+
+                    {% if s.problem_date %}<span><i class="fas fa-calendar-day"></i> {{ s.problem_date.strftime('%d/%m/%Y') }}</span>{% endif %}
+
+                    {% if s.waste_type %}<span><i class="fas fa-recycle"></i> {{ s.waste_type | waste_label }}</span>{% endif %}
+
+                    <span><i class="fas fa-clock"></i> {{ s.created_at.strftime('%d/%m/%Y %H:%M') if s.created_at else '' }}</span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <div class="kz-detail">
+
+            {% if s.problem_statement %}
+
+            <section class="kz-detail-block">
+
+                <h4><i class="fas fa-exclamation-circle"></i> ปัญหาที่พบ</h4>
+
+                <p>{{ s.problem_statement }}</p>
+
+            </section>
+
+            {% endif %}
+
+            {% if s.root_cause %}
+
+            <section class="kz-detail-block">
+
+                <h4><i class="fas fa-search"></i> สาเหตุ (Root Cause)</h4>
+
+                <p>{{ s.root_cause }}</p>
+
+            </section>
+
+            {% endif %}
+
+            {% if s.improvement_desc %}
+
+            <section class="kz-detail-block">
+
+                <h4><i class="fas fa-lightbulb"></i> แนวทางแก้ไข</h4>
+
+                <p>{{ s.improvement_desc }}</p>
+
+            </section>
+
+            {% endif %}
+
+            {% if s.attachments.count() %}
+            <section class="kz-detail-block">
+                <h4><i class="fas fa-paperclip"></i> เอกสารมาตรฐาน</h4>
+                <div class="kz-doc-view-list">
+                    {% for a in s.attachments.all() %}
+                    <a href="{{ url_for('static', filename=a.file_path) }}" target="_blank" rel="noopener" class="kz-doc-view-item">
+                        <i class="fas fa-file-alt"></i>
+                        <span>{{ a.original_name or a.file_path.split('/')[-1] }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            {% if s.expected_result %}
+
+            <section class="kz-detail-block">
+
+                <h4><i class="fas fa-chart-line"></i> ผลที่คาดหวัง</h4>
+
+                <p>{{ s.expected_result }}</p>
+
+            </section>
+
+            {% endif %}
+
+            {% if benefit_rows %}
+            <section class="kz-detail-block">
+                <h4><i class="fas fa-star-half-alt"></i> หัวข้อเกณฑ์ผลประโยชน์ Kaizen</h4>
+                <ul class="kz-benefit-view-list">
+                    {% for row in benefit_rows %}
+                    <li>
+                        <strong>{{ row.label_th }}{% if row.label_en %} <em>({{ row.label_en }})</em>{% endif %}</strong>
+                        {% if row.detail %}<span>{{ row.detail }}</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
+
+            {% if s.actual_result %}
+
+            <section class="kz-detail-block kz-detail-success">
+
+                <h4><i class="fas fa-check-double"></i> ผลจริงหลังดำเนินการ</h4>
+
+                <p>{{ s.actual_result }}</p>
+
+            </section>
+
+            {% endif %}
+
+        </div>
+
+
+
+        {% if before_photos or after_photos %}
+
+        <div class="kz-photo-section">
+
+            <h4 class="kz-photo-head"><i class="fas fa-images"></i> Before / After</h4>
+
+            <div class="kz-ba-compare">
+
+                {% if before_photos %}
+
+                <div class="kz-ba-col">
+
+                    <span class="kz-photo-label before">Before</span>
+
+                    <div class="kz-ba-grid">
+
+                        {% for p in before_photos %}
+
+                        {{ lightbox_thumb(
+
+                            url_for('static', filename=p.file_path),
+
+                            'Before ' ~ loop.index,
+
+                            photo_group,
+
+                            'Before ' ~ loop.index
+
+                        ) }}
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+                {% endif %}
+
+                {% if after_photos %}
+
+                <div class="kz-ba-col">
+
+                    <span class="kz-photo-label after">After</span>
+
+                    <div class="kz-ba-grid">
+
+                        {% for p in after_photos %}
+
+                        {{ lightbox_thumb(
+
+                            url_for('static', filename=p.file_path),
+
+                            'After ' ~ loop.index,
+
+                            photo_group,
+
+                            'After ' ~ loop.index
+
+                        ) }}
+
+                        {% endfor %}
+
+                    </div>
+
+                </div>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+        {% endif %}
+
+
+
+        {{ idea_timeline(s) }}
+
+
+
+        <section class="kz-view-engage-section" id="kz-comments">
+
+            <h4 class="kz-engage-head"><i class="fas fa-comments"></i> การโต้ตอบ</h4>
+
+            {{ engagement_bar(s, engagement, viewer=current_user) }}
+
+        </section>
+
+    </article>
+
+</div>
+
+
+
+{% include "kaizen/_lightbox.html" %}
+
+{% include "kaizen/_dialog_scripts.html" %}
+<script src="{{ url_for('static', filename='js/kaizen_lightbox.js') }}"></script>
+
+<script src="{{ url_for('static', filename='js/kaizen_engagement.js') }}"></script>
+
+<script>
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    var panel = document.querySelector('.kz-view-engage-section .kz-work-comment-panel');
+
+    if (panel) {
+        panel.hidden = false;
+        var engage = panel.closest('.kz-work-engage');
+        var toggle = engage ? engage.querySelector('.kz-react-btn.comment-toggle') : null;
+        if (toggle) {
+            toggle.classList.add('is-open');
+            toggle.setAttribute('aria-expanded', 'true');
+        }
+        if (window.KaizenEngagement && engage) window.KaizenEngagement.loadComments(engage);
+    }
+
+});
+
+</script>
+
+{% endblock %}
+

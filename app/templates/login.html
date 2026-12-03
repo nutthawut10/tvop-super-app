@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="{{ lang_html|default('th') }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('login.title') }}</title>
+    <script>
+        try { if (localStorage.getItem('app_dark_mode') === 'true') document.documentElement.classList.add('dark-mode-pending'); } catch (e) {}
+    </script>
+    <style>html.dark-mode-pending body { background: #0f172a !important; }</style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Prompt', -apple-system, BlinkMacSystemFont, sans-serif;
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: #f0f2f5;
+    padding: 20px;
+}
+
+/* ═══ Main Container ═══ */
+.login-page {
+    width: 100%; max-width: 1100px;
+    display: flex; border-radius: 24px; overflow: hidden;
+    box-shadow: 0 25px 80px rgba(0,0,0,.08), 0 0 0 1px rgba(0,0,0,.04);
+    background: #fff;
+    min-height: 640px;
+}
+
+/* ═══════════════════════════════════════
+   LEFT — Hero Panel
+   ═══════════════════════════════════════ */
+.lp-hero {
+    flex: 1; position: relative; display: flex; flex-direction: column;
+    justify-content: space-between; padding: 48px 52px;
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
+    overflow: hidden;
+}
+/* Animated orbs */
+.lp-orb {
+    position: absolute; border-radius: 50%; filter: blur(80px);
+    animation: orbF 8s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+.lp-orb-1 { width: 380px; height: 380px; top: -15%; right: -10%; background: rgba(99,102,241,.16); }
+.lp-orb-2 { width: 280px; height: 280px; bottom: -10%; left: -8%; background: rgba(245,158,11,.1); animation-delay: 3s; }
+.lp-orb-3 { width: 180px; height: 180px; top: 45%; left: 35%; background: rgba(16,185,129,.08); animation-delay: 5s; }
+@keyframes orbF { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(15px,-15px) scale(1.08); } }
+/* Grid overlay */
+.lp-grid {
+    position: absolute; inset: 0;
+    background-image:
+        linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size: 36px 36px;
+    pointer-events: none;
+}
+
+/* Hero Content */
+.lp-hero-content { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.lp-badge {
+    display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+    padding: 5px 14px; border-radius: 20px; margin-bottom: 20px;
+    background: rgba(99,102,241,.1); border: 1px solid rgba(99,102,241,.18);
+    color: #a5b4fc; font-size: .68rem; font-weight: 600; letter-spacing: .5px;
+}
+.lp-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: #818cf8; animation: blink 2s infinite; }
+@keyframes blink { 0%,100%{ opacity:1 } 50%{ opacity:.25 } }
+
+.lp-hero h1 {
+    font-size: 2.2rem; font-weight: 900; color: #fff;
+    line-height: 1.15; letter-spacing: -1px; margin: 0 0 14px;
+}
+.lp-hero h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, #f59e0b, #fbbf24);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.lp-hero-desc {
+    font-size: .88rem; color: rgba(255,255,255,.4); line-height: 1.7;
+    max-width: 420px; margin: 0 0 32px;
+}
+
+/* Feature Mini Cards */
+.lp-feats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 32px;
+}
+.lp-ft {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px; border-radius: 14px;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06);
+    transition: all .25s;
+}
+.lp-ft:hover { background: rgba(255,255,255,.08); transform: translateY(-2px); }
+.lp-ft-ic {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: .8rem;
+}
+.lp-ft-ic.a { background: rgba(245,158,11,.15); color: #fbbf24; }
+.lp-ft-ic.b { background: rgba(59,130,246,.15); color: #60a5fa; }
+.lp-ft-ic.c { background: rgba(16,185,129,.15); color: #34d399; }
+.lp-ft-ic.d { background: rgba(139,92,246,.15); color: #a78bfa; }
+.lp-ft-name { font-size: .74rem; font-weight: 700; color: rgba(255,255,255,.82); }
+.lp-ft-sub { font-size: .62rem; color: rgba(255,255,255,.32); }
+
+/* Trust/Stats Bar */
+.lp-trust {
+    display: flex; gap: 24px; margin-bottom: 28px;
+}
+.lp-trust-item { text-align: center; }
+.lp-trust-val {
+    font-size: 1.3rem; font-weight: 800; color: #fff;
+    display: block; line-height: 1;
+}
+.lp-trust-label {
+    font-size: .6rem; color: rgba(255,255,255,.3);
+    text-transform: uppercase; font-weight: 600; letter-spacing: .5px; margin-top: 4px;
+}
+
+/* Company Footer */
+.lp-bottom { position: relative; z-index: 2; }
+.lp-comp {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; border-radius: 12px;
+    background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.05);
+}
+.lp-comp-logo {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: linear-gradient(135deg, #f59e0b, #fbbf24);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: .8rem;
+}
+.lp-comp p { margin: 0; font-size: .66rem; color: rgba(255,255,255,.3); line-height: 1.4; }
+.lp-comp strong { color: rgba(255,255,255,.55); font-weight: 600; }
+
+/* ═══════════════════════════════════════
+   RIGHT — Login Form Panel
+   ═══════════════════════════════════════ */
+.lp-form {
+    flex: 0 0 380px; display: flex; align-items: center; justify-content: center;
+    padding: 36px 36px; background: #fff;
+}
+.lp-form-inner { width: 100%; max-width: 340px; }
+
+.lp-form-head { margin-bottom: 24px; text-align: center; }
+.lp-form-logo {
+    width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 16px;
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 1.3rem;
+    box-shadow: 0 6px 20px rgba(99,102,241,.25);
+}
+.lp-form-head h2 {
+    font-size: 1.35rem; font-weight: 800; color: #0f172a;
+    margin: 0 0 4px; letter-spacing: -.3px;
+}
+.lp-form-head p { font-size: .82rem; color: #94a3b8; margin: 0; }
+
+/* SSO Button */
+.lp-sso {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 13px 18px; border-radius: 12px;
+    font-size: .84rem; font-weight: 700; cursor: pointer;
+    transition: all .2s; text-decoration: none; border: none;
+    margin-bottom: 24px; position: relative; overflow: hidden;
+}
+.lp-sso::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,.08));
+    pointer-events: none;
+}
+.lp-sso-ms { background: linear-gradient(135deg, #1e293b, #334155); color: #fff; box-shadow: 0 3px 12px rgba(30,41,59,.15); }
+.lp-sso-ms:hover { color: #fff; transform: translateY(-2px); box-shadow: 0 6px 24px rgba(30,41,59,.2); }
+.lp-sso-one { background: linear-gradient(135deg, #059669, #10b981); color: #fff; box-shadow: 0 3px 12px rgba(16,185,129,.15); }
+.lp-sso-one:hover { color: #fff; transform: translateY(-2px); box-shadow: 0 6px 24px rgba(16,185,129,.2); }
+
+/* Divider */
+.lp-div {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 20px; font-size: .72rem; color: #cbd5e1; font-weight: 500;
+}
+.lp-div::before, .lp-div::after { content: ''; flex: 1; height: 1px; background: #eef0f4; }
+
+/* Inputs */
+.lp-field { margin-bottom: 14px; }
+.lp-field label {
+    display: block; font-size: .68rem; font-weight: 700;
+    color: #64748b; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .7px;
+}
+.lp-iw { position: relative; }
+.lp-iw i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #b0b8c4; font-size: .78rem; transition: .15s; }
+.lp-iw input {
+    width: 100%; padding: 12px 14px 12px 40px;
+    border: 2px solid #eef0f4; border-radius: 11px;
+    font-size: .85rem; color: #0f172a; background: #f8fafc;
+    outline: none; transition: all .2s;
+}
+.lp-iw input:focus { border-color: #6366f1; background: #fff; box-shadow: 0 0 0 4px rgba(99,102,241,.08); }
+.lp-iw input:focus ~ i { color: #6366f1; }
+.lp-iw input::placeholder { color: #c4c9d2; }
+
+/* Submit */
+.lp-submit {
+    width: 100%; padding: 13px; border: none; border-radius: 12px;
+    font-size: .88rem; font-weight: 700; color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    box-shadow: 0 4px 16px rgba(99,102,241,.28);
+    transition: all .2s; margin-top: 4px;
+}
+.lp-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(99,102,241,.32); }
+.lp-submit:active { transform: translateY(0); }
+
+/* Manual link */
+.lp-ml { text-align: center; margin-top: 16px; }
+.lp-ml a { font-size: .72rem; color: #94a3b8; text-decoration: none; transition: .15s; }
+.lp-ml a:hover { color: #6366f1; }
+
+/* ═══ Collapsible Local Login ═══ */
+.lp-local-toggle {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    margin-bottom: 4px; font-size: .72rem; color: #94a3b8; font-weight: 500;
+    cursor: pointer; user-select: none; transition: color .2s;
+    border: none; background: none; padding: 0;
+}
+.lp-local-toggle:hover { color: #6366f1; }
+.lp-local-toggle::before, .lp-local-toggle::after { content: ''; flex: 1; height: 1px; background: #eef0f4; }
+.lp-local-toggle .lp-toggle-text { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lp-local-toggle .lp-toggle-arrow {
+    display: inline-flex; width: 18px; height: 18px; border-radius: 50%;
+    align-items: center; justify-content: center;
+    background: #f1f5f9; font-size: .55rem; color: #94a3b8;
+    transition: transform .3s ease, background .2s;
+}
+.lp-local-toggle:hover .lp-toggle-arrow { background: #e0e7ff; color: #6366f1; }
+.lp-local-toggle.expanded .lp-toggle-arrow { transform: rotate(180deg); }
+.lp-local-body {
+    overflow: hidden; transition: max-height .35s ease, opacity .25s ease;
+    max-height: 0; opacity: 0;
+}
+.lp-local-body.open { opacity: 1; }
+
+/* Developer credit */
+.lp-credit {
+    text-align: center; margin-top: 24px; padding-top: 18px;
+    border-top: 1px solid #f1f3f5; font-size: .65rem; color: #c0c6ce;
+}
+.lp-credit span { color: #ef4444; }
+
+/* ═══ Flash Toasts ═══ */
+.lp-toasts {
+    position: fixed; top: 20px; right: 20px; z-index: 99999;
+    display: flex; flex-direction: column; gap: 10px;
+    max-width: 380px; width: 100%;
+}
+.lp-toast {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px; border-radius: 14px;
+    background: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.12), 0 0 0 1px rgba(0,0,0,.04);
+    animation: toastSlideIn .4s cubic-bezier(.34,1.56,.64,1);
+    position: relative; overflow: hidden;
+}
+.lp-toast::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+}
+.lp-toast.danger::before { background: linear-gradient(180deg, #ef4444, #dc2626); }
+.lp-toast.warning::before { background: linear-gradient(180deg, #f59e0b, #d97706); }
+.lp-toast.success::before { background: linear-gradient(180deg, #10b981, #059669); }
+.lp-toast.info::before { background: linear-gradient(180deg, #3b82f6, #2563eb); }
+.lp-toast-icon {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .85rem;
+}
+.lp-toast.danger .lp-toast-icon { background: #fef2f2; color: #ef4444; }
+.lp-toast.warning .lp-toast-icon { background: #fffbeb; color: #f59e0b; }
+.lp-toast.success .lp-toast-icon { background: #f0fdf4; color: #10b981; }
+.lp-toast.info .lp-toast-icon { background: #eff6ff; color: #3b82f6; }
+.lp-toast-body { flex: 1; min-width: 0; }
+.lp-toast-title { font-size: .78rem; font-weight: 700; color: #0f172a; margin-bottom: 2px; }
+.lp-toast-msg { font-size: .72rem; color: #64748b; line-height: 1.4; }
+.lp-toast-close {
+    width: 24px; height: 24px; border-radius: 6px; border: none;
+    background: transparent; color: #94a3b8; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .65rem; transition: all .15s; flex-shrink: 0;
+}
+.lp-toast-close:hover { background: #f1f5f9; color: #475569; }
+.lp-toast-bar {
+    position: absolute; bottom: 0; left: 0; height: 3px;
+    border-radius: 0 0 0 14px;
+    animation: toastBar 5s linear forwards;
+}
+.lp-toast.danger .lp-toast-bar { background: #ef4444; }
+.lp-toast.warning .lp-toast-bar { background: #f59e0b; }
+.lp-toast.success .lp-toast-bar { background: #10b981; }
+.lp-toast.info .lp-toast-bar { background: #3b82f6; }
+@keyframes toastSlideIn { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:translateX(0); } }
+@keyframes toastBar { from { width:100%; } to { width:0%; } }
+
+/* ═══ System Announcements (inside dark hero) ═══ */
+.lp-announcements {
+    margin-bottom: 24px;
+}
+.lp-ann {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 14px; border-radius: 12px;
+    margin-bottom: 8px; position: relative;
+    animation: annFadeIn .5s ease;
+    backdrop-filter: blur(12px);
+}
+.lp-ann.warning {
+    background: rgba(245,158,11,.1);
+    border: 1px solid rgba(245,158,11,.18);
+}
+.lp-ann.info {
+    background: rgba(59,130,246,.1);
+    border: 1px solid rgba(59,130,246,.15);
+}
+.lp-ann.success {
+    background: rgba(16,185,129,.1);
+    border: 1px solid rgba(16,185,129,.15);
+}
+.lp-ann-icon {
+    width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .75rem;
+}
+.lp-ann.warning .lp-ann-icon { background: rgba(245,158,11,.18); color: #fbbf24; }
+.lp-ann.info .lp-ann-icon { background: rgba(59,130,246,.18); color: #60a5fa; }
+.lp-ann.success .lp-ann-icon { background: rgba(16,185,129,.18); color: #34d399; }
+.lp-ann-content { flex: 1; min-width: 0; }
+.lp-ann-title { font-size: .72rem; font-weight: 700; color: rgba(255,255,255,.85); line-height: 1; margin-bottom: 3px; }
+.lp-ann-msg { font-size: .66rem; color: rgba(255,255,255,.45); line-height: 1.4; }
+.lp-announcements--form { margin-bottom: 16px; }
+.lp-announcements--form .lp-ann { backdrop-filter: none; }
+.lp-announcements--form .lp-ann.warning {
+    background: rgba(245,158,11,.12);
+    border: 1px solid rgba(245,158,11,.25);
+}
+.lp-announcements--form .lp-ann-title { color: #92400e; }
+.lp-announcements--form .lp-ann-msg { color: #b45309; }
+.lp-announcements--form .lp-ann-icon { background: rgba(245,158,11,.15); color: #d97706; }
+.lp-ann-badge {
+    position: absolute; top: -4px; right: -4px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #ef4444; color: #fff; font-size: .55rem;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; border: 2px solid #1e293b;
+    animation: annPulse 2s infinite;
+}
+@keyframes annFadeIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+@keyframes annPulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.15); } }
+
+/* ═══════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════ */
+@media (max-width: 960px) {
+    body { padding: 0; align-items: stretch; }
+    .login-page {
+        max-width: 100%; border-radius: 0; min-height: 100vh;
+        flex-direction: column; box-shadow: none;
+    }
+    .lp-hero { padding: 36px 32px 28px; }
+    .lp-hero h1 { font-size: 1.7rem; }
+    .lp-hero-desc { font-size: .82rem; margin-bottom: 20px; }
+    .lp-feats { gap: 8px; margin-bottom: 20px; }
+    .lp-trust { margin-bottom: 20px; }
+    .lp-form { flex: none; padding: 36px 32px 40px; }
+    .lp-form-inner { max-width: 100%; }
+}
+
+@media (max-width: 640px) {
+    /* Hide hero entirely on mobile — show only login form card */
+    .lp-hero { display: none; }
+    body { padding: 12px 10px; background: linear-gradient(160deg, #eef2f7 0%, #e2e8f0 100%); }
+    .login-page {
+        justify-content: center; border-radius: 14px; min-height: auto;
+        box-shadow: 0 8px 32px rgba(0,0,0,.08), 0 0 0 1px rgba(0,0,0,.04);
+    }
+    .lp-form {
+        flex: none; display: flex; align-items: flex-start; justify-content: center;
+        padding: 28px 22px 24px; border-radius: 14px;
+        background: #fff;
+    }
+    .lp-form-inner { max-width: 380px; }
+    .lp-form-logo { width: 48px; height: 48px; font-size: 1.1rem; margin-bottom: 12px; }
+    .lp-form-head { margin-bottom: 20px; }
+    .lp-form-head h2 { font-size: 1.35rem; }
+    .lp-form-head p { font-size: .88rem; }
+    .lp-sso { margin-bottom: 16px; font-size: .9rem; padding: 14px 18px; }
+    .lp-div { margin-bottom: 14px; font-size: .78rem; }
+    .lp-field { margin-bottom: 14px; }
+    .lp-field label { font-size: .74rem; }
+    .lp-iw input { font-size: .92rem; padding: 13px 14px 13px 40px; }
+    .lp-submit { padding: 14px; font-size: .95rem; }
+    .lp-credit { margin-top: 16px; padding-top: 14px; font-size: .7rem; }
+}
+
+@media (max-width: 400px) {
+    body { padding: 8px 6px; }
+    .login-page { border-radius: 10px; }
+    .lp-form { padding: 22px 16px 20px; border-radius: 10px; }
+    .lp-form-logo { width: 44px; height: 44px; font-size: 1rem; margin-bottom: 10px; border-radius: 12px; }
+    .lp-form-head { margin-bottom: 16px; }
+    .lp-form-head h2 { font-size: 1.25rem; }
+    .lp-form-head p { font-size: .84rem; }
+    .lp-sso { padding: 13px 16px; font-size: .86rem; border-radius: 10px; }
+    .lp-iw input { padding: 12px 14px 12px 38px; font-size: .88rem; border-radius: 10px; }
+    .lp-submit { padding: 13px; font-size: .9rem; border-radius: 10px; }
+}
+
+/* ═══ Dark Mode ═══ */
+body.dark-mode {
+    background: #0f172a !important;
+}
+body.dark-mode .login-page {
+    background: #16213e;
+    box-shadow: 0 25px 80px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.06);
+}
+body.dark-mode .lp-form {
+    background: #16213e;
+}
+body.dark-mode .lp-form-head h2 { color: #f0f0f0; }
+body.dark-mode .lp-form-head p,
+body.dark-mode .lp-div,
+body.dark-mode .lp-ml a,
+body.dark-mode .lp-local-toggle { color: #8b8fa3; }
+body.dark-mode .lp-field label { color: #b0b4c8; }
+body.dark-mode .lp-iw input {
+    background: #1a1a35;
+    border-color: #2a2a4a;
+    color: #e0e0f0;
+}
+body.dark-mode .lp-iw input:focus { border-color: #6366f1; background: #1e1e3a; }
+body.dark-mode .lp-div::before,
+body.dark-mode .lp-div::after,
+body.dark-mode .lp-local-toggle::before,
+body.dark-mode .lp-local-toggle::after { background: #2a2a4a; }
+body.dark-mode .lp-local-toggle .lp-toggle-arrow { background: #1a1a35; color: #8b8fa3; }
+body.dark-mode .lp-credit { border-top-color: #2a2a4a; color: #6b6f83; }
+body.dark-mode .lp-toast { background: #16213e; border-color: #2a2a4a; }
+body.dark-mode .lp-toast-title { color: #e0e0f0; }
+body.dark-mode .lp-toast-msg { color: #8b8fa3; }
+body.dark-mode .lp-toast-close:hover { background: #1a1a35; color: #d0d4e8; }
+.lang-switch { display:inline-flex; align-items:center; padding:3px; border-radius:999px; border:1px solid #e2e8f0; background:#f8fafc; gap:2px; }
+.lang-switch-btn { min-width:34px; height:28px; padding:0 9px; border-radius:999px; font-size:.68rem; font-weight:800; letter-spacing:.04em; color:#64748b; text-decoration:none !important; display:inline-flex; align-items:center; justify-content:center; }
+.lang-switch-btn.is-active { background:#4361ee; color:#fff; }
+@media (max-width: 640px) {
+    body.dark-mode { background: #0f172a !important; }
+    body.dark-mode .login-page { box-shadow: 0 8px 32px rgba(0,0,0,.3); }
+    body.dark-mode .lp-form { background: #16213e; }
+}
+
+.lp-dark-toggle {
+    position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+    width: 46px; height: 46px; border-radius: 50%; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 1.1rem;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.2); transition: all .3s;
+}
+.lp-dark-toggle:hover { transform: translateY(-2px); }
+body.dark-mode .lp-dark-toggle {
+    background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+    color: #1a1a2e;
+}
+    </style>
+</head>
+<body>
+<script>
+    try {
+        if (localStorage.getItem('app_dark_mode') === 'true') document.body.classList.add('dark-mode');
+        document.documentElement.classList.remove('dark-mode-pending');
+    } catch (e) {}
+</script>
+
+<div class="login-page">
+    <!-- ═══ LEFT: Hero ═══ -->
+    <div class="lp-hero">
+        <div class="lp-orb lp-orb-1"></div>
+        <div class="lp-orb lp-orb-2"></div>
+        <div class="lp-orb lp-orb-3"></div>
+        <div class="lp-grid"></div>
+
+        <div class="lp-hero-content">
+            <div class="lp-badge">
+                <span class="dot"></span> {{ _('login.badge') }}
+            </div>
+
+            {% if announcements %}
+            <div class="lp-announcements">
+                {% for ann in announcements %}
+                <div class="lp-ann {{ ann.type }}">
+                    <div class="lp-ann-icon"><i class="{{ ann.icon }}"></i></div>
+                    <div class="lp-ann-content">
+                        <div class="lp-ann-title">{{ ann.title }}</div>
+                        <div class="lp-ann-msg">{{ ann.message }}</div>
+                    </div>
+                    {% if ann.type == 'warning' %}<span class="lp-ann-badge">!</span>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <h1>{{ _('login.hero_title') }}<br><em>{{ _('login.hero_em') }}</em></h1>
+            <p class="lp-hero-desc">
+                {{ _('login.hero_desc') }}
+            </p>
+
+            <div class="lp-feats">
+                <div class="lp-ft">
+                    <div class="lp-ft-ic a"><i class="fas fa-wine-bottle"></i></div>
+                    <div><div class="lp-ft-name">{{ _('login.feat.oil') }}</div><div class="lp-ft-sub">{{ _('login.feat.oil_sub') }}</div></div>
+                </div>
+                <div class="lp-ft">
+                    <div class="lp-ft-ic b"><i class="fas fa-car-side"></i></div>
+                    <div><div class="lp-ft-name">{{ _('login.feat.car') }}</div><div class="lp-ft-sub">{{ _('login.feat.car_sub') }}</div></div>
+                </div>
+                <div class="lp-ft">
+                    <div class="lp-ft-ic c"><i class="fas fa-graduation-cap"></i></div>
+                    <div><div class="lp-ft-name">{{ _('login.feat.lms') }}</div><div class="lp-ft-sub">{{ _('login.feat.lms_sub') }}</div></div>
+                </div>
+                <div class="lp-ft">
+                    <div class="lp-ft-ic d"><i class="fas fa-chart-pie"></i></div>
+                    <div><div class="lp-ft-name">{{ _('login.feat.profile') }}</div><div class="lp-ft-sub">{{ _('login.feat.profile_sub') }}</div></div>
+                </div>
+            </div>
+
+            <div class="lp-trust">
+                <div class="lp-trust-item">
+                    <span class="lp-trust-val">{{ employee_count }}</span>
+                    <div class="lp-trust-label">{{ _('login.trust.employees') }}</div>
+                </div>
+                <div class="lp-trust-item">
+                    <span class="lp-trust-val">3</span>
+                    <div class="lp-trust-label">{{ _('login.trust.services') }}</div>
+                </div>
+                <div class="lp-trust-item">
+                    <span class="lp-trust-val">24/7</span>
+                    <div class="lp-trust-label">{{ _('login.trust.ready') }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="lp-bottom">
+
+            <div class="lp-comp">
+                <div class="lp-comp-logo"><i class="fas fa-industry"></i></div>
+                <p><strong>บริษัท ธนากรผลิตภัณฑ์น้ำมันพืช จำกัด</strong><br>Thanakorn Vegetable Oil Products Co., Ltd.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ RIGHT: Login Form ═══ -->
+    <div class="lp-form">
+        <div class="lp-form-inner">
+            <div class="lp-form-head">
+                <div class="d-flex justify-content-end mb-2">{% set compact = true %}{% include 'portal/_lang_switch.html' %}</div>
+                <div class="lp-form-logo"><i class="fas fa-oil-can"></i></div>
+                <h2>{{ _('login.welcome') }}</h2>
+                <p>{{ _('login.welcome_sub') }}</p>
+            </div>
+
+            {% if announcements %}
+            <div class="lp-announcements lp-announcements--form d-md-none">
+                {% for ann in announcements %}
+                <div class="lp-ann {{ ann.type }}">
+                    <div class="lp-ann-icon"><i class="{{ ann.icon }}"></i></div>
+                    <div class="lp-ann-content">
+                        <div class="lp-ann-title">{{ ann.title }}</div>
+                        <div class="lp-ann-msg">{{ ann.message }}</div>
+                    </div>
+                    {% if ann.type == 'warning' %}<span class="lp-ann-badge">!</span>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+
+            {% if sso_type == 'msad' %}
+            <a href="{{ url_for('auth.login_sso') }}" class="lp-sso lp-sso-ms">
+                <i class="fab fa-microsoft" style="font-size:1rem;"></i>
+                {{ _('login.sso_ms') }}
+            </a>
+            {% else %}
+            <a href="{{ url_for('auth.login_oneid') }}" class="lp-sso lp-sso-one">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="8.5" cy="7" r="4"></circle>
+                    <polyline points="17 11 19 13 23 9"></polyline>
+                </svg>
+                {{ _('login.sso_one') }}
+            </a>
+            {% endif %}
+
+            <button type="button" class="lp-local-toggle" id="localLoginToggle" onclick="toggleLocalLogin()">
+                <span class="lp-toggle-text">
+                    <span>{{ _('login.or_local') }}</span>
+                    <span class="lp-toggle-arrow"><i class="fas fa-chevron-down"></i></span>
+                </span>
+            </button>
+
+            <div class="lp-local-body" id="localLoginBody">
+                <form method="POST" action="{{ url_for('auth.login') }}" style="padding-top:14px;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="lp-field">
+                        <label>{{ _('login.employee_id') }}</label>
+                        <div class="lp-iw">
+                            <input type="text" id="employee_id" name="employee_id" placeholder="{{ _('login.employee_ph') }}" required>
+                            <i class="fas fa-id-badge"></i>
+                        </div>
+                    </div>
+
+                    <div class="lp-field">
+                        <label>{{ _('login.password') }}</label>
+                        <div class="lp-iw">
+                            <input type="password" id="password" name="password" placeholder="{{ _('login.password_ph') }}" required>
+                            <i class="fas fa-lock"></i>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="lp-submit">{{ _('login.submit') }}</button>
+                </form>
+            </div>
+
+            <div class="lp-ml">
+                {% if sso_type != 'msad' %}
+                <a href="{{ url_for('auth.login', fallback=1) }}">
+                    <i class="fas fa-key" style="margin-right:3px;"></i> {{ _('login.manual') }}
+                </a>
+                {% endif %}
+            </div>
+
+            <div class="lp-credit" onclick="openDevProfile()" style="cursor:pointer;">
+                </> Crafted with <span>❤</span> by Quety © 2026
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Developer Profile Modal -->
+<div id="devProfileModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;" onclick="if(event.target===this)closeDevProfile()">
+    <div style="background:#fff;border-radius:22px;width:100%;max-width:420px;box-shadow:0 25px 80px rgba(0,0,0,.2);overflow:hidden;position:relative;animation:devCardIn .35s ease;">
+        <button onclick="closeDevProfile()" style="position:absolute;top:14px;right:14px;z-index:2;width:32px;height:32px;border-radius:50%;border:none;background:rgba(255,255,255,.2);color:rgba(255,255,255,.7);cursor:pointer;font-size:.8rem;display:flex;align-items:center;justify-content:center;"><i class="fas fa-times"></i></button>
+        <div style="background:linear-gradient(135deg,#1e3a5f 0%,#0a1628 100%);padding:32px 24px 24px;text-align:center;position:relative;overflow:hidden;">
+            <div style="position:relative;display:inline-block;margin-bottom:14px;">
+                <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#fbbf24);display:flex;align-items:center;justify-content:center;font-size:1.8rem;color:#fff;position:relative;z-index:1;border:3px solid rgba(255,255,255,.2);overflow:hidden;">
+                    <i class="fas fa-user"></i>
+                </div>
+            </div>
+            <h3 style="margin:0;font-size:1.15rem;font-weight:700;color:#fff;letter-spacing:.3px;">Nutthawut Meekla</h3>
+            <p style="margin:6px 0 0;font-size:.78rem;color:rgba(255,255,255,.55);font-weight:500;"><i class="fas fa-code" style="margin-right:4px;color:#fbbf24;"></i> Full-Stack Developer</p>
+        </div>
+        <div style="padding:20px 24px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;">
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #f1f5f9;">
+                    <i class="fas fa-id-badge" style="color:#6366f1;font-size:.8rem;margin-top:2px;"></i>
+                    <div><span style="display:block;font-size:.65rem;color:#94a3b8;font-weight:600;text-transform:uppercase;">รหัสพนักงาน</span><span style="display:block;font-size:.82rem;font-weight:600;color:#1e293b;">0949</span></div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #f1f5f9;">
+                    <i class="fas fa-building" style="color:#6366f1;font-size:.8rem;margin-top:2px;"></i>
+                    <div><span style="display:block;font-size:.65rem;color:#94a3b8;font-weight:600;text-transform:uppercase;">แผนก</span><span style="display:block;font-size:.82rem;font-weight:600;color:#1e293b;">DSBI</span></div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #f1f5f9;">
+                    <i class="fas fa-envelope" style="color:#6366f1;font-size:.8rem;margin-top:2px;"></i>
+                    <div><span style="display:block;font-size:.65rem;color:#94a3b8;font-weight:600;text-transform:uppercase;">อีเมล</span><span style="display:block;font-size:.82rem;font-weight:600;color:#1e293b;">nutthawut@cook.co.th</span></div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #f1f5f9;">
+                    <i class="fas fa-map-marker-alt" style="color:#6366f1;font-size:.8rem;margin-top:2px;"></i>
+                    <div><span style="display:block;font-size:.65rem;color:#94a3b8;font-weight:600;text-transform:uppercase;">สถานที่</span><span style="display:block;font-size:.82rem;font-weight:600;color:#1e293b;">ห้อง iT</span></div>
+                </div>
+            </div>
+            <div>
+                <span style="display:block;font-size:.68rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Tech Stack</span>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fab fa-python" style="color:#6366f1;"></i> Python</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fab fa-js-square" style="color:#6366f1;"></i> JavaScript</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fas fa-flask" style="color:#6366f1;"></i> Flask</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fab fa-html5" style="color:#6366f1;"></i> HTML/CSS</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fas fa-database" style="color:#6366f1;"></i> SQL</span>
+                </div>
+            </div>
+        </div>
+        <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #f1f5f9;text-align:center;">
+            <span style="font-size:.75rem;color:#94a3b8;font-style:italic;"><i class="fas fa-quote-left" style="color:#cbd5e1;margin-right:4px;font-size:.6rem;"></i> ระบบนี้ถูกพัฒนาเพื่อ HR Service Center</span>
+        </div>
+    </div>
+</div>
+<style>@keyframes devCardIn { from{opacity:0;transform:scale(.9) translateY(20px)} to{opacity:1;transform:scale(1) translateY(0)} }</style>
+<script>
+function openDevProfile() { document.getElementById('devProfileModal').style.display = 'flex'; }
+function closeDevProfile() { document.getElementById('devProfileModal').style.display = 'none'; }
+
+// ── Collapsible Local Login ──
+function toggleLocalLogin() {
+    const body = document.getElementById('localLoginBody');
+    const toggle = document.getElementById('localLoginToggle');
+    if (body.classList.contains('open')) {
+        body.style.maxHeight = '0';
+        body.classList.remove('open');
+        toggle.classList.remove('expanded');
+    } else {
+        body.style.maxHeight = body.scrollHeight + 'px';
+        body.classList.add('open');
+        toggle.classList.add('expanded');
+    }
+}
+
+
+// Flash toast auto-dismiss
+document.querySelectorAll('.lp-toast').forEach(function(toast) {
+    setTimeout(function() {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(40px)';
+        toast.style.transition = 'all .3s ease';
+        setTimeout(function() { toast.remove(); }, 300);
+    }, 5000);
+});
+function dismissToast(el) {
+    const toast = el.closest('.lp-toast');
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(40px)';
+    toast.style.transition = 'all .3s ease';
+    setTimeout(function() { toast.remove(); }, 300);
+}
+</script>
+
+<!-- Flash Message Toasts -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="lp-toasts">
+    {% for category, message in messages %}
+    <div class="lp-toast {{ category }}">
+        <div class="lp-toast-icon">
+            {% if category == 'danger' %}<i class="fas fa-exclamation-circle"></i>
+            {% elif category == 'warning' %}<i class="fas fa-exclamation-triangle"></i>
+            {% elif category == 'success' %}<i class="fas fa-check-circle"></i>
+            {% else %}<i class="fas fa-info-circle"></i>{% endif %}
+        </div>
+        <div class="lp-toast-body">
+            <div class="lp-toast-title">
+                {% if category == 'danger' %}เกิดข้อผิดพลาด
+                {% elif category == 'warning' %}แจ้งเตือน
+                {% elif category == 'success' %}สำเร็จ
+                {% else %}แจ้งเตือน{% endif %}
+            </div>
+            <div class="lp-toast-msg">{{ message }}</div>
+        </div>
+        <button class="lp-toast-close" onclick="dismissToast(this)"><i class="fas fa-times"></i></button>
+        <div class="lp-toast-bar"></div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+<button type="button" class="lp-dark-toggle" id="loginDarkToggle" title="สลับโหมดมืด/สว่าง">
+    <i class="fas fa-moon" id="loginDarkIcon"></i>
+</button>
+<script>
+(function () {
+    var btn = document.getElementById('loginDarkToggle');
+    var icon = document.getElementById('loginDarkIcon');
+    function syncIcon() {
+        if (icon) icon.className = document.body.classList.contains('dark-mode') ? 'fas fa-sun' : 'fas fa-moon';
+    }
+    syncIcon();
+    if (btn) {
+        btn.addEventListener('click', function () {
+            document.body.classList.toggle('dark-mode');
+            localStorage.setItem('app_dark_mode', document.body.classList.contains('dark-mode') ? 'true' : 'false');
+            syncIcon();
+        });
+    }
+})();
+</script>
+
+</body>
+</html>

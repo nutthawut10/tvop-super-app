@@ -1,0 +1,440 @@
+{% extends "base.html" %}
+{% block title %}รายงาน — สรุปการสั่งซื้อน้ำมันพืช{% endblock %}
+
+{% block content %}
+<div class="rpt-app">
+    <!-- Header -->
+    <div class="rpt-header">
+        <div class="rpt-header-left">
+            <a href="{{ url_for('oil_sales_bp.admin_dashboard') }}" class="rpt-back"><i class="fas fa-arrow-left"></i></a>
+            <div>
+                <small class="rpt-label">OIL SALES — รายงาน</small>
+                <h1 class="rpt-title">รายงานการสั่งซื้อน้ำมันพืชสวัสดิการ</h1>
+            </div>
+        </div>
+        <div class="rpt-header-right">
+            <form id="yearForm" method="get" style="display:flex;align-items:center;gap:8px;">
+                <select name="year" class="rpt-select" onchange="this.form.submit()">
+                    {% for y in available_years %}
+                    <option value="{{ y }}" {{ 'selected' if y == year }}>ปี {{ y + 543 }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Tabs -->
+    <div class="rpt-tabs">
+        <button class="rpt-tab active" data-tab="bottles" onclick="switchTab('bottles')">
+            <i class="fas fa-wine-bottle"></i> ซื้อรายขวด (รายเดือน)
+        </button>
+        <button class="rpt-tab" data-tab="boxes" onclick="switchTab('boxes')">
+            <i class="fas fa-box"></i> ซื้อรายหีบ (ขายปลายปี)
+        </button>
+    </div>
+
+    <!-- ═══════════════ TAB 1: BOTTLES ═══════════════ -->
+    <div id="panelBottles" class="rpt-panel">
+
+        <!-- Sub-tabs inside Tab 1 -->
+        <div class="rpt-subtabs">
+            <button class="rpt-subtab active" onclick="switchSub('detail')">
+                <i class="fas fa-users"></i> รายละเอียดรายคน
+            </button>
+            <button class="rpt-subtab" onclick="switchSub('summary')">
+                <i class="fas fa-chart-bar"></i> สรุปรายเดือน
+            </button>
+        </div>
+
+        <!-- ── Sub 1: Per-person Detail ── -->
+        <div id="subDetail" class="rpt-subpanel">
+            <div class="rpt-card">
+                <div class="rpt-card-head">
+                    <h2><i class="fas fa-list-alt"></i> รายงานสรุป การสั่งซื้อน้ำมันพืชสวัสดิการรายเดือน</h2>
+                    <div class="rpt-card-actions">
+                        <!-- Month selector -->
+                        <form method="get" id="bottleMonthForm" style="display:inline-flex;gap:6px;align-items:center;">
+                            <input type="hidden" name="year" value="{{ year }}">
+                            <select name="month" class="rpt-select-sm" onchange="this.form.submit()">
+                                {% set months_th = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'] %}
+                                {% for i in range(1, 13) %}
+                                <option value="{{ i }}" {{ 'selected' if i == sel_month }}>{{ months_th[i-1] }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                        <span class="rpt-divider">|</span>
+                        <!-- Date range -->
+                        <form method="get" id="bottleDateForm" style="display:inline-flex;gap:6px;align-items:center;">
+                            <input type="hidden" name="year" value="{{ year }}">
+                            <label class="rpt-date-label">ตั้งแต่</label>
+                            <input type="date" name="bottle_start" value="{{ bottle_start }}" class="rpt-date-input">
+                            <label class="rpt-date-label">ถึง</label>
+                            <input type="date" name="bottle_end" value="{{ bottle_end }}" class="rpt-date-input">
+                            <button type="submit" class="rpt-btn-sm rpt-btn-search"><i class="fas fa-search"></i> ค้นหา</button>
+                        </form>
+                        <span class="rpt-divider">|</span>
+                        <button class="rpt-btn-sm rpt-btn-excel" onclick="exportTable('bottleDetailTable','รายละเอียดขวด')"><i class="fas fa-file-excel"></i> Excel</button>
+                        <button class="rpt-btn-sm rpt-btn-pdf" onclick="exportPDF('bottleDetailTable','รายงานสั่งซื้อรายขวด')"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+
+                <div class="rpt-table-wrap">
+                    <table class="rpt-table" id="bottleDetailTable">
+                        <thead>
+                            <tr>
+                                <th rowspan="2">#</th>
+                                <th rowspan="2">วันที่ซื้อ</th>
+                                <th rowspan="2">รหัส</th>
+                                <th rowspan="2">ชื่อ - นามสกุล</th>
+                                <th rowspan="2">แผนก</th>
+                                <th colspan="{{ bottle_products|length }}" class="th-group">จำนวนขวด</th>
+                                <th rowspan="2">รวมเงิน</th>
+                            </tr>
+                            <tr>
+                                {% for p in bottle_products %}
+                                <th class="th-product">{{ p.name }}<br><small>{{ p.bottle_size or '' }}</small></th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if person_bottle_rows %}
+                            {% for row in person_bottle_rows %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ row.date }}</td>
+                                <td>{{ row.employee_id }}</td>
+                                <td class="td-left">{{ row.name }}</td>
+                                <td>{{ row.dept }}</td>
+                                {% for p in bottle_products %}
+                                <td class="td-num">{{ row.products[p.key].bottles if p.key in row.products else '' }}</td>
+                                {% endfor %}
+                                <td class="td-right td-money">{{ "{:,.0f}".format(row.total) }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr><td colspan="99" class="td-empty"><i class="fas fa-folder-open"></i> ไม่มีข้อมูลในช่วงวันที่ที่เลือก</td></tr>
+                            {% endif %}
+                        </tbody>
+                        {% if person_bottle_rows %}
+                        <tfoot>
+                            <tr class="foot-bottles">
+                                <td colspan="5" class="td-right"><strong>รวม (ขวด)</strong></td>
+                                {% for p in bottle_products %}
+                                <td class="td-num"><strong>{{ bottle_totals[p.key] if bottle_totals[p.key] else '' }}</strong></td>
+                                {% endfor %}
+                                <td class="td-right td-money"><strong>{{ "{:,.0f}".format(bottle_grand) }}</strong></td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Sub 2: Monthly Summary ── -->
+        <div id="subSummary" class="rpt-subpanel" style="display:none;">
+            <div class="rpt-card">
+                <div class="rpt-card-head">
+                    <h2><i class="fas fa-chart-bar"></i> รายงานสรุป รายงานการจำหน่ายน้ำมันพืชราคาพิเศษรายเดือน</h2>
+                    <div class="rpt-card-actions">
+                        <button class="rpt-btn-sm rpt-btn-excel" onclick="exportTable('monthlySummaryTable','สรุปรายเดือน')"><i class="fas fa-file-excel"></i> Excel</button>
+                        <button class="rpt-btn-sm rpt-btn-pdf" onclick="exportPDF('monthlySummaryTable','รายงานสรุปรายเดือน')"><i class="fas fa-file-pdf"></i> PDF</button>
+                    </div>
+                </div>
+                <p class="rpt-subtitle">รายงานการจำหน่ายน้ำมันพืชราคาพิเศษรายเดือน ปี {{ year_thai }}</p>
+
+                <div class="rpt-table-wrap">
+                    <table class="rpt-table" id="monthlySummaryTable">
+                        <thead>
+                            <tr>
+                                <th rowspan="2">ปี {{ year_thai }}</th>
+                                <th colspan="3" class="th-group">จำนวนพนักงาน (คน)</th>
+                                <th rowspan="2">รวม<br>จำนวนหีบ</th>
+                                <th rowspan="2">รวม<br>จำนวนเงิน</th>
+                                {% for p in bottle_products %}
+                                <th colspan="2" class="th-product-group">{{ p.name }}<br><small>{{ p.bottle_size or '' }}</small></th>
+                                {% endfor %}
+                            </tr>
+                            <tr>
+                                <th class="th-sub">จำนวนพนักงาน</th>
+                                <th class="th-sub">ไม่ซื้อ</th>
+                                <th class="th-sub">ซื้อ</th>
+                                {% for p in bottle_products %}
+                                <th class="th-sub">ขวด</th>
+                                <th class="th-sub">หีบ</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for m in monthly_data %}
+                            <tr{% if not m.has_data %} class="row-empty"{% endif %}>
+                                <td class="td-left"><strong>{{ m.month }}</strong></td>
+                                <td class="td-num">{{ m.num_employees if m.has_data else '-' }}</td>
+                                <td class="td-num">{{ m.num_not_buy if m.has_data else '-' }}</td>
+                                <td class="td-num td-highlight">{{ m.num_buyers if m.has_data else '-' }}</td>
+                                <td class="td-num">{{ "{:,.2f}".format(m.total_boxes) if m.has_data and m.total_boxes else '-' }}</td>
+                                <td class="td-right td-money">{{ "{:,.0f}".format(m.total_revenue) if m.has_data and m.total_revenue else '-' }}</td>
+                                {% for p in bottle_products %}
+                                <td class="td-num">{{ "{:,}".format(m.product_breakdown[p.key].bottles) if m.has_data and m.product_breakdown[p.key].bottles else '-' }}</td>
+                                <td class="td-num">{{ "{:,.2f}".format(m.product_breakdown[p.key].boxes) if m.has_data and m.product_breakdown[p.key].boxes else '-' }}</td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td class="td-right"><strong>รวม</strong></td>
+                                <td></td><td></td><td></td>
+                                <td class="td-num"><strong>{{ "{:,.2f}".format(monthly_data|sum(attribute='total_boxes')) }}</strong></td>
+                                <td class="td-right td-money"><strong>{{ "{:,.0f}".format(monthly_data|sum(attribute='total_revenue')) }}</strong></td>
+                                {% for p in bottle_products %}
+                                {% set ns = namespace(tb=0, bx=0) %}
+                                {% for m in monthly_data %}
+                                {% if m.has_data %}
+                                {% set ns.tb = ns.tb + m.product_breakdown[p.key].bottles %}
+                                {% set ns.bx = ns.bx + m.product_breakdown[p.key].boxes %}
+                                {% endif %}
+                                {% endfor %}
+                                <td class="td-num"><strong>{{ "{:,}".format(ns.tb) if ns.tb else '-' }}</strong></td>
+                                <td class="td-num"><strong>{{ "{:,.2f}".format(ns.bx) if ns.bx else '-' }}</strong></td>
+                                {% endfor %}
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ TAB 2: BOXES ═══════════════ -->
+    <div id="panelBoxes" class="rpt-panel" style="display:none;">
+        <div class="rpt-card">
+            <div class="rpt-card-head">
+                <div>
+                    <h2><i class="fas fa-box-open"></i> รายงานสรุป ขายรายปี</h2>
+                    <p class="rpt-subtitle">สรุปการขายน้ำมันพิเศษปีใหม่ให้พนักงานประจำปี {{ year_thai }}</p>
+                </div>
+                <div class="rpt-card-actions">
+                    <!-- Date range for Box -->
+                    <form method="get" id="boxDateForm" style="display:inline-flex;gap:6px;align-items:center;">
+                        <input type="hidden" name="year" value="{{ year }}">
+                        <input type="hidden" name="tab" value="boxes">
+                        <label class="rpt-date-label">ตั้งแต่</label>
+                        <input type="date" name="box_start" value="{{ box_start }}" class="rpt-date-input">
+                        <label class="rpt-date-label">ถึง</label>
+                        <input type="date" name="box_end" value="{{ box_end }}" class="rpt-date-input">
+                        <button type="submit" class="rpt-btn-sm rpt-btn-search"><i class="fas fa-search"></i> ค้นหา</button>
+                    </form>
+                    <span class="rpt-divider">|</span>
+                    <button class="rpt-btn-sm rpt-btn-excel" onclick="exportTable('yearlyBoxTable','ขายรายปี')"><i class="fas fa-file-excel"></i> Excel</button>
+                    <button class="rpt-btn-sm rpt-btn-pdf" onclick="exportPDF('yearlyBoxTable','รายงานขายรายปี')"><i class="fas fa-file-pdf"></i> PDF</button>
+                </div>
+            </div>
+
+            <div class="rpt-table-wrap">
+                <table class="rpt-table" id="yearlyBoxTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th class="td-left">รายละเอียด</th>
+                            <th>จำนวน</th>
+                            <th></th>
+                            <th>@</th>
+                            <th>รวมเป็นเงิน</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if box_product_data %}
+                        {% for pd in box_product_data %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td class="td-left"><strong>{{ pd.name }}</strong></td>
+                            <td class="td-num td-highlight">{{ pd.total_boxes }}</td>
+                            <td>{{ pd.unit }}</td>
+                            <td class="td-num">{{ "{:,.0f}".format(pd.price_per_box) }}</td>
+                            <td class="td-right td-money">{{ "{:,.2f}".format(pd.total_amount) }}</td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr><td colspan="6" class="td-empty"><i class="fas fa-folder-open"></i> ไม่มีข้อมูลในช่วงวันที่ที่เลือก</td></tr>
+                        {% endif %}
+                    </tbody>
+                    {% if box_product_data %}
+                    <tfoot>
+                        <tr class="foot-buyers">
+                            <td colspan="2" class="td-left"><strong>จำนวนผู้ซื้อทั้งสิ้น {{ box_total_buyers }} คน</strong></td>
+                            <td colspan="3" class="td-right"><strong>รวมเป็นเงิน</strong></td>
+                            <td class="td-right td-money td-grand"><strong>{{ "{:,.2f}".format(box_total_amount) }}</strong></td>
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════ STYLES ═══════════════ -->
+<style>
+.rpt-app { max-width:1300px; margin:0 auto; padding-bottom:40px; }
+
+/* Header */
+.rpt-header { background:linear-gradient(135deg, #0c4a6e 0%, #0369a1 50%, #0ea5e9 100%); border-radius:16px; padding:22px 28px; color:#fff; display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; flex-wrap:wrap; gap:12px; box-shadow:0 4px 20px rgba(14,165,233,.25); }
+.rpt-header-left { display:flex; align-items:center; gap:14px; }
+.rpt-header-right { display:flex; align-items:center; gap:10px; }
+.rpt-back { color:#fff; text-decoration:none; font-size:1.2rem; opacity:.7; transition:.2s; }
+.rpt-back:hover { opacity:1; }
+.rpt-label { font-size:.7rem; opacity:.7; letter-spacing:1px; text-transform:uppercase; }
+.rpt-title { font-size:1.15rem; margin:0; font-weight:700; }
+.rpt-select { padding:8px 14px; border:none; border-radius:8px; font-size:.88rem; background:rgba(255,255,255,.15); color:#fff; cursor:pointer; backdrop-filter:blur(4px); }
+.rpt-select option { color:#1e293b; }
+
+/* Tabs */
+.rpt-tabs { display:flex; gap:4px; margin-bottom:16px; background:#f1f5f9; border-radius:12px; padding:4px; }
+.rpt-tab { flex:1; padding:12px 16px; border:none; background:none; border-radius:10px; font-size:.88rem; font-weight:600; color:#64748b; cursor:pointer; transition:.25s; display:flex; align-items:center; justify-content:center; gap:8px; }
+.rpt-tab:hover { color:#334155; background:rgba(255,255,255,.5); }
+.rpt-tab.active { background:#fff; color:#0ea5e9; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+
+/* Sub-tabs */
+.rpt-subtabs { display:flex; gap:4px; margin-bottom:14px; }
+.rpt-subtab { padding:8px 18px; border:1.5px solid #e2e8f0; background:#fff; border-radius:8px; font-size:.82rem; font-weight:600; color:#64748b; cursor:pointer; transition:.2s; }
+.rpt-subtab:hover { border-color:#3b82f6; color:#3b82f6; }
+.rpt-subtab.active { background:#3b82f6; color:#fff; border-color:#3b82f6; }
+
+/* Cards */
+.rpt-card { background:#fff; border-radius:14px; box-shadow:0 1px 4px rgba(0,0,0,.06); padding:22px; margin-bottom:18px; }
+.rpt-card-head { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+.rpt-card-head h2 { font-size:.95rem; color:#1e293b; margin:0; display:flex; align-items:center; gap:8px; }
+.rpt-card-head h2 i { color:#0ea5e9; font-size:.85rem; }
+.rpt-card-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.rpt-subtitle { font-size:.78rem; color:#94a3b8; margin:0 0 10px 0; }
+
+/* Date range inputs */
+.rpt-date-label { font-size:.78rem; color:#64748b; font-weight:600; }
+.rpt-date-input { padding:5px 8px; border:1.5px solid #e2e8f0; border-radius:7px; font-size:.8rem; color:#334155; }
+.rpt-date-input:focus { border-color:#3b82f6; outline:none; box-shadow:0 0 0 2px rgba(59,130,246,.15); }
+.rpt-divider { color:#e2e8f0; font-size:.8rem; margin:0 2px; }
+
+/* Buttons */
+.rpt-btn-sm { padding:6px 14px; border:none; border-radius:7px; font-size:.78rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:.2s; }
+.rpt-btn-sm:hover { filter:brightness(1.1); transform:translateY(-1px); }
+.rpt-btn-excel { background:#10b981; color:#fff; }
+.rpt-btn-pdf { background:#ef4444; color:#fff; }
+.rpt-btn-search { background:#3b82f6; color:#fff; }
+.rpt-select-sm { padding:6px 10px; border:1.5px solid #e2e8f0; border-radius:7px; font-size:.82rem; }
+
+/* Table */
+.rpt-table-wrap { overflow-x:auto; }
+.rpt-table { width:100%; border-collapse:collapse; font-size:.8rem; }
+.rpt-table th { background:#f8fafc; color:#475569; font-weight:600; padding:10px 10px; text-align:center; border-bottom:2px solid #e2e8f0; white-space:nowrap; }
+.rpt-table td { padding:8px 10px; border-bottom:1px solid #f1f5f9; text-align:center; white-space:nowrap; }
+.rpt-table tbody tr:hover td { background:#f0f9ff; }
+.td-left { text-align:left !important; }
+.td-right { text-align:right !important; }
+.td-num { font-family:'Courier New', monospace; font-weight:500; }
+.td-money { color:#0ea5e9; font-weight:600; }
+.td-highlight { color:#3b82f6; font-weight:700; }
+.td-grand { font-size:.95rem; color:#0369a1 !important; }
+.td-empty { text-align:center; padding:30px !important; color:#94a3b8; font-size:.88rem; }
+.th-group { background:#dbeafe !important; color:#1e40af; font-size:.75rem; text-transform:uppercase; letter-spacing:.5px; }
+.th-product { background:#eff6ff !important; color:#2563eb; font-size:.72rem; }
+.th-product-group { background:#e0f2fe !important; color:#0369a1; font-size:.72rem; }
+.th-sub { font-size:.7rem; background:#f0f9ff !important; color:#64748b; }
+.row-empty td { opacity:.4; }
+
+.rpt-table tfoot td { font-weight:700; background:#f0f9ff; border-top:2px solid #bae6fd; padding:10px; }
+.foot-bottles td { background:#eff6ff; }
+.foot-buyers td { background:#f0fdf4; }
+
+@media (max-width:768px) {
+    .rpt-header { padding:14px 16px; }
+    .rpt-card { padding:14px; }
+    .rpt-card-head { flex-direction:column; }
+    .rpt-card-actions { width:100%; overflow-x:auto; }
+}
+
+@media print {
+    .rpt-tabs, .rpt-subtabs, .rpt-card-actions, .rpt-back, nav, .rpt-header-right { display:none !important; }
+    .rpt-panel, .rpt-subpanel { display:block !important; }
+    .rpt-header { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    .rpt-table th, .rpt-table tfoot td { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+}
+</style>
+
+<!-- ═══════════════ SCRIPTS ═══════════════ -->
+<script>
+// ── Auto-switch tab if URL has tab=boxes ──
+document.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'boxes') switchTab('boxes');
+});
+
+// ── Tab Switching ──
+function switchTab(tab) {
+    document.querySelectorAll('.rpt-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector(`.rpt-tab[data-tab="${tab}"]`).classList.add('active');
+    document.getElementById('panelBottles').style.display = tab === 'bottles' ? '' : 'none';
+    document.getElementById('panelBoxes').style.display = tab === 'boxes' ? '' : 'none';
+}
+
+function switchSub(sub) {
+    document.querySelectorAll('.rpt-subtab').forEach(t => t.classList.remove('active'));
+    event.target.closest('.rpt-subtab').classList.add('active');
+    document.getElementById('subDetail').style.display = sub === 'detail' ? '' : 'none';
+    document.getElementById('subSummary').style.display = sub === 'summary' ? '' : 'none';
+}
+
+// ── Export to Excel (CSV with BOM) ──
+function exportTable(tableId, name) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    let csv = '\uFEFF';
+    table.querySelectorAll('tr').forEach(row => {
+        const cells = [];
+        row.querySelectorAll('th, td').forEach(cell => {
+            let txt = cell.textContent.replace(/"/g, '""').replace(/,/g, '').trim();
+            const colspan = cell.getAttribute('colspan');
+            cells.push(`"${txt}"`);
+            if (colspan && parseInt(colspan) > 1) {
+                for (let i = 1; i < parseInt(colspan); i++) cells.push('""');
+            }
+        });
+        csv += cells.join(',') + '\n';
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `${name}_{{ year_thai }}.csv`;
+    link.click();
+}
+
+// ── Export to PDF (print window) ──
+function exportPDF(tableId, title) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const win = window.open('', '_blank');
+    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+    <title>${title}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
+        * { font-family: 'Sarabun', sans-serif; }
+        body { padding:20px; }
+        h1 { font-size:16px; color:#0369a1; margin-bottom:4px; }
+        h2 { font-size:12px; color:#64748b; margin-top:0; font-weight:400; }
+        table { width:100%; border-collapse:collapse; font-size:11px; }
+        th { background:#f1f5f9; color:#334155; font-weight:600; padding:6px 8px; border:1px solid #cbd5e1; text-align:center; }
+        td { padding:5px 8px; border:1px solid #e2e8f0; text-align:center; }
+        tfoot td { font-weight:700; background:#f0f9ff; }
+        .td-left { text-align:left; }
+        .td-right { text-align:right; }
+    </style>
+    </head><body>
+    <h1>${title}</h1>
+    <h2>ปี {{ year_thai }}</h2>
+    ${table.outerHTML}
+    <script>window.print();<\/script>
+    </body></html>`);
+    win.document.close();
+}
+</script>
+{% endblock %}

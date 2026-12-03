@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% from "kaizen/_macros.html" import status_badge, work_card, comment_drawer %}
+
+{% block title %}{{ kz_app_name }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_public_dash.css') }}?v=trendw">
+{% include "kaizen/_dialog_head.html" %}
+<meta name="kz-api-reaction" content="{{ url_for('kaizen_bp.api_reaction') }}">
+<meta name="kz-api-comments" content="{{ url_for('kaizen_bp.api_comments_list', submission_id=0) }}">
+<meta name="kz-api-comment-edit" content="{{ url_for('kaizen_bp.api_comment_update', comment_id=0) }}">
+<meta name="app-static" content="{{ url_for('static', filename='') }}">
+<meta name="kz-viewer-id" content="{{ current_user.id }}">
+{% endblock %}
+
+{% block content %}
+{% set active_page = 'home' %}
+{% set kz_home_brand = true %}
+{% set kz_hide_head = true %}
+{% set kz_title = 'สวัสดี, ' ~ current_user.name %}
+{% set kz_subtitle = 'แหล่งรวมไอเดียปรับปรุงงานจากทุกแผนก' %}
+{% set kz_actions %}
+<a href="{{ url_for('kaizen_bp.kaizen_submit') }}" class="kz-btn kz-btn-primary kz-btn-sm"><i class="fas fa-paper-plane"></i> ส่งงาน</a>
+{% endset %}
+
+<div class="kz-home-wrap">
+{% include "kaizen/_header.html" %}
+
+<div class="kz-page kz-page-home">
+
+    <section class="kz-spark-hero" aria-label="ภาพรวม {{ kz_app_name }}">
+        <div class="kz-spark-hero-bg" aria-hidden="true"></div>
+
+        <div class="kz-spark-hero-body">
+            <div class="kz-spark-hero-logo">
+                <img loading="lazy" decoding="async" src="{{ kz_app_logo_url }}" alt="{{ kz_app_name }}">
+            </div>
+
+            <div class="kz-spark-hero-copy">
+                <div class="kz-spark-hero-title-row">
+                    <span class="kz-spark-hero-app">{{ kz_app_name }}</span>
+                    <h2 class="kz-spark-hero-greet">สวัสดี, {{ current_user.name }}</h2>
+                </div>
+                <p class="kz-spark-hero-tagline">{{ kz_app_tagline }}</p>
+                {% include "kaizen/_brand_spark.html" %}
+            </div>
+
+            <div class="kz-spark-hero-metrics" aria-label="สถิติชุมชน">
+                <div class="kz-spark-metric">
+                    <strong>{{ community.submitters }}</strong>
+                    <span>ผู้ส่งไอเดีย</span>
+                </div>
+                <div class="kz-spark-metric accent">
+                    <strong>{{ community.total }}</strong>
+                    <span>ผลงานทั้งหมด</span>
+                </div>
+                <div class="kz-spark-metric violet">
+                    <strong>{{ community.implemented }}</strong>
+                    <span>นำไปใช้แล้ว</span>
+                </div>
+                <div class="kz-spark-metric amber">
+                    <strong>{{ community.this_month }}</strong>
+                    <span>ส่งเดือนนี้</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="kz-spark-hero-foot">
+            <a href="{{ url_for('kaizen_bp.kaizen_my') }}" class="kz-spark-my-stats" title="งานของฉัน">
+                <span class="kz-spark-my-stat"><em>งานของฉัน</em><strong>{{ stats.total }}</strong></span>
+                <span class="kz-spark-my-stat"><em>รอตรวจ</em><strong>{{ stats.reviewing }}</strong></span>
+                <span class="kz-spark-my-stat"><em>คะแนน</em><strong>{{ stats.points }}</strong></span>
+            </a>
+            <div class="kz-spark-hero-actions">
+                <a href="{{ url_for('kaizen_bp.kaizen_submit') }}" class="kz-btn kz-btn-primary kz-btn-spark-cta">
+                    <i class="fas fa-paper-plane"></i> ส่งงานใหม่
+                </a>
+                <a href="{{ url_for('kaizen_bp.kaizen_my') }}" class="kz-spark-ghost-link">
+                    งานของฉัน <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <div class="kz-home-dashboard" aria-label="ภาพรวม Kaizen">
+        {% include "kaizen/_dashboard_public.html" %}
+    </div>
+
+    <div class="kz-home-shell">
+        <main class="kz-home-main">
+            <section class="kz-gallery-panel">
+                <div class="kz-gallery-panel-head">
+                    <div class="kz-gallery-panel-title">
+                        <span class="kz-gallery-panel-icon"><i class="fas fa-compass"></i></span>
+                        <div>
+                            <h2>ผลงานจากเพื่อนร่วมงาน</h2>
+                            <p>ค้นหา · กรอง · แบ่งหน้า — รองรับผลงานจำนวนมาก</p>
+                        </div>
+                    </div>
+                    <p class="kz-gallery-result" id="kzGalleryResult" aria-live="polite">{% if gallery %}แสดง {{ gallery_loaded }} จาก {{ community.total }} ผลงาน{% if gallery_truncated %} (โหลดล่าสุด){% endif %}{% endif %}</p>
+                </div>
+
+                {% if gallery %}
+                <div class="kz-gallery-command" id="kzGalleryCommand">
+                    <div class="kz-gallery-search-row">
+                        <div class="kz-gallery-search kz-gallery-search-lg">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input type="search" id="kzGallerySearch" class="form-control kz-input"
+                                   placeholder="ค้นหา ชื่องาน, รหัส, ชื่อ, แผนก..." autocomplete="off"
+                                   aria-label="ค้นหาผลงาน Kaizen">
+                            <button type="button" class="kz-search-clear d-none" id="kzSearchClear" aria-label="ล้างคำค้นหา">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <button type="button" class="kz-filter-toggle-btn" id="kzFilterToggle"
+                                aria-expanded="false" aria-controls="kzFilterDrawer">
+                            <i class="fas fa-sliders-h" aria-hidden="true"></i>
+                            <span>ตัวกรอง</span>
+                        </button>
+                    </div>
+
+                    <div class="kz-filter-drawer" id="kzFilterDrawer">
+                    <div class="kz-gallery-quick-nav-wrap">
+                        <span class="kz-quick-nav-label"><i class="fas fa-bolt"></i> หมวดด่วน</span>
+                        <div class="kz-gallery-quick-nav" id="kzQuickNav" role="group" aria-label="กรองตามหมวดหมู่"></div>
+                    </div>
+
+                    <div class="kz-gallery-controls">
+                        <div class="kz-gallery-control-group">
+                            <label class="kz-control-label" for="kzFilterDept">แผนก</label>
+                            <select id="kzFilterDept" class="form-select form-select-sm kz-control-select">
+                                <option value="">ทุกแผนก</option>
+                                {% for d in filter_departments %}
+                                <option value="{{ d }}">{{ d }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="kz-gallery-control-group">
+                            <label class="kz-control-label" for="kzSortBy">เรียง</label>
+                            <select id="kzSortBy" class="form-select form-select-sm kz-control-select">
+                                <option value="newest">ล่าสุดก่อน</option>
+                                <option value="oldest">เก่าสุดก่อน</option>
+                                <option value="points">คะแนนสูงสุด</option>
+                                <option value="title">ชื่อ A→Z</option>
+                            </select>
+                        </div>
+                        <div class="kz-gallery-control-group">
+                            <label class="kz-control-label" for="kzPerPage">ต่อหน้า</label>
+                            <select id="kzPerPage" class="form-select form-select-sm kz-control-select">
+                                <option value="12">12</option>
+                                <option value="24" selected>24</option>
+                                <option value="48">48</option>
+                                <option value="all">ทั้งหมด</option>
+                            </select>
+                        </div>
+                        <div class="kz-gallery-control-group kz-view-toggle-wrap">
+                            <span class="kz-control-label">มุมมอง</span>
+                            <div class="kz-view-toggle" role="group" aria-label="รูปแบบการแสดง">
+                                <button type="button" class="kz-view-btn active" data-view="grid" title="การ์ด" aria-label="มุมมองการ์ด" aria-pressed="true"><i class="fas fa-grip"></i></button>
+                                <button type="button" class="kz-view-btn" data-view="compact" title="กะทัดรัด" aria-label="มุมมองกะทัดรัด" aria-pressed="false"><i class="fas fa-th"></i></button>
+                                <button type="button" class="kz-view-btn" data-view="list" title="รายการ" aria-label="มุมมองรายการ" aria-pressed="false"><i class="fas fa-list"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="kz-toolbar-filters kz-toolbar-filters-v3">
+                        <div class="kz-filter-block">
+                            <span class="kz-filter-label"><i class="fas fa-layer-group"></i> จัดกลุ่ม</span>
+                            <div class="kz-chip-group" id="kzGroupChips">
+                                <button type="button" class="kz-chip active" data-group="latest" aria-pressed="true">ล่าสุด</button>
+                                <button type="button" class="kz-chip" data-group="category" aria-pressed="false">หมวดหมู่</button>
+                                <button type="button" class="kz-chip" data-group="department" aria-pressed="false">แผนก</button>
+                            </div>
+                        </div>
+                        <div class="kz-filter-block">
+                            <span class="kz-filter-label"><i class="fas fa-filter"></i> สถานะ</span>
+                            <div class="kz-chip-group" id="kzStatusChips">
+                                <button type="button" class="kz-chip active" data-status="all" aria-pressed="true">ทั้งหมด</button>
+                                <button type="button" class="kz-chip" data-status="implemented" aria-pressed="false">นำไปใช้</button>
+                                <button type="button" class="kz-chip" data-status="approved" aria-pressed="false">อนุมัติ</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="kz-gallery-active-filters d-none" id="kzActiveFilters">
+                        <span class="kz-active-label">กำลังกรอง:</span>
+                        <div class="kz-active-tags" id="kzActiveTags"></div>
+                        <button type="button" class="kz-active-clear" id="kzClearAllFilters">ล้างทั้งหมด</button>
+                    </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="kz-gallery-panel-body">
+                    {% if gallery %}
+                    <div class="kz-work-grid view-grid" id="kzWorkGrid"
+                         data-gallery-total="{{ community.total }}"
+                         data-gallery-loaded="{{ gallery_loaded }}"
+                         data-gallery-truncated="{{ '1' if gallery_truncated else '0' }}">
+                        {% for s in gallery %}
+                        {{ work_card(s, current_user.id, engagement.get(s.id), current_user) }}
+                        {% endfor %}
+                    </div>
+                    <div class="kz-gallery-pagination" id="kzGalleryPagination" aria-label="การแบ่งหน้า"></div>
+                    {% else %}
+                    <div class="kz-empty-card kz-empty-in-panel">
+                        <div class="kz-empty-icon"><i class="fas fa-users"></i></div>
+                        <h3>ยังไม่มีผลงานจากเพื่อนร่วมงาน</h3>
+                        <p>เป็นคนแรกที่แชร์ไอเดียปรับปรุงงานให้ทีมได้เรียนรู้</p>
+                        <a href="{{ url_for('kaizen_bp.kaizen_submit') }}" class="kz-btn kz-btn-primary">ส่งงาน Kaizen</a>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+        </main>
+
+        <aside class="kz-home-aside">
+            {% if my_recent %}
+            <div class="kz-aside-card kz-aside-my">
+                <div class="kz-section-head">
+                    <h2><i class="fas fa-user"></i> งานล่าสุดของฉัน</h2>
+                    <a href="{{ url_for('kaizen_bp.kaizen_my') }}">ทั้งหมด</a>
+                </div>
+                <div class="kz-aside-my-list">
+                    {% for s in my_recent %}
+                    <a href="{{ url_for('kaizen_bp.kaizen_my') }}#kz-{{ s.id }}" class="kz-aside-my-item">
+                        <div class="kz-aside-my-top">
+                            <span class="kz-feed-code">{{ s.code }}</span>
+                            {{ status_badge(s.status) }}
+                        </div>
+                        <span class="kz-aside-my-title">{{ s.title }}</span>
+                        <span class="kz-aside-my-date">{{ s.created_at.strftime('%d/%m/%Y') if s.created_at else '' }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="kz-aside-card kz-aside-rank">
+                <div class="kz-section-head">
+                    <h2><i class="fas fa-trophy"></i> Top 5</h2>
+                    <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}">ทั้งหมด</a>
+                </div>
+                {% for r in leaderboard %}
+                <div class="kz-rank-mini">
+                    <span class="kz-rank-mini-pos{% if loop.index <= 3 %} top{{ loop.index }}{% endif %}">{{ loop.index }}</span>
+                    <div class="kz-rank-mini-info">
+                        <strong>{{ r.name }}</strong>
+                        <small>{{ r.department or '—' }}</small>
+                    </div>
+                    <span class="kz-rank-mini-pts">{{ r.points }}</span>
+                </div>
+                {% else %}
+                <p class="kz-aside-empty">ยังไม่มีอันดับ</p>
+                {% endfor %}
+            </div>
+
+            <div class="kz-tip-card kz-aside-tip">
+                <div class="kz-tip-label"><i class="fas fa-star"></i> Kaizen Tip</div>
+                <p>{{ lean_tip }}</p>
+            </div>
+
+            <div class="kz-aside-quick">
+                <a href="{{ url_for('help_bp.help_app', app_id='kaizen') }}" class="kz-quick-link">
+                    <i class="fas fa-book-open"></i> คู่มือการใช้งาน
+                </a>
+                <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}" class="kz-quick-link">
+                    <i class="fas fa-trophy"></i> ดูอันดับทั้งหมด
+                </a>
+                {% if current_user.has_kaizen_access %}
+                <a href="{{ url_for('kaizen_bp.kaizen_admin_dashboard') }}" class="kz-quick-link admin">
+                    <i class="fas fa-shield-halved"></i> จัดการ Kaizen
+                </a>
+                {% endif %}
+            </div>
+        </aside>
+    </div>
+</div>
+</div>
+{% if gallery %}{{ comment_drawer(current_user) }}{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{% include "kaizen/_dialog_scripts.html" %}
+{% if gallery %}
+<script src="{{ url_for('static', filename='js/kaizen_engagement.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_gallery.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_analytics.js') }}?v=trendw" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+document.addEventListener('DOMContentLoaded', function () {
+    if (window.KaizenAnalytics) {
+        KaizenAnalytics.init({
+            analyticsUrl: {{ url_for('kaizen_bp.api_kaizen_analytics') | tojson }},
+            mode: 'public'
+        });
+    }
+});
+</script>
+{% endblock %}

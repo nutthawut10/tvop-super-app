@@ -1,0 +1,12 @@
+{% if data_ready is defined and not data_ready %}
+<div class="sk-empty" style="margin-bottom:14px">
+    <i class="fas fa-database"></i>
+    <h2>ยังไม่มีข้อมูล Skill Matrix ในระบบ</h2>
+    <p>ระบบนี้ไม่ประเมินในหน้าเว็บ — ต้องนำเข้าผลจากไฟล์ Excel โดย Admin / Superadmin</p>
+    {% if can_import_skill %}
+    <p><a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_import', **qs) }}"><i class="fas fa-file-import"></i> นำเข้าจากไฟล์ Excel ตอนนี้</a></p>
+    {% else %}
+    <p>โปรดให้ Admin / Superadmin นำเข้าข้อมูลจากไฟล์ Excel</p>
+    {% endif %}
+</div>
+{% endif %}

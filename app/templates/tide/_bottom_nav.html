@@ -1,0 +1,8 @@
+<nav class="app-module-nav app-bottom-tabbar app-module-nav--tide" aria-label="{{ _('tab.tide.menu') }}">
+    <a href="{{ url_for('main.tide_page') }}" class="app-module-nav-item{% if request.endpoint == 'main.tide_page' %} active{% endif %}">
+        <i class="fas fa-water"></i><span>{{ _('tab.tide.table') }}</span>
+    </a>
+    <a href="{{ url_for('main.index') }}" class="app-module-nav-item">
+        <i class="fas fa-house"></i><span>{{ _('tab.portal') }}</span>
+    </a>
+</nav>

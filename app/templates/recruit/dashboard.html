@@ -1,0 +1,471 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<header class="rc-top">
+    <div>
+        <p class="rc-kicker">{{ rc_company }} · Recruitment Overview{% if dept %} · แผนก {{ dept }}{% endif %}{% if status %} · {{ status }}{% endif %}</p>
+        <h1>{{ metrics.greeting }}, ทีมรับสมัคร</h1>
+        <p class="rc-note">ภาพรวมอัตรากำลัง กรวยผู้สมัคร ความคืบหน้ารายแผนก และงานด่วนที่ต้องติดตาม</p>
+    </div>
+    <div class="rc-actions">
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.export', kind='requisitions') }}" title="ดาวน์โหลดรายงานตำแหน่งงาน Excel"><i class="fas fa-file-excel"></i> Export ตำแหน่ง</a>
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.export', kind='candidates') }}" title="ดาวน์โหลดรายชื่อผู้สมัคร Excel"><i class="fas fa-file-arrow-down"></i> Export ผู้สมัคร</a>
+        <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.candidate_new') }}"><i class="fas fa-user-plus"></i> เพิ่มผู้สมัคร</a>
+        <a class="rc-btn rc-btn-primary" href="{{ url_for('recruit_bp.requisition_form') }}"><i class="fas fa-plus"></i> เปิดตำแหน่งใหม่</a>
+    </div>
+</header>
+
+{% include "recruit/_period.html" %}
+
+{% if pending_reqs or pool_groups %}
+<section class="rc-attention">
+    {% if pending_reqs %}
+    {% set approval_label = {'draft': 'ร่าง', 'pending_manager': 'รอหัวหน้าแผนก', 'pending_owner': 'รอเจ้าของระบบ', 'rejected': 'ตีกลับ'} %}
+    <div class="rc-pending-strip">
+        <b><i class="fas fa-hourglass-half"></i> ใบขอที่ยังไม่ขึ้นประกาศ</b>
+        {% for req in pending_reqs[:6] %}
+        <a class="rc-pending-chip" href="{{ url_for('recruit_bp.requisitions') }}">
+            <span>{{ req.req_no }}</span>
+            <strong>{{ req.title }}</strong>
+            <em>{{ approval_label.get(req.approval_status, req.approval_status) }}</em>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if pool_groups %}
+    <details class="rc-card rc-pool rc-pool-collapse">
+        <summary class="rc-match-head">
+            <div class="rc-match-title">
+                <span class="rc-match-icon"><i class="fas fa-database"></i></span>
+                <div>
+                    <h2>Talent Pool ที่เข้ากับตำแหน่งเปิด</h2>
+                    <p>เลือกคนทางซ้าย แล้วดึงเข้าตำแหน่งที่ตรงที่สุดทางขวา</p>
+                </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+                <span class="rc-match-count">{{ pool_groups|length }} คน</span>
+                <span class="rc-pool-arrow"><i class="fas fa-chevron-down"></i></span>
+            </div>
+        </summary>
+        <div class="rc-pool-content">
+            <div class="rc-pool-tools">
+                <label class="rc-pool-search">
+                    <i class="fas fa-search"></i>
+                    <input type="search" placeholder="ค้นหาชื่อ ตำแหน่ง หรือทักษะ" aria-label="ค้นหาคนใน Talent Pool">
+                </label>
+                <span class="rc-pool-shown">{{ pool_groups|length }} จาก {{ pool_groups|length }} คน</span>
+            </div>
+            <div class="rc-pool-split">
+                <div class="rc-pool-list" role="listbox" aria-label="คนใน Talent Pool">
+                    {% for group in pool_groups %}
+                    <button type="button" class="rc-pool-row {{ 'is-on' if loop.first }}" role="option" aria-selected="{{ 'true' if loop.first else 'false' }}" data-pool="{{ group.candidate.id }}" data-find="{{ group.search }}">
+                        <span class="rc-match-avatar">{{ rc_initials(group.candidate.full_name) }}</span>
+                        <span class="rc-pool-id">
+                            <b>{{ group.candidate.full_name }}</b>
+                            <small>{{ group.candidate.current_title or 'Talent Pool' }}</small>
+                        </span>
+                        <span class="rc-pool-meta">
+                            <strong>{{ group.best }}%</strong>
+                            <em>{{ group.total }} ตำแหน่ง</em>
+                        </span>
+                    </button>
+                    {% endfor %}
+                    <p class="rc-pool-empty" hidden>ไม่พบคนที่ตรงกับคำค้น</p>
+                </div>
+                <div class="rc-pool-detail">
+                    {% for group in pool_groups %}
+                    <div class="rc-pool-pane {{ 'is-on' if loop.first }}" data-pool="{{ group.candidate.id }}">
+                        <div class="rc-pool-pane-head">
+                            <div>
+                                <b>{{ group.candidate.full_name }}</b>
+                                <small>{{ group.candidate.current_title or 'Talent Pool' }}{% if group.candidate.pool_tags %} · {{ group.candidate.pool_tags }}{% endif %}</small>
+                            </div>
+                            <a href="{{ url_for('recruit_bp.profile', candidate_id=group.candidate.id) }}">เปิดโปรไฟล์</a>
+                        </div>
+                        <ul class="rc-pool-jobs">
+                            {% for hit in group.matches %}
+                            <li>
+                                <div>
+                                    <b>{{ hit.req.title }}</b>
+                                    <small>{{ hit.req.department }}{% if hit.req.jl %} · {{ hit.req.jl }}{% endif %}</small>
+                                </div>
+                                <span class="rc-pool-score" title="ทักษะตรง {{ hit.score }}%">{{ hit.score }}%</span>
+                                {% if rc_is_recruiter %}
+                                <form method="post" action="{{ url_for('recruit_bp.assign_pool', candidate_id=group.candidate.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="requisition_id" value="{{ hit.req.id }}">
+                                    <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit">ดึงเข้า</button>
+                                </form>
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% if group.total > group.matches|length %}
+                        <p class="rc-note">แสดง {{ group.matches|length }} อันดับแรกจาก {{ group.total }} ตำแหน่ง</p>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </details>
+    {% endif %}
+</section>
+{% endif %}
+
+<div class="rc-filter-bar">
+    <div class="rc-filter-chips">
+        <a class="rc-chip {{ 'on' if not dept and not status }}" href="{{ url_for('recruit_bp.dashboard', range=period.key, **({'from': period.from_ym, 'to': period.to_ym} if period.key == 'custom' else {})) }}">ทั้งหมด ({{ all_reqs|length }})</a>
+        {% for d in depts %}
+        <a class="rc-chip {{ 'on' if dept == d }}" href="{{ url_for('recruit_bp.dashboard', dept=d, status=status, range=period.key, **({'from': period.from_ym, 'to': period.to_ym} if period.key == 'custom' else {})) }}">{{ d }}</a>
+        {% endfor %}
+    </div>
+    <form method="get" class="rc-actions" style="margin:0">
+        {% if dept %}<input type="hidden" name="dept" value="{{ dept }}">{% endif %}
+        <input type="hidden" name="range" value="{{ period.key }}">
+        {% if period.key == 'custom' %}
+        <input type="hidden" name="from" value="{{ period.from_ym }}">
+        <input type="hidden" name="to" value="{{ period.to_ym }}">
+        {% endif %}
+        <select class="rc-select" name="status" onchange="this.form.submit()" aria-label="กรองตามสถานะ">
+            <option value="">ทุกสถานะ SLA</option>
+            {% for lbl in ['เปิดรับ', 'เสี่ยง', 'เกินกำหนด', 'รับครบ'] %}
+            <option value="{{ lbl }}" {% if status == lbl %}selected{% endif %}>{{ lbl }}</option>
+            {% endfor %}
+        </select>
+        {% if dept or status or q %}
+        <a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.dashboard', range=period.key, **({'from': period.from_ym, 'to': period.to_ym} if period.key == 'custom' else {})) }}"><i class="fas fa-rotate-left"></i> ล้างแผนก</a>
+        {% endif %}
+    </form>
+</div>
+
+<section class="rc-kpis" aria-label="ตัวชี้วัดหลัก">
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', dept=dept, status=status) }}">
+        <i class="fas fa-briefcase"></i>
+        <div>
+            <span>ตำแหน่งที่เปิดรับ</span>
+            <b>{{ metrics.open_positions }}</b>
+            <small>จากทั้งหมด {{ metrics.total_positions }} ตำแหน่ง (ปิดแล้ว {{ metrics.filled_positions }})</small>
+        </div>
+    </a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', dept=dept) }}">
+        <i class="fas fa-user-group"></i>
+        <div>
+            <span>อัตราว่างคงเหลือ</span>
+            <b>{{ metrics.vacancies }} <em style="display:inline;font-size:0.78rem;font-weight:600">อัตรา</em></b>
+            <small>เป้าหมายรวม {{ metrics.total_target_headcount }} · รับแล้ว {{ metrics.hired }}</small>
+        </div>
+    </a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.candidates') }}">
+        <i class="fas fa-users"></i>
+        <div>
+            <span>ผู้สมัครทั้งหมด</span>
+            <b>{{ metrics.candidates }} <em style="display:inline;font-size:0.78rem;font-weight:600">คน</em></b>
+            <small>กำลังคัดเลือก {{ metrics.in_process }} · ใหม่ {{ metrics.new_candidates }}</small>
+        </div>
+    </a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.candidates', stage='hired') }}">
+        <i class="fas fa-user-check"></i>
+        <div>
+            <span>รับเข้าทำงานแล้ว</span>
+            <b>{{ metrics.hired }} <em style="display:inline;font-size:0.78rem;font-weight:600">คน</em></b>
+            <small>ตอบรับข้อเสนอ {{ metrics.offer_rate }}% · รอคำตอบ {{ metrics.active_offers_count }}</small>
+        </div>
+    </a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.reports') }}">
+        <i class="fas fa-stopwatch"></i>
+        <div>
+            <span>เวลาเฉลี่ยรับเข้า</span>
+            <b>{{ metrics.avg_hire }} <em style="display:inline;font-size:0.78rem;font-weight:600">วัน</em></b>
+            <small>เวลาปิดใบขอเฉลี่ย {{ metrics.avg_fill }} วัน</small>
+        </div>
+    </a>
+    <a class="rc-kpi" href="{{ url_for('recruit_bp.requisitions', status='เกินกำหนด' if metrics.overdue else '') }}">
+        <i class="fas fa-bullseye"></i>
+        <div>
+            <span>ตามเกณฑ์ SLA</span>
+            <b>{{ metrics.sla }}%</b>
+            <small>ตามแผน {{ metrics.on_track }} · เสี่ยง {{ metrics.at_risk }} · เกิน {{ metrics.overdue }}</small>
+        </div>
+    </a>
+</section>
+
+<section class="rc-grid">
+    <article class="rc-card">
+        <h2>
+            <span><i class="fas fa-filter" style="color:var(--rc-green-2);margin-right:6px"></i> กรวยรับสมัคร (Pipeline Funnel)</span>
+            <span class="rc-subhead">คลิกขั้นเพื่อดูรายชื่อผู้สมัคร</span>
+        </h2>
+        <div class="rc-funnel">
+            {% for row in metrics.funnel %}
+            <a class="rc-funnel-row" href="{{ url_for('recruit_bp.candidates', stage=row.key) }}" title="คลิกดูผู้สมัครขั้น{{ row.label }} ({{ row.count }} คน)">
+                <div class="rc-funnel-track">
+                    <div class="rc-funnel-bar" style="width: {{ row.bar_pct }}%; background: {{ row.color }};">
+                        <span>{{ row.label }}</span>
+                        <small>{{ row.count }} คน</small>
+                    </div>
+                </div>
+                <div class="rc-funnel-stat">
+                    <b>{{ row.count }} คน</b>
+                    <small>({{ row.pct }}%)</small>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        <div class="rc-funnel-foot">
+            <a class="rc-chip" href="{{ url_for('recruit_bp.candidates', stage='talent_pool') }}">
+                <i class="fas fa-database"></i> Talent Pool: <b>{{ metrics.talent_pool }} คน</b>
+            </a>
+            <a class="rc-chip" href="{{ url_for('recruit_bp.candidates', stage='rejected') }}">
+                <i class="fas fa-ban"></i> ไม่ผ่านคัดเลือก: <b>{{ metrics.rejected }} คน</b>
+            </a>
+            <span class="rc-chip">รวมทั้งหมด: <b>{{ metrics.candidates }} คน</b></span>
+        </div>
+    </article>
+
+    <article class="rc-card">
+        <h2>
+            <span><i class="fas fa-chart-column" style="color:var(--rc-green-2);margin-right:6px"></i> แผนรับตามเดือนเป้าหมาย vs รับเข้าจริง</span>
+            <span class="rc-legend">
+                <span><i class="rc-dot" style="background:#d6b25e"></i>แผน ({{ metrics.plan_total }})</span>
+                <span><i class="rc-dot" style="background:#0f3d32"></i>รับจริง ({{ metrics.actual_total }})</span>
+            </span>
+        </h2>
+        <div class="rc-bars">
+            {% for m in metrics.months %}
+            <div class="rc-bar {% if m.is_current %}is-now{% endif %}" title="{{ m.label }} — แผน {{ m.plan }} อัตรา / รับจริง {{ m.actual }} คน / สมัครใหม่ {{ m.applied }} คน">
+                <span class="rc-pair">
+                    <span class="rc-col-bar" style="--h: {{ (100 * m.plan / metrics.plan_actual_peak)|round if m.plan > 0 else 4 }}">
+                        {% if m.plan > 0 %}<em>{{ m.plan }}</em>{% endif %}
+                        <i class="plan {% if m.plan == 0 %}zero{% endif %}"></i>
+                    </span>
+                    <span class="rc-col-bar" style="--h: {{ (100 * m.actual / metrics.plan_actual_peak)|round if m.actual > 0 else 4 }}">
+                        {% if m.actual > 0 %}<em>{{ m.actual }}</em>{% endif %}
+                        <i class="{% if m.actual == 0 %}zero{% endif %}"></i>
+                    </span>
+                </span>
+                <span class="rc-bar-lbl" title="{{ m.label }}">{{ m.short_label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="rc-funnel-foot" style="justify-content:space-between">
+            <span class="rc-note">{{ metrics.months|length }} เดือน · สมัครใหม่ {{ metrics.applied_total }} คน · แผน {{ metrics.plan_total }} · รับจริง {{ metrics.actual_total }}</span>
+            <a class="rc-kicker" href="{{ url_for('recruit_bp.reports', range=period.key, **({'from': period.from_ym, 'to': period.to_ym} if period.key == 'custom' else {})) }}">ดูรายงานวิเคราะห์เต็ม <i class="fas fa-arrow-right"></i></a>
+        </div>
+    </article>
+</section>
+
+<section class="rc-grid-wide">
+    <article class="rc-card">
+        <h2>
+            <span><i class="fas fa-hourglass-half" style="color:var(--rc-green-2);margin-right:6px"></i> ตำแหน่งที่เปิดรับและสถานะ SLA</span>
+            <a class="rc-subhead" href="{{ url_for('recruit_bp.requisitions', dept=dept) }}">ดูทั้งหมด ({{ metrics.open_positions }}) →</a>
+        </h2>
+        <div class="rc-table-wrap">
+            <table class="rc-table">
+                <thead>
+                    <tr>
+                        <th>ตำแหน่ง / แผนก</th>
+                        <th>อัตรา (รับ/ขอ)</th>
+                        <th>ผู้สมัคร</th>
+                        <th>เป้าหมาย</th>
+                        <th>เปิดมา</th>
+                        <th>สถานะ</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for row in metrics.aging %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('recruit_bp.pipeline', req=row.req.id) }}">{{ row.req.title }}</a>
+                        <div class="rc-note">
+                            {{ row.req.req_no }} · {{ row.req.department }} ({{ row.req.jl }})
+                            {% if row.req.skill_jd %}
+                            · <a href="{{ url_for('skill_bp.jd_view', jd_id=row.req.skill_jd.id) }}" title="เปิดใบกำหนดหน้าที่งาน {{ row.req.skill_jd.position }} ใน Skill Matrix" style="color:var(--rc-green-2);font-weight:600"><i class="fas fa-file-contract"></i> {{ row.req.skill_jd.jd_code }}</a>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td><b>{{ row.state.hired }}</b> / {{ row.req.vacancy }}</td>
+                    <td>
+                        <a href="{{ url_for('recruit_bp.candidates', req=row.req.id) }}">{{ row.cand_count }} คน</a>
+                        {% if row.interview_count %}<span class="rc-note"> (สัมภาษณ์ {{ row.interview_count }})</span>{% endif %}
+                    </td>
+                    <td>{{ row.req.target_date.strftime('%d/%m/%Y') if row.req.target_date else '—' }}</td>
+                    <td><b>{{ row.state.aging }} วัน</b></td>
+                    <td><span class="rc-pill {{ row.state.tone }}">{{ row.state.label }}</span></td>
+                    <td><a class="rc-btn rc-btn-ghost rc-btn-sm" href="{{ url_for('recruit_bp.pipeline', req=row.req.id) }}">Pipeline</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="rc-note">ไม่มีตำแหน่งที่เปิดอยู่ตามเงื่อนไขที่เลือก</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="rc-card">
+        <h2>
+            <span><i class="fas fa-bolt" style="color:var(--rc-green-2);margin-right:6px"></i> งานด่วนวันนี้</span>
+            <span class="rc-subhead">คลิกเพื่อดำเนินการ</span>
+        </h2>
+        {% for task in metrics.tasks %}
+        <a class="rc-task-item" href="{{ url_for(task.endpoint, **task.params) }}">
+            <div class="rc-task-left">
+                <i class="fas {{ task.icon }}"></i>
+                <div>
+                    <b>{{ task.label }}</b>
+                    <small>{{ task.sub }}</small>
+                </div>
+            </div>
+            <span class="rc-pill {{ task.tone }}">{{ task.count }}</span>
+        </a>
+        {% endfor %}
+    </article>
+</section>
+
+<section class="rc-grid-2">
+    <article class="rc-card">
+        <h2>
+            <span><i class="fas fa-sitemap" style="color:var(--rc-green-2);margin-right:6px"></i> ความคืบหน้ารายแผนก</span>
+            <span class="rc-subhead">คลิกเพื่อกรอง</span>
+        </h2>
+        <div class="rc-dept-list">
+            {% for d in all_departments %}
+            <a class="rc-dept-row {{ 'is-active' if dept == d.name }}" href="{{ url_for('recruit_bp.dashboard', dept='' if dept == d.name else d.name, status=status, range=period.key, **({'from': period.from_ym, 'to': period.to_ym} if period.key == 'custom' else {})) }}">
+                <div class="rc-dept-meta">
+                    <b>{{ d.name }}</b>
+                    <small>{{ d.positions }} ตำแหน่ง · ผู้สมัคร {{ d.candidates }} คน</small>
+                </div>
+                <div class="rc-dept-prog">
+                    {% set pipe_pct = (100 * d.interview_offer / d.vacancy)|round|int if d.vacancy else 0 %}
+                    <div class="rc-dept-nums">
+                        <span>รับแล้ว <b>{{ d.hired }}/{{ d.vacancy }}</b>{% if d.interview_offer %} · สัมภาษณ์/เสนอ <b>{{ d.interview_offer }}</b>{% endif %}</span>
+                        <b>{{ d.fill_pct }}%</b>
+                    </div>
+                    <div class="rc-h">
+                        <i style="width:{{ d.fill_pct }}%"></i>
+                        {% if pipe_pct > 0 and d.fill_pct < 100 %}
+                        <i class="pipe" style="width:{{ (100 - d.fill_pct) if (d.fill_pct + pipe_pct) > 100 else pipe_pct }}%"></i>
+                        {% endif %}
+                    </div>
+                </div>
+                <span class="rc-pill {{ d.tone }}">{{ d.status_label }}</span>
+            </a>
+            {% else %}
+            <p class="rc-note">ยังไม่มีข้อมูลแผนก</p>
+            {% endfor %}
+        </div>
+    </article>
+
+    <article class="rc-card">
+        <h2>
+            <span><i class="fas fa-share-nodes" style="color:var(--rc-green-2);margin-right:6px"></i> ประสิทธิภาพช่องทางรับสมัคร</span>
+            <span class="rc-subhead">รวม {{ metrics.candidates }} คน</span>
+        </h2>
+        {% for s in metrics.sources %}
+        <a class="rc-source-item" href="{{ url_for('recruit_bp.candidates', source=s.name) }}">
+            <div class="rc-source-top">
+                <span><i class="rc-dot" style="background:{{ s.color }}"></i><b>{{ s.name }}</b></span>
+                <span><b>{{ s.count }} คน</b> ({{ s.pct }}%)</span>
+            </div>
+            <div class="rc-h"><i style="width:{{ s.pct }}%;background:{{ s.color }}"></i></div>
+            <div class="rc-source-sub">
+                <span>รับเข้าทำงานแล้ว {{ s.hired }} คน (แปลง {{ s.conversion }}%)</span>
+                <span>ตรง JD เฉลี่ย {{ s.avg_match }}%</span>
+            </div>
+        </a>
+        {% endfor %}
+    </article>
+</section>
+
+<section class="rc-grid-2">
+    <article class="rc-card">
+        <h2>
+            <span><i class="fas fa-calendar-day" style="color:var(--rc-green-2);margin-right:6px"></i> นัดสัมภาษณ์ & รอประเมินผล</span>
+            <a class="rc-subhead" href="{{ url_for('recruit_bp.interviews') }}">จัดการนัดหมาย →</a>
+        </h2>
+        {% if metrics.pending_eval %}
+        <div style="margin-bottom:10px">
+            <span class="rc-pill bad" style="margin-bottom:6px">รอประเมินผลหลังสัมภาษณ์ ({{ metrics.pending_eval|length }})</span>
+            {% for row in metrics.pending_eval %}
+            <div class="rc-list-item">
+                <div>
+                    <a href="{{ url_for('recruit_bp.profile', candidate_id=row.candidate.id) if row.candidate else '#' }}"><b>{{ row.candidate.full_name if row.candidate else '—' }}</b></a>
+                    <div class="rc-note">{{ row.title }} · {{ row.starts_at.strftime('%d/%m/%Y %H:%M') }} · {{ row.interviewer }}</div>
+                </div>
+                <a class="rc-btn rc-btn-primary rc-btn-sm" href="{{ url_for('recruit_bp.interviews') }}">ให้คะแนน</a>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% for row in metrics.upcoming_interviews %}
+        <div class="rc-list-item">
+            <div>
+                <a href="{{ url_for('recruit_bp.profile', candidate_id=row.candidate.id) if row.candidate else '#' }}"><b>{{ row.candidate.full_name if row.candidate else '—' }}</b></a>
+                <div class="rc-note">{{ row.title }} · {{ row.starts_at.strftime('%d/%m/%Y %H:%M') }} · {{ row.place or row.interviewer }}</div>
+            </div>
+            <span class="rc-pill ok">นัดแล้ว</span>
+        </div>
+        {% else %}
+        {% if not metrics.pending_eval %}
+        <p class="rc-note">ไม่มีนัดสัมภาษณ์ที่กำลังจะถึง</p>
+        {% endif %}
+        {% endfor %}
+
+        {% if metrics.active_offers %}
+        <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--rc-line)">
+            <span class="rc-pill warn" style="margin-bottom:6px">ข้อเสนอจ้างรอคำตอบ ({{ metrics.active_offers|length }})</span>
+            {% for c in metrics.active_offers %}
+            <div class="rc-list-item">
+                <div>
+                    <a href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}"><b>{{ c.full_name }}</b></a>
+                    <div class="rc-note">{{ c.requisition.title if c.requisition else '' }} · เสนอ {{ rc_money(c.offer_salary or c.expected_salary) }}</div>
+                </div>
+                <span class="rc-note">หมดเขต {{ c.offer_expires.strftime('%d/%m/%y') if c.offer_expires else '—' }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </article>
+
+    <article class="rc-card">
+        <h2>
+            <span><i class="fas fa-star" style="color:var(--rc-green-2);margin-right:6px"></i> ผู้สมัครเด่นในท่อ & ล่าสุด</span>
+            <a class="rc-subhead" href="{{ url_for('recruit_bp.candidates') }}">ดูทั้งหมด →</a>
+        </h2>
+        {% for c in metrics.top_candidates[:4] %}
+        <div class="rc-list-item">
+            <div>
+                <a href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}"><b>{{ c.full_name }}</b></a>
+                <div class="rc-note">
+                    {{ c.requisition.title if c.requisition else '—' }}
+                    · <a class="rc-match" href="{{ url_for('recruit_bp.profile', candidate_id=c.id) }}#jd-match" title="คลิกดูวิธีคำนวณความตรง JD และสมรรถนะ Skill Matrix">JD {{ c.jd_match }}%</a>
+                    {% if c.requisition and c.requisition.skill_jd %}
+                    · <a href="{{ url_for('skill_bp.jd_view', jd_id=c.requisition.skill_jd.id) }}" title="เปิดใบ JD {{ c.requisition.skill_jd.position }} ในแอป Skill Matrix" style="color:var(--rc-green-2);font-size:0.74rem;text-decoration:none"><i class="fas fa-up-right-from-square"></i> {{ c.requisition.skill_jd.jd_code }}</a>
+                    {% endif %}
+                </div>
+            </div>
+            <span class="rc-pill ok">{{ rc_stage_label.get(c.stage, c.stage) }}</span>
+        </div>
+        {% else %}
+        <p class="rc-note">ยังไม่มีผู้สมัครในท่อ</p>
+        {% endfor %}
+
+        {% if metrics.recent_activities %}
+        <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--rc-line)">
+            <span class="rc-kicker" style="display:block;margin-bottom:6px">ความเคลื่อนไหวล่าสุด</span>
+            {% for act in metrics.recent_activities[:3] %}
+            <div class="rc-list-item" style="padding:6px 0">
+                <div>
+                    <b>{{ act.candidate.full_name if act.candidate else '' }}</b> — {{ act.title }}
+                    <div class="rc-note">{{ act.detail or '' }}</div>
+                </div>
+                <span class="rc-note" style="white-space:nowrap">{{ rc_ago(act.happened_at) }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </article>
+</section>
+{% endblock %}

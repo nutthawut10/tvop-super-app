@@ -1,0 +1,408 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log — ประวัติการกระทำ{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <!-- Breadcrumb -->
+    <div class="admin-breadcrumb">
+        <a href="{{ url_for('admin.dashboard') }}"><i class="fas fa-home" style="font-size:.7rem"></i> Admin</a>
+        <i class="fas fa-chevron-right ab-sep"></i>
+        <span class="ab-current">Audit Log</span>
+    </div>
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-clipboard-list me-2 text-primary"></i>Audit Log</h2>
+            <p class="text-muted mb-0">ประวัติการกระทำทั้งหมดของผู้ดูแลระบบ</p>
+        </div>
+        <a href="{{ url_for('admin.dashboard') }}" class="btn btn-light rounded-pill shadow-sm">
+            <i class="fas fa-arrow-left me-1"></i> กลับ
+        </a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm stat-card" style="border-left: 4px solid var(--bs-primary) !important;">
+                <div class="card-body d-flex align-items-center">
+                    <div class="stat-icon bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center me-3"
+                        style="width: 48px; height: 48px;">
+                        <i class="fas fa-calendar-day"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">วันนี้</div>
+                        <div class="fs-4 fw-bold text-primary" id="stat-today">{{ stats.today }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm stat-card" style="border-left: 4px solid var(--bs-success) !important;">
+                <div class="card-body d-flex align-items-center">
+                    <div class="stat-icon bg-success bg-opacity-10 text-success rounded-circle d-flex align-items-center justify-content-center me-3"
+                        style="width: 48px; height: 48px;">
+                        <i class="fas fa-calendar-week"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">สัปดาห์นี้</div>
+                        <div class="fs-4 fw-bold text-success" id="stat-week">{{ stats.week }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm stat-card"
+                style="border-left: 4px solid var(--bs-secondary) !important;">
+                <div class="card-body d-flex align-items-center">
+                    <div class="stat-icon bg-secondary bg-opacity-10 text-secondary rounded-circle d-flex align-items-center justify-content-center me-3"
+                        style="width: 48px; height: 48px;">
+                        <i class="fas fa-database"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">ทั้งหมด</div>
+                        <div class="fs-4 fw-bold" id="stat-total">{{ stats.total }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small text-muted fw-semibold">ประเภท Action</label>
+                    <select id="filter-action" class="form-select">
+                        <option value="">ทั้งหมด</option>
+                        <option value="user">👤 ผู้ใช้ (User)</option>
+                        <option value="period">📅 รอบเบิก (Period)</option>
+                        <option value="qr">📱 QR Code</option>
+                        <option value="exemption">🎯 สิทธิ์พิเศษ</option>
+                        <option value="setting">⚙️ ตั้งค่าระบบ</option>
+                        <option value="domain">🌐 Domain</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted fw-semibold">ตั้งแต่วันที่</label>
+                    <input type="date" id="filter-date-from" class="form-control">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted fw-semibold">ถึงวันที่</label>
+                    <input type="date" id="filter-date-to" class="form-control">
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button class="btn btn-primary flex-grow-1" onclick="applyFilter()">
+                        <i class="fas fa-search me-1"></i> ค้นหา
+                    </button>
+                    <button class="btn btn-outline-secondary" onclick="clearFilter()">
+                        <i class="fas fa-undo"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div id="audit-timeline" class="audit-timeline">
+                <!-- Logs loaded via JS -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="empty-state" class="text-center py-5 d-none">
+                <i class="fas fa-clipboard-check fa-3x text-muted mb-3"></i>
+                <p class="text-muted">ไม่มีข้อมูล Audit Log</p>
+            </div>
+
+            <!-- Loading -->
+            <div id="loading-spinner" class="text-center py-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+            </div>
+
+            <!-- Load More -->
+            <div id="load-more-container" class="text-center py-3 d-none">
+                <button class="btn btn-outline-primary rounded-pill px-4" onclick="loadMore()">
+                    <i class="fas fa-chevron-down me-1"></i> โหลดเพิ่มเติม
+                </button>
+            </div>
+
+            <!-- Result Count -->
+            <div id="result-count" class="text-center py-2 d-none">
+                <small class="text-muted">แสดง <span id="shown-count">0</span> จาก <span id="total-count">0</span>
+                    รายการ</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stat-card {
+        border-left-width: 4px !important;
+        border-left-style: solid !important;
+        transition: transform 0.2s ease;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-2px);
+    }
+
+    .audit-timeline {
+        position: relative;
+    }
+
+    .audit-entry {
+        display: flex;
+        align-items: flex-start;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid rgba(0, 0, 0, .06);
+        transition: background-color 0.15s ease;
+        gap: 1rem;
+    }
+
+    .audit-entry:hover {
+        background-color: rgba(var(--bs-primary-rgb), 0.03);
+    }
+
+    .audit-entry:last-child {
+        border-bottom: none;
+    }
+
+    .audit-icon {
+        width: 40px;
+        height: 40px;
+        min-width: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+    }
+
+    .audit-content {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .audit-action-label {
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+
+    .audit-details {
+        font-size: 0.82rem;
+        color: #6c757d;
+        margin-top: 0.15rem;
+    }
+
+    .audit-meta {
+        font-size: 0.78rem;
+        color: #adb5bd;
+        margin-top: 0.25rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+    }
+
+    .action-badge {
+        font-size: 0.7rem;
+        padding: 0.2em 0.6em;
+        border-radius: 999px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+    }
+
+    @media (max-width: 576px) {
+        .audit-entry {
+            padding: 0.75rem 1rem;
+        }
+
+        .audit-meta {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.25rem;
+        }
+    }
+</style>
+
+<script>
+    const ACTION_CONFIG = {
+        'user.create': { icon: 'fa-user-plus', color: '#198754', bg: 'rgba(25,135,84,0.1)', label: 'เพิ่มผู้ใช้', badge: 'bg-success' },
+        'user.edit': { icon: 'fa-user-edit', color: '#0d6efd', bg: 'rgba(13,110,253,0.1)', label: 'แก้ไขผู้ใช้', badge: 'bg-primary' },
+        'user.delete': { icon: 'fa-user-minus', color: '#dc3545', bg: 'rgba(220,53,69,0.1)', label: 'ลบผู้ใช้', badge: 'bg-danger' },
+        'period.create': { icon: 'fa-calendar-plus', color: '#198754', bg: 'rgba(25,135,84,0.1)', label: 'สร้างรอบ', badge: 'bg-success' },
+        'period.create_yearly': { icon: 'fa-calendar-alt', color: '#198754', bg: 'rgba(25,135,84,0.1)', label: 'สร้างรอบรายปี', badge: 'bg-success' },
+        'period.edit': { icon: 'fa-calendar-check', color: '#0d6efd', bg: 'rgba(13,110,253,0.1)', label: 'แก้ไขรอบ', badge: 'bg-primary' },
+        'period.delete': { icon: 'fa-calendar-minus', color: '#dc3545', bg: 'rgba(220,53,69,0.1)', label: 'ลบรอบ', badge: 'bg-danger' },
+        'period.delete_all': { icon: 'fa-calendar-times', color: '#dc3545', bg: 'rgba(220,53,69,0.1)', label: 'ลบรอบทั้งหมด', badge: 'bg-danger' },
+        'qr.create': { icon: 'fa-qrcode', color: '#198754', bg: 'rgba(25,135,84,0.1)', label: 'สร้าง QR', badge: 'bg-success' },
+        'qr.edit': { icon: 'fa-qrcode', color: '#0d6efd', bg: 'rgba(13,110,253,0.1)', label: 'แก้ไข QR', badge: 'bg-primary' },
+        'qr.delete': { icon: 'fa-qrcode', color: '#dc3545', bg: 'rgba(220,53,69,0.1)', label: 'ลบ QR', badge: 'bg-danger' },
+        'exemption.create': { icon: 'fa-user-shield', color: '#198754', bg: 'rgba(25,135,84,0.1)', label: 'เพิ่มสิทธิ์พิเศษ', badge: 'bg-success' },
+        'exemption.delete': { icon: 'fa-user-shield', color: '#dc3545', bg: 'rgba(220,53,69,0.1)', label: 'ลบสิทธิ์พิเศษ', badge: 'bg-danger' },
+        'setting.toggle_autologin': { icon: 'fa-toggle-on', color: '#6f42c1', bg: 'rgba(111,66,193,0.1)', label: 'สลับ Auto Login', badge: 'bg-purple' },
+        'domain.add': { icon: 'fa-globe', color: '#198754', bg: 'rgba(25,135,84,0.1)', label: 'เพิ่ม Domain', badge: 'bg-success' },
+        'domain.toggle': { icon: 'fa-globe', color: '#6f42c1', bg: 'rgba(111,66,193,0.1)', label: 'สลับ Domain', badge: 'bg-purple' },
+        'domain.delete': { icon: 'fa-globe', color: '#dc3545', bg: 'rgba(220,53,69,0.1)', label: 'ลบ Domain', badge: 'bg-danger' },
+    };
+
+    let currentPage = 1;
+    let isLoading = false;
+
+    function getActionConfig(action) {
+        return ACTION_CONFIG[action] || { icon: 'fa-cog', color: '#6c757d', bg: 'rgba(108,117,125,0.1)', label: action, badge: 'bg-secondary' };
+    }
+
+    function formatDetails(details) {
+        if (!details || Object.keys(details).length === 0) return '';
+        const parts = [];
+        for (const [key, value] of Object.entries(details)) {
+            const label = {
+                'name': 'ชื่อ', 'employee_id': 'รหัส', 'role': 'ตำแหน่ง',
+                'department': 'แผนก', 'title': 'ชื่อรอบ', 'location': 'สถานที่',
+                'new_location': 'สถานที่ใหม่', 'domain': 'Domain', 'count': 'จำนวน',
+                'year': 'ปี', 'start': 'เริ่ม', 'end': 'สิ้นสุด',
+                'new_value': 'ค่าใหม่', 'is_active': 'สถานะ', 'reason': 'เหตุผล',
+                'period_month': 'เดือน', 'user_id': 'User ID'
+            }[key] || key;
+            const display = value === true ? '✅ เปิด' : value === false ? '❌ ปิด' : value;
+            parts.push(`<span class="text-muted">${label}:</span> <strong>${display}</strong>`);
+        }
+        return parts.join(' &middot; ');
+    }
+
+    function timeAgo(dateStr) {
+        const now = new Date();
+        const date = new Date(dateStr.replace(' ', 'T'));
+        const diff = Math.floor((now - date) / 1000);
+
+        if (diff < 60) return 'เมื่อสักครู่';
+        if (diff < 3600) return `${Math.floor(diff / 60)} นาทีที่แล้ว`;
+        if (diff < 86400) return `${Math.floor(diff / 3600)} ชั่วโมงที่แล้ว`;
+        if (diff < 604800) return `${Math.floor(diff / 86400)} วันที่แล้ว`;
+        return dateStr;
+    }
+
+    function renderEntry(log) {
+        const cfg = getActionConfig(log.action);
+        const detailsHtml = formatDetails(log.details);
+        return `
+            <div class="audit-entry">
+                <div class="audit-icon" style="background:${cfg.bg}; color:${cfg.color};">
+                    <i class="fas ${cfg.icon}"></i>
+                </div>
+                <div class="audit-content">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="audit-action-label">${cfg.label}</span>
+                        <span class="action-badge ${cfg.badge} bg-opacity-75 text-white">${log.action}</span>
+                    </div>
+                    ${detailsHtml ? `<div class="audit-details">${detailsHtml}</div>` : ''}
+                    <div class="audit-meta">
+                        <span><i class="fas fa-user me-1"></i>${log.user_name}</span>
+                        <span><i class="fas fa-clock me-1"></i>${timeAgo(log.timestamp)}</span>
+                        <span class="text-muted">${log.timestamp}</span>
+                        ${log.ip_address ? `<span><i class="fas fa-network-wired me-1"></i>${log.ip_address}</span>` : ''}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    async function fetchLogs(page = 1, append = false) {
+        if (isLoading) return;
+        isLoading = true;
+
+        const spinner = document.getElementById('loading-spinner');
+        const timeline = document.getElementById('audit-timeline');
+        const emptyState = document.getElementById('empty-state');
+        const loadMoreBtn = document.getElementById('load-more-container');
+        const resultCount = document.getElementById('result-count');
+
+        spinner.classList.remove('d-none');
+
+        const action = document.getElementById('filter-action').value;
+        const dateFrom = document.getElementById('filter-date-from').value;
+        const dateTo = document.getElementById('filter-date-to').value;
+
+        const params = new URLSearchParams({ page, per_page: 20 });
+        if (action) params.append('action', action);
+        if (dateFrom) params.append('date_from', dateFrom);
+        if (dateTo) params.append('date_to', dateTo);
+
+        try {
+            const apiUrl = window.location.pathname.replace(/\/$/, '') + '/api';
+            const res = await fetch(`${apiUrl}?${params}`);
+            const data = await res.json();
+
+            spinner.classList.add('d-none');
+
+            if (!data.success) {
+                timeline.innerHTML = '<div class="text-center py-4 text-danger">โหลดข้อมูลไม่สำเร็จ</div>';
+                return;
+            }
+
+            if (!append) timeline.innerHTML = '';
+
+            if (data.logs.length === 0 && !append) {
+                emptyState.classList.remove('d-none');
+                loadMoreBtn.classList.add('d-none');
+                resultCount.classList.add('d-none');
+            } else {
+                emptyState.classList.add('d-none');
+                data.logs.forEach(log => {
+                    timeline.innerHTML += renderEntry(log);
+                });
+
+                // Update counts
+                const shown = timeline.querySelectorAll('.audit-entry').length;
+                document.getElementById('shown-count').textContent = shown;
+                document.getElementById('total-count').textContent = data.total;
+                resultCount.classList.remove('d-none');
+
+                if (data.has_more) {
+                    loadMoreBtn.classList.remove('d-none');
+                } else {
+                    loadMoreBtn.classList.add('d-none');
+                }
+            }
+
+            currentPage = page;
+        } catch (err) {
+            spinner.classList.add('d-none');
+            console.error('Failed to fetch audit logs:', err);
+        } finally {
+            isLoading = false;
+        }
+    }
+
+    function applyFilter() {
+        currentPage = 1;
+        fetchLogs(1, false);
+    }
+
+    function clearFilter() {
+        document.getElementById('filter-action').value = '';
+        document.getElementById('filter-date-from').value = '';
+        document.getElementById('filter-date-to').value = '';
+        currentPage = 1;
+        fetchLogs(1, false);
+    }
+
+    function loadMore() {
+        fetchLogs(currentPage + 1, true);
+    }
+
+    // Initial load
+    document.addEventListener('DOMContentLoaded', () => {
+        fetchLogs(1, false);
+    });
+</script>
+
+{% endblock %}

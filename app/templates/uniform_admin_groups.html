@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% block title %}จัดกลุ่มชุด{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+{% block content %}
+<div class="uf-app uf-admin-page">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin</p>
+            <h1>จัดกลุ่มชุดตามหน่วยงานที่ 3</h1>
+            <p class="uf-note" style="margin-top:4px">แก้ได้เฉพาะพนักงานที่มีบัญชีแล้ว การเพิ่มพนักงานทำที่ระบบผู้ใช้กลาง</p>
+        </div>
+        <div class="uf-admin-head-stats">
+            <div><b>{{ rules|length }}</b><span>กฎหน่วยงาน</span></div>
+            <div><b>{{ total }}</b><span>ในตัวกรอง</span></div>
+            <div><b>{{ unassigned }}</b><span>ยังไม่ระบุหน่วยงาน</span></div>
+        </div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+
+    <section class="uf-org-flow">
+        <div class="uf-org-flow-h">
+            <p class="uf-kicker" style="margin:0">จัดจากไฟล์</p>
+            <h2>ดาวน์โหลด แก้ แล้วอัปโหลดกลับ</h2>
+            <p>เริ่มจากข้อมูลพนักงานทั้งหมดในระบบ แก้หรือเพิ่มใน Excel แล้วส่งไฟล์กลับมาทับทั้งก้อน</p>
+        </div>
+        <ol class="uf-org-steps">
+            <li class="uf-org-step">
+                <span class="uf-org-step-n">1</span>
+                <h3>ดาวน์โหลดข้อมูลทั้งหมด</h3>
+                <p>{{ roster_count }} คนที่มีรหัสพนักงาน ไฟล์เปิดที่ชีตพนักงานทันที ชีตถัดไปคือกฎหน่วยงาน</p>
+                <a class="uf-btn uf-btn-primary uf-org-go" href="{{ url_for('uniform_bp.admin_groups_export') }}"><i class="fas fa-download"></i> ดาวน์โหลด Excel</a>
+            </li>
+            <li class="uf-org-step">
+                <span class="uf-org-step-n">2</span>
+                <h3>แก้หรือเพิ่มในไฟล์</h3>
+                <p>แก้หน่วยงาน หรือเพิ่มแถวของรหัสที่มีบัญชีแล้ว คอลัมน์ชื่อใช้ดูอย่างเดียว บัญชีใหม่สร้างที่ระบบผู้ใช้กลาง</p>
+            </li>
+            <li class="uf-org-step">
+                <span class="uf-org-step-n">3</span>
+                <h3>อัปโหลดกลับเข้าระบบ</h3>
+                <p>ไฟล์จะทับทั้งก้อน คนที่ไม่มีในไฟล์จะถูกเอาหน่วยงานและชุดรายคนออก ระบบเก็บเวอร์ชันก่อนทับ</p>
+                <form method="post" enctype="multipart/form-data" data-uf-confirm="อัปโหลดไฟล์นี้ทับการจัดกลุ่มทั้งหมด? สถานะปัจจุบันจะถูกเก็บเป็นเวอร์ชันก่อนทับ">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="upload_org">
+                    <input type="hidden" name="q" value="{{ q }}">
+                    <input type="hidden" name="org" value="{{ org_filter }}">
+                    <input type="hidden" name="page" value="{{ page }}">
+                    <label class="uf-org-file">
+                        <span>ไฟล์ .xlsx ที่แก้แล้ว</span>
+                        <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+                    </label>
+                    <input class="uf-input" name="note" maxlength="200" placeholder="บันทึกเวอร์ชัน เช่น ปรับหน่วยงานไตรมาส 4">
+                    <button type="submit" class="uf-btn uf-btn-primary uf-org-go"><i class="fas fa-upload"></i> อัปโหลดกลับ</button>
+                </form>
+            </li>
+        </ol>
+        <details class="uf-org-legacy">
+            <summary>ดึงหน่วยงานจากไฟล์รายชื่อพนักงานเดิม</summary>
+            <p class="uf-note">ใช้เมื่อต้องการจับคู่รหัสจากไฟล์รายชื่อกลาง ไม่สร้างผู้ใช้ใหม่ และไม่ทับชุดที่ยกเว้นรายคน</p>
+            <form method="post" data-uf-confirm="อัปเดตหน่วยงานที่ 3 จากไฟล์รายชื่อพนักงาน? ชุดที่ยกเว้นรายคนจะไม่ถูกทับ">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="sync">
+                <input type="hidden" name="q" value="{{ q }}">
+                <input type="hidden" name="org" value="{{ org_filter }}">
+                <input type="hidden" name="page" value="{{ page }}">
+                <button type="submit" class="uf-btn uf-btn-ghost uf-org-go"><i class="fas fa-file-excel"></i> อัปเดตจากไฟล์เดิม</button>
+            </form>
+        </details>
+    </section>
+
+    <section class="uf-org-section">
+        <div class="uf-org-section-h">
+            <div>
+                <h2>ประวัติเวอร์ชัน</h2>
+                <p class="uf-note" style="margin:2px 0 0">ทุกครั้งที่อัปโหลดกลับหรือย้อน ระบบเก็บชุดข้อมูลไว้ ดาวน์โหลดหรือย้อนได้จากที่นี่</p>
+            </div>
+        </div>
+        {% if versions and not (versions|selectattr('is_current')|list) %}
+        <p class="uf-note">มีการแก้บนหน้านี้ที่ยังไม่ถูกเก็บเป็นเวอร์ชัน การอัปโหลดหรือย้อนกลับครั้งถัดไปจะเก็บสถานะนี้ไว้ก่อน</p>
+        {% endif %}
+        <div class="uf-org-history">
+            {% for v in versions %}
+            <article class="uf-org-ver{% if v.is_current %} is-current{% endif %}">
+                <div>
+                    <strong>เวอร์ชัน {{ v.version_no }}</strong>
+                    <span class="uf-org-chip{% if v.is_current %} is-office{% endif %}">{{ 'กำลังใช้' if v.is_current else v.source_label }}</span>
+                    {% if v.is_current %}<span class="uf-note">{{ v.source_label }}</span>{% endif %}
+                </div>
+                <p class="uf-note">
+                    {{ v.created_at.strftime('%d/%m/%Y %H:%M') if v.created_at else '' }}
+                    {% if v.author %} · {{ v.author }}{% endif %}
+                    · {{ v.rule_count }} กฎ · จัดแล้ว {{ v.people_count }} คน
+                    {% if v.note %} · {{ v.note }}{% endif %}
+                </p>
+                <div class="uf-org-ver-actions">
+                    <a class="uf-btn uf-btn-ghost uf-org-go" href="{{ url_for('uniform_bp.admin_groups_export', version=v.id) }}">ดาวน์โหลด</a>
+                    {% if not v.is_current %}
+                    <form method="post" data-uf-confirm="ย้อนไปใช้เวอร์ชัน {{ v.version_no }}? สถานะตอนนี้จะถูกเก็บไว้ในประวัติ">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="rollback_org">
+                        <input type="hidden" name="version_id" value="{{ v.id }}">
+                        <input type="hidden" name="q" value="{{ q }}">
+                        <input type="hidden" name="org" value="{{ org_filter }}">
+                        <input type="hidden" name="page" value="{{ page }}">
+                        <button type="submit" class="uf-btn uf-btn-primary uf-org-go">ใช้เวอร์ชันนี้</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </article>
+            {% else %}
+            <p class="uf-org-empty">ยังไม่มีประวัติ การอัปโหลดหรือซิงก์ครั้งแรกจะเก็บสถานะปัจจุบันไว้ก่อนทับ</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="uf-org-section">
+        <div class="uf-org-section-h">
+            <div>
+                <h2>กฎหน่วยงาน</h2>
+                <p class="uf-note" style="margin:2px 0 0">แต่ละหน่วยงานได้ชุดเดียว พนักงานที่ไม่ได้ยกเว้นรายคนจะใช้กฎนี้</p>
+            </div>
+        </div>
+        <div class="uf-org-rules">
+            {% for rule in rules %}
+            <article class="uf-org-rule">
+                <form method="post" class="uf-org-rule-edit">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="save_rule">
+                    <input type="hidden" name="rule_id" value="{{ rule.id }}">
+                    <input type="hidden" name="q" value="{{ q }}">
+                    <input type="hidden" name="org" value="{{ org_filter }}">
+                    <input type="hidden" name="page" value="{{ page }}">
+                    <label class="uf-org-field">
+                        <span>หน่วยงานที่ 3</span>
+                        <input class="uf-input" name="org_unit_l3" value="{{ rule.org_unit_l3 }}" required maxlength="80">
+                    </label>
+                    <label class="uf-org-field">
+                        <span>ชุดที่ได้</span>
+                        <select class="uf-input" name="uniform_group" aria-label="ชุดของ {{ rule.org_unit_l3 }}">
+                            {% for value, label in set_choices %}
+                            <option value="{{ value }}" {{ 'selected' if rule.uniform_group == value else '' }}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <button type="submit" class="uf-btn uf-btn-primary uf-org-go uf-org-icon" aria-label="บันทึกกฎ {{ rule.org_unit_l3 }}" title="บันทึก"><i class="fas fa-check"></i></button>
+                </form>
+                <form method="post" class="uf-org-rule-del" data-uf-confirm="ลบกฎ {{ rule.org_unit_l3 }}?">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="delete_rule">
+                    <input type="hidden" name="rule_id" value="{{ rule.id }}">
+                    <input type="hidden" name="q" value="{{ q }}">
+                    <input type="hidden" name="org" value="{{ org_filter }}">
+                    <input type="hidden" name="page" value="{{ page }}">
+                    <button type="submit" class="uf-btn uf-btn-ghost uf-org-go uf-org-icon" aria-label="ลบกฎ {{ rule.org_unit_l3 }}" title="ลบกฎ"><i class="fas fa-trash"></i></button>
+                </form>
+            </article>
+            {% else %}
+            <p class="uf-note">ยังไม่มีกฎ</p>
+            {% endfor %}
+            <article class="uf-org-add">
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="save_rule">
+                    <input type="hidden" name="q" value="{{ q }}">
+                    <input type="hidden" name="org" value="{{ org_filter }}">
+                    <input type="hidden" name="page" value="{{ page }}">
+                    <label class="uf-org-field">
+                        <span>หน่วยงานที่ 3</span>
+                        <input class="uf-input" name="org_unit_l3" placeholder="เช่น หน่วยงานใหม่" maxlength="80" required>
+                    </label>
+                    <label class="uf-org-field">
+                        <span>ชุดที่ได้</span>
+                        <select class="uf-input" name="uniform_group">
+                            {% for value, label in set_choices %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <button type="submit" class="uf-btn uf-btn-primary uf-org-go"><i class="fas fa-plus"></i> เพิ่ม</button>
+                </form>
+            </article>
+        </div>
+    </section>
+
+    <section class="uf-org-section">
+        <div class="uf-org-section-h">
+            <div>
+                <h2>พนักงานในระบบ</h2>
+                <p class="uf-note" style="margin:2px 0 0">เลือกหน่วยงาน แล้วบังคับชุดรายคนได้เมื่อกฎไม่ตรง</p>
+            </div>
+            {% if current_user.is_superadmin %}
+            <a class="uf-btn uf-btn-ghost uf-org-go" href="{{ url_for('admin.manage_users') }}"><i class="fas fa-user-plus"></i> เพิ่มที่ระบบผู้ใช้กลาง</a>
+            {% else %}
+            <p class="uf-note" style="margin:0">เพิ่มพนักงานได้ที่ระบบผู้ใช้กลาง โดย Super Admin</p>
+            {% endif %}
+        </div>
+
+        <form method="get" class="uf-org-filters">
+            <input class="uf-input" type="search" name="q" value="{{ q }}" placeholder="ค้นหารหัสหรือชื่อ">
+            <select class="uf-input" name="org" aria-label="กรองหน่วยงาน">
+                <option value="">ทุกหน่วยงาน</option>
+                <option value="__none__" {{ 'selected' if org_filter == '__none__' else '' }}>ยังไม่ระบุ</option>
+                {% for rule in rules %}
+                <option value="{{ rule.org_unit_l3 }}" {{ 'selected' if org_filter == rule.org_unit_l3 else '' }}>{{ rule.org_unit_l3 }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="uf-btn uf-btn-primary uf-org-go">กรอง</button>
+            {% if unassigned %}
+            <a class="uf-btn uf-btn-ghost uf-org-go" href="{{ url_for('uniform_bp.admin_groups', org='__none__') }}">ยังไม่ระบุ {{ unassigned }}</a>
+            {% endif %}
+        </form>
+
+        <div class="uf-org-list">
+            <div class="uf-org-head" aria-hidden="true">
+                <span>พนักงาน</span>
+                <span>หน่วยงานที่ 3</span>
+                <span>ยกเว้นรายคน</span>
+                <span>ชุดที่ได้</span>
+                <span></span>
+            </div>
+            {% for user in people %}
+            {% set profile = profiles.get(user.id) %}
+            {% set initial = (user.thai_name or user.name or '?')[:1] %}
+            <form method="post" class="uf-org-person">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="save_user">
+                <input type="hidden" name="user_id" value="{{ user.id }}">
+                <input type="hidden" name="q" value="{{ q }}">
+                <input type="hidden" name="org" value="{{ org_filter }}">
+                <input type="hidden" name="page" value="{{ page }}">
+                <div class="uf-org-who">
+                    <span class="uf-org-avatar" aria-hidden="true">{{ initial }}</span>
+                    <div>
+                        <strong>{{ user.thai_name or user.name }}</strong>
+                        <p class="uf-note">{{ user.employee_id }}{% if user.department %} · {{ user.department }}{% endif %}</p>
+                    </div>
+                </div>
+                <label class="uf-org-field">
+                    <span>หน่วยงานที่ 3</span>
+                    <select class="uf-input" name="org_unit_l3">
+                        <option value="">ยังไม่ระบุหน่วยงาน</option>
+                        {% for rule in rules %}
+                        <option value="{{ rule.org_unit_l3 }}" {{ 'selected' if user.org_unit_l3 == rule.org_unit_l3 else '' }}>{{ rule.org_unit_l3 }}</option>
+                        {% endfor %}
+                        {% if user.org_unit_l3 and user.org_unit_l3 not in rules|map(attribute='org_unit_l3') %}
+                        <option value="{{ user.org_unit_l3 }}" selected>{{ user.org_unit_l3 }} (ยังไม่มีกฎ)</option>
+                        {% endif %}
+                    </select>
+                </label>
+                <label class="uf-org-field">
+                    <span>ยกเว้นรายคน</span>
+                    <select class="uf-input" name="uniform_group_override">
+                        <option value="" {{ 'selected' if not user.uniform_group_override else '' }}>ตามกฎหน่วยงาน</option>
+                        {% for value, label in set_choices %}
+                        <option value="{{ value }}" {{ 'selected' if user.uniform_group_override == value else '' }}>บังคับ{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                {% if profile and profile.group == 'office_jl5' %}
+                <span class="uf-org-chip is-office" title="{{ profile.label }}">ซาฟารี</span>
+                {% elif profile and profile.group == 'factory_jl1_4' %}
+                <span class="uf-org-chip is-factory" title="{{ profile.label }}">โรงงาน</span>
+                {% else %}
+                <span class="uf-org-chip">ยังไม่จัดชุด</span>
+                {% endif %}
+                <button type="submit" class="uf-btn uf-btn-primary uf-org-go">บันทึก</button>
+            </form>
+            {% else %}
+            <p class="uf-org-empty">ไม่พบพนักงานตามตัวกรองนี้</p>
+            {% endfor %}
+        </div>
+        {% if pages > 1 %}
+        <nav class="uf-org-pager" aria-label="หน้าพนักงาน">
+            {% if page > 1 %}
+            <a class="uf-btn uf-btn-ghost uf-org-go" href="{{ url_for('uniform_bp.admin_groups', q=q or None, org=org_filter or None, page=page-1) }}">ก่อนหน้า</a>
+            {% endif %}
+            <span class="uf-note">หน้า {{ page }} / {{ pages }}</span>
+            {% if page < pages %}
+            <a class="uf-btn uf-btn-ghost uf-org-go" href="{{ url_for('uniform_bp.admin_groups', q=q or None, org=org_filter or None, page=page+1) }}">ถัดไป</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js', v='modal') }}"></script>
+{% endblock %}

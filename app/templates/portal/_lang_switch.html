@@ -1,0 +1,9 @@
+{% set lang_next = request.full_path.rstrip('?') %}
+<div class="lang-switch{% if compact %} lang-switch--compact{% endif %}" role="group" aria-label="{{ _('lang.switch') }}">
+    <a href="{{ url_for('main.set_language', lang_code='th', next=lang_next) }}"
+       class="lang-switch-btn{% if lang == 'th' %} is-active{% endif %}"
+       hreflang="th" lang="th" title="{{ _('lang.th') }}">TH</a>
+    <a href="{{ url_for('main.set_language', lang_code='en', next=lang_next) }}"
+       class="lang-switch-btn{% if lang == 'en' %} is-active{% endif %}"
+       hreflang="en" lang="en" title="{{ _('lang.en') }}">EN</a>
+</div>

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% import 'skill/_forms.html' as f with context %}
+{% import 'skill/_emp_form.html' as ef %}
+{% block title %}พนักงาน Skill Matrix{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app sk-admin">
+    {% include 'skill/_admin_nav.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>Workforce</p>
+            <h1>รายชื่อพนักงาน</h1>
+            <p>{{ pager.total if pager else people|length }} รายการในตัวกรองนี้ · ชื่อ / แผนก / ตำแหน่ง / JL อ่านจากบัญชีผู้ใช้ระบบหลักที่เดียว
+                {% if link_stats.unlinked %}· <b>{{ link_stats.unlinked }} คน</b>ยังไม่ผูกบัญชี{% else %}· ผูกครบทุกคนแล้ว{% endif %}</p>
+        </div>
+        <div class="sk-hero-actions">
+            <form method="post" action="{{ url_for('skill_bp.admin_people_sync', **qs) }}" class="sk-inline-form"
+                  data-sk-confirm="ซิงก์จากระบบหลัก: จับคู่บัญชีด้วยรหัสพนักงานให้คนที่ยังไม่ผูก และคัดลอก ชื่อ / ตำแหน่ง / JL / แผนก จากระบบหลักทับข้อมูลใน Skill ของทุกคนที่ผูกแล้ว — ดำเนินการ?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="sk-btn-ghost" title="ผูกบัญชีด้วยรหัสพนักงาน + คัดลอกตัวตนจากระบบหลัก"><i class="fas fa-arrows-rotate" aria-hidden="true"></i> ซิงก์จากระบบหลัก</button>
+            </form>
+            <button type="button" class="sk-btn" data-sk-open="skEmpNew"><i class="fas fa-user-plus" aria-hidden="true"></i> เพิ่มพนักงาน</button>
+        </div>
+    </section>
+    <form class="sk-toolbar" method="get">
+        {% include 'skill/_qs_hidden.html' %}
+        <input class="sk-input" name="q" value="{{ q }}" placeholder="ค้นหาชื่อ / รหัส / ตำแหน่ง" aria-label="ค้นหาพนักงาน">
+        <select class="sk-select" name="unit" aria-label="หน่วย"><option value="">หน่วย</option>{% for u in filters.units %}<option value="{{ u }}" {{ 'selected' if filter_unit==u else '' }}>{{ filters.unit_labels[u].label if filters.unit_labels.get(u) else u }}</option>{% endfor %}</select>
+        <select class="sk-select" name="department" aria-label="แผนก"><option value="">แผนก</option>{% for d in filters.departments %}<option value="{{ d }}" {{ 'selected' if filter_dept==d else '' }}>{{ d }}</option>{% endfor %}</select>
+        <select class="sk-select" name="jl" aria-label="JL"><option value="">JL</option>{% for j in filters.jls %}<option value="{{ j }}" {{ 'selected' if filter_jl==j else '' }}>{{ j }}</option>{% endfor %}</select>
+        <button class="sk-btn-lite" type="submit">ค้นหา</button>
+    </form>
+    <div class="sk-card">
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead><tr><th scope="col">รหัส</th><th scope="col">ชื่อ</th><th scope="col">ตำแหน่ง</th><th scope="col">แผนก</th><th scope="col">หน่วย</th><th scope="col">JL</th><th scope="col">JD</th><th scope="col">แหล่งข้อมูล</th><th scope="col">ความพร้อม</th><th scope="col">จัดการ</th></tr></thead>
+            <tbody>
+            {% for e in people %}
+            {% set p = promos.get(e.id) %}
+            <tr>
+                <td><a href="{{ url_for('skill_bp.admin_person', emp_id=e.id, **qs) }}">{{ e.employee_code }}</a></td>
+                <td><a href="{{ url_for('skill_bp.admin_person', emp_id=e.id, **qs) }}">{{ e.live_name }}</a>{% if e.excel_mismatches %}<div class="sk-sub" style="margin:0">ต่างจากไฟล์</div>{% endif %}</td>
+                <td>{{ e.live_position or '—' }}</td>
+                <td>{{ e.live_department or '—' }}</td>
+                <td>{{ e.unit_code or '—' }}</td>
+                <td>{{ e.live_jl or '—' }}</td>
+                <td>{{ e.jd_code or '—' }}</td>
+                <td>{% if e.user_id %}<span class="sk-chip sk-chip-src is-linked" title="ชื่อ / แผนก / ตำแหน่ง / JL อ่านจากบัญชีผู้ใช้ระบบหลัก"><i class="fas fa-id-badge" aria-hidden="true"></i> ระบบหลัก</span>{% else %}<span class="sk-chip sk-chip-src" title="ยังไม่ผูกบัญชี — ใช้ค่าที่กรอก/นำเข้าจาก Excel"><i class="fas fa-file-pen" aria-hidden="true"></i> กรอกเอง</span>{% endif %}</td>
+                <td>{{ readiness_th.get(p.system_readiness, p.system_readiness) if p else '—' }}</td>
+                <td>
+                    <div class="sk-row-actions">
+                        {% set u = e.user %}
+                        <button type="button" class="sk-act-btn" title="แก้ไขข้อมูล" aria-label="แก้ไข {{ e.employee_code }}"
+                                data-sk-open="skEmpEdit" data-sk-title="แก้ไข {{ e.employee_code }} — {{ e.live_name }}"
+                                data-sk-action="{{ url_for('skill_bp.admin_person_update', emp_id=e.id) }}"
+                                data-sk-fill='{{ {"employee_code": e.employee_code, "full_name": e.full_name, "position_title": e.position_title or "", "jl_label": e.jl_label or "", "unit_code": e.unit_code or "", "source_department": e.source_department or "", "section": e.section or "", "line_name": e.line_name or "", "track": e.track or "", "jd_code": e.jd_code or "", "is_active": e.is_active,
+                                                 "user_id": e.user_id or "", "user_name": ((u.thai_name or u.name) if u else ""), "user_code": (u.employee_id if u else ""), "user_dept": ((u.department or "") if u else ""), "user_title": ((u.job_title or "") if u else ""), "user_email": ((u.email or "") if u else "")}|skfill }}'>
+                            <i class="fas fa-pen" aria-hidden="true"></i></button>
+                        {% if not e.user_id %}
+                        <form method="post" action="{{ url_for('skill_bp.admin_person_link', emp_id=e.id) }}" class="sk-inline-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="auto">
+                            <button type="submit" class="sk-act-btn" title="ผูกบัญชีระบบหลักด้วยรหัสพนักงาน" aria-label="ผูกบัญชี {{ e.employee_code }}"><i class="fas fa-link" aria-hidden="true"></i></button>
+                        </form>
+                        {% elif e.excel_mismatches %}
+                        <form method="post" action="{{ url_for('skill_bp.admin_person_sync', emp_id=e.id) }}" class="sk-inline-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="sk-act-btn" title="ข้อมูลใน Skill ต่างจากระบบหลัก — คัดลอกทับ" aria-label="ซิงก์ {{ e.employee_code }}"><i class="fas fa-arrows-rotate" aria-hidden="true"></i></button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{{ url_for('skill_bp.admin_person_delete', emp_id=e.id) }}" class="sk-inline-form" data-sk-confirm="ปิดใช้งาน {{ e.employee_code }} {{ e.full_name }} ? (ผลประเมินยังอยู่ — ลบถาวรได้ในหน้ารายคน)">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="sk-act-btn is-danger" title="ปิดใช้งาน" aria-label="ปิดใช้งาน {{ e.employee_code }}"><i class="fas fa-user-slash" aria-hidden="true"></i></button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10"><p class="sk-sub" style="margin:0">ไม่พบพนักงานตามตัวกรองนี้</p></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% include 'skill/_pager.html' %}
+    </div>
+</div>
+
+{% call f.modal('skEmpNew', 'เพิ่มพนักงาน', url_for('skill_bp.admin_person_create'), submit='เพิ่มพนักงาน', wide=true,
+                sub='เลือกบัญชีจากระบบหลักก่อน — ตัวตนจะถูกเติมให้เอง เหลือกรอกเฉพาะข้อมูล Skill Matrix') %}
+    {{ ef.emp_fields(filters.units, is_new=true, can_open_users=current_user.is_superadmin) }}
+{% endcall %}
+{% call f.modal('skEmpEdit', 'แก้ไขพนักงาน', '#', wide=true) %}
+    {{ ef.emp_fields(filters.units, is_new=false, can_open_users=current_user.is_superadmin) }}
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Skill Matrix ทีม{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app">
+    {% include 'skill/_empty_import.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>Team Dashboard</p>
+            <h1>ภาพรวมทีม</h1>
+            <p>{{ report.people }} คน · Achievement เฉลี่ย {{ report.avg_achievement }}%</p>
+        </div>
+    </section>
+    <form class="sk-toolbar" method="get">
+        {% include 'skill/_qs_hidden.html' %}
+        {% if team_scoped %}
+        <span class="sk-chip-soft current">หน่วย {{ report.filters.unit_labels[filter_unit].label if filter_unit and report.filters.unit_labels.get(filter_unit) else (filter_unit or '—') }}</span>
+        {% else %}
+        <select class="sk-select" name="unit" onchange="this.form.submit()" aria-label="เลือกหน่วย">
+            <option value="">ทุกหน่วย</option>
+            {% for u in report.filters.units %}
+            <option value="{{ u }}" {{ 'selected' if filter_unit==u else '' }}>{{ report.filters.unit_labels[u].label if report.filters.unit_labels.get(u) else u }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+        <select class="sk-select" name="department" onchange="this.form.submit()" aria-label="เลือกแผนก">
+            <option value="">ทุกแผนก</option>
+            {% for d in report.filters.departments %}
+            <option value="{{ d }}" {{ 'selected' if filter_dept==d else '' }}>{{ d }}</option>
+            {% endfor %}
+        </select>
+    </form>
+    <div class="sk-kpis">
+        <div class="sk-kpi"><b>{{ report.people }}</b><span>พนักงาน</span></div>
+        <div class="sk-kpi pass"><b>{{ report.complete_people }}</b><span>มีผลครบ</span></div>
+        <div class="sk-kpi develop"><b>{{ report.develop_items }}</b><span>รายการต้องพัฒนา</span></div>
+        <div class="sk-kpi critical"><b>{{ report.critical_items }}</b><span>Critical</span></div>
+        <div class="sk-kpi"><b>{{ report.open_idp }}</b><span>IDP เปิดอยู่</span></div>
+    </div>
+    <div class="sk-card">
+        <h2>สมาชิกทีม</h2>
+        <div class="sk-list">
+            {% for row in report.people_rows %}
+            {% set s = row.summary %}
+            {% set tone = 'critical' if s.critical else ('develop' if s.develop else ('pass' if s.assessed else 'pending')) %}
+            <a class="sk-row" href="{{ url_for('skill_bp.person_view', emp_id=row.employee.id, **qs) }}">
+                <div>
+                    <b>{{ row.employee.live_name }}</b>
+                    <small>{{ row.employee.employee_code }} · {{ row.employee.live_jl or '—' }} · {{ row.employee.live_department or '—' }} · {{ row.employee.live_position or '—' }}</small>
+                </div>
+                <span class="sk-tone {{ tone }}" title="ผ่าน {{ s.pass }}/{{ s.total }} · Gap {{ s.develop }} · Critical {{ s.critical }}">{% if s.assessed %}{{ s.achievement }}%{% else %}รอผล{% endif %}</span>
+            </a>
+            {% else %}
+            <p class="sk-sub" style="margin:0">ยังไม่มีคนในหน่วยนี้ที่มีผลในรอบ {{ cycle.name }}</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{# SPARK acronym — compact connected strip #}
+<div class="kz-spark-strip" aria-label="ความหมาย SPARK">
+    {% for item in kz_branding.spark_items %}
+    <span class="kz-spark-seg" style="--spark-i: {{ loop.index0 }}" title="{{ item.word }}">
+        <em>{{ item.letter }}</em>
+        <span>{{ item.word }}</span>
+    </span>
+    {% if not loop.last %}<i class="kz-spark-dot" aria-hidden="true"></i>{% endif %}
+    {% endfor %}
+</div>

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}ใบประกาศนียบัตร {{ cert.cert_code }} - LMS{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_certificate.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="cert-page">
+    <div class="cert-ambient" aria-hidden="true">
+        <span class="cert-orb cert-orb-1"></span>
+        <span class="cert-orb cert-orb-2"></span>
+        <span class="cert-orb cert-orb-3"></span>
+        <span class="cert-orb cert-orb-4"></span>
+    </div>
+
+    <div class="cert-page-inner">
+        <header class="cert-page-head">
+            <a href="{{ url_for('lms_bp.my_courses', tab='certs') }}" class="cert-back">
+                <i class="fas fa-arrow-left"></i>
+                <span>หลักสูตรของฉัน</span>
+            </a>
+            <div class="cert-head-badge">
+                <i class="fas fa-award"></i>
+                <span>ความสำเร็จของคุณ</span>
+            </div>
+        </header>
+
+        <article class="cert-document" aria-label="ใบประกาศนียบัตร">
+            <div class="cert-glow" aria-hidden="true"></div>
+            <div class="cert-frame">
+                <div class="cert-paper">
+                    <!-- Decorative background pattern -->
+                    <svg class="cert-pattern" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <pattern id="certGuilloche" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
+                                <circle cx="20" cy="20" r="14" fill="none" stroke="currentColor" stroke-width="0.4"/>
+                                <circle cx="0" cy="0" r="14" fill="none" stroke="currentColor" stroke-width="0.4"/>
+                                <circle cx="40" cy="0" r="14" fill="none" stroke="currentColor" stroke-width="0.4"/>
+                                <circle cx="0" cy="40" r="14" fill="none" stroke="currentColor" stroke-width="0.4"/>
+                                <circle cx="40" cy="40" r="14" fill="none" stroke="currentColor" stroke-width="0.4"/>
+                            </pattern>
+                        </defs>
+                        <rect width="100%" height="100%" fill="url(#certGuilloche)"/>
+                    </svg>
+
+                    <div class="cert-watermark" aria-hidden="true">LMS</div>
+
+                    <!-- Filigree corner ornaments -->
+                    <svg class="cert-corner cert-corner-tl" viewBox="0 0 80 80" aria-hidden="true">
+                        <path d="M2 78 L2 22 Q2 2 22 2 L78 2" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                        <path d="M10 70 L10 28 Q10 14 24 14 L66 14" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.6"/>
+                        <circle cx="22" cy="22" r="3" fill="currentColor"/>
+                        <circle cx="22" cy="22" r="6" fill="none" stroke="currentColor" stroke-width="0.8"/>
+                        <path d="M14 14 L30 30" stroke="currentColor" stroke-width="0.6" opacity="0.5"/>
+                    </svg>
+                    <svg class="cert-corner cert-corner-tr" viewBox="0 0 80 80" aria-hidden="true">
+                        <path d="M78 78 L78 22 Q78 2 58 2 L2 2" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                        <path d="M70 70 L70 28 Q70 14 56 14 L14 14" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.6"/>
+                        <circle cx="58" cy="22" r="3" fill="currentColor"/>
+                        <circle cx="58" cy="22" r="6" fill="none" stroke="currentColor" stroke-width="0.8"/>
+                        <path d="M66 14 L50 30" stroke="currentColor" stroke-width="0.6" opacity="0.5"/>
+                    </svg>
+                    <svg class="cert-corner cert-corner-bl" viewBox="0 0 80 80" aria-hidden="true">
+                        <path d="M2 2 L2 58 Q2 78 22 78 L78 78" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                        <path d="M10 10 L10 52 Q10 66 24 66 L66 66" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.6"/>
+                        <circle cx="22" cy="58" r="3" fill="currentColor"/>
+                        <circle cx="22" cy="58" r="6" fill="none" stroke="currentColor" stroke-width="0.8"/>
+                        <path d="M14 66 L30 50" stroke="currentColor" stroke-width="0.6" opacity="0.5"/>
+                    </svg>
+                    <svg class="cert-corner cert-corner-br" viewBox="0 0 80 80" aria-hidden="true">
+                        <path d="M78 2 L78 58 Q78 78 58 78 L2 78" fill="none" stroke="currentColor" stroke-width="1.4"/>
+                        <path d="M70 10 L70 52 Q70 66 56 66 L14 66" fill="none" stroke="currentColor" stroke-width="0.8" opacity="0.6"/>
+                        <circle cx="58" cy="58" r="3" fill="currentColor"/>
+                        <circle cx="58" cy="58" r="6" fill="none" stroke="currentColor" stroke-width="0.8"/>
+                        <path d="M66 66 L50 50" stroke="currentColor" stroke-width="0.6" opacity="0.5"/>
+                    </svg>
+
+                    <div class="cert-top-strip" aria-hidden="true"></div>
+                    <div class="cert-bottom-strip" aria-hidden="true"></div>
+
+                    <!-- Premium medallion with ribbon -->
+                    <div class="cert-medallion">
+                        <div class="cert-ribbon cert-ribbon-left" aria-hidden="true"></div>
+                        <div class="cert-ribbon cert-ribbon-right" aria-hidden="true"></div>
+                        <div class="cert-seal-wrap">
+                            <div class="cert-seal-ring cert-seal-ring-outer" aria-hidden="true"></div>
+                            <div class="cert-seal-ring cert-seal-ring-inner" aria-hidden="true"></div>
+                            <div class="cert-seal">
+                                <i class="fas fa-award"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <header class="cert-header">
+                        <p class="cert-org" lang="en">Learning Management System</p>
+                        <h2 class="cert-title-th">ใบประกาศนียบัตร</h2>
+                        <p class="cert-title-en" lang="en">Certificate&nbsp;&nbsp;of&nbsp;&nbsp;Completion</p>
+                    </header>
+
+                    <div class="cert-divider" aria-hidden="true">
+                        <span class="cert-divider-line"></span>
+                        <span class="cert-divider-ornament">
+                            <i class="fas fa-gem"></i>
+                        </span>
+                        <span class="cert-divider-line"></span>
+                    </div>
+
+                    <div class="cert-body">
+                        <p class="cert-label">ขอมอบให้แก่</p>
+                        <h3 class="cert-recipient">{{ display_name|default(cert.user.name if cert.user else 'ผู้เรียน') }}</h3>
+                        {% if public_masked %}
+                        <p class="cert-privacy-note small text-muted mb-0">ชื่อถูกปกปิดบางส่วนเพื่อความเป็นส่วนตัว — เจ้าของใบประกาศเข้าสู่ระบบเพื่อดูชื่อเต็ม</p>
+                        {% endif %}
+                        <div class="cert-signature-line" aria-hidden="true"></div>
+                        <p class="cert-label cert-label-spaced">ได้สำเร็จหลักสูตร</p>
+                        <div class="cert-course-box">
+                            <span class="cert-course-tag"><i class="fas fa-graduation-cap"></i></span>
+                            <p class="cert-course">{{ cert.course.title if cert.course else 'หลักสูตร' }}</p>
+                        </div>
+                    </div>
+
+                    <div class="cert-meta">
+                        <div class="cert-meta-card">
+                            <span class="cert-meta-icon"><i class="fas fa-calendar-check"></i></span>
+                            <div>
+                                <span class="cert-meta-label">วันที่ออกใบประกาศ</span>
+                                <span class="cert-meta-value">{{ cert.issue_date.strftime('%d/%m/%Y') if cert.issue_date else '—' }}</span>
+                            </div>
+                        </div>
+                        <div class="cert-meta-card">
+                            <span class="cert-meta-icon"><i class="fas fa-fingerprint"></i></span>
+                            <div>
+                                <span class="cert-meta-label">รหัสตรวจสอบ</span>
+                                <span class="cert-meta-value mono">{{ cert.cert_code }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cert-stamp-wrap">
+                        <div class="cert-stamp">
+                            <i class="fas fa-circle-check"></i>
+                            <span>ตรวจสอบแล้ว — ใบประกาศถูกต้อง</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <div class="cert-toolbar">
+            {% if can_download %}
+            <a href="{{ url_for('lms_bp.certificate_print', cert_code=cert.cert_code, auto=1) }}" class="cert-btn cert-btn-primary" target="_blank" rel="noopener">
+                <i class="fas fa-file-pdf"></i>
+                <span>บันทึก PDF</span>
+            </a>
+            <button type="button" class="cert-btn cert-btn-soft" onclick="window.print()">
+                <i class="fas fa-print"></i>
+                <span>พิมพ์</span>
+            </button>
+            {% endif %}
+            {% if cert.course %}
+            <a href="{{ url_for('lms_bp.course_detail', course_id=cert.course_id) }}" class="cert-btn cert-btn-soft">
+                <i class="fas fa-book-open"></i>
+                <span>กลับหลักสูตร</span>
+            </a>
+            {% else %}
+            <a href="{{ url_for('lms_bp.catalog') }}" class="cert-btn cert-btn-soft">
+                <i class="fas fa-book-open"></i>
+                <span>กลับแคตตาล็อก</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="cert-share">
+            <span class="cert-share-label"><i class="fas fa-link"></i> ลิงก์ตรวจสอบ</span>
+            <div class="cert-share-row">
+                <code id="certVerifyUrl">{{ url_for('lms_bp.certificate_view', cert_code=cert.cert_code, _external=True) }}</code>
+                <button type="button" class="cert-copy-btn" id="certCopyBtn" data-copy-target="certVerifyUrl">
+                    <i class="fas fa-copy"></i> คัดลอก
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var btn = document.getElementById('certCopyBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+        var el = document.getElementById(btn.getAttribute('data-copy-target'));
+        if (!el) return;
+        var text = el.textContent.trim();
+        navigator.clipboard.writeText(text).then(function () {
+            var orig = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check"></i> คัดลอกแล้ว';
+            btn.classList.add('is-copied');
+            setTimeout(function () {
+                btn.innerHTML = orig;
+                btn.classList.remove('is-copied');
+            }, 2000);
+        });
+    });
+})();
+</script>
+{% endblock %}

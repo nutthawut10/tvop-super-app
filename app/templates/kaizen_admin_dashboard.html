@@ -1,0 +1,357 @@
+{% extends "base.html" %}
+
+{% block title %}Kaizen Admin{% endblock %}
+
+{% block body_class %} kz-admin-dash{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_analytics.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_workflow.css') }}">
+{% include "kaizen/_dialog_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set kz_back_url = url_for('main.index') %}
+{% set kz_title = 'Kaizen Admin' %}
+{% set kz_subtitle = 'Dashboard · ตรวจสอบ · รายงาน' %}
+{% set kz_actions %}
+<a href="{{ url_for('kaizen_bp.kaizen_home') }}" class="kz-btn kz-btn-outline kz-btn-sm" title="กลับหน้า Kaizen" aria-label="กลับหน้า Kaizen"><i class="fas fa-lightbulb"></i></a>
+<a href="{{ url_for('kaizen_bp.api_admin_export') }}" class="kz-btn kz-btn-primary kz-btn-sm"><i class="fas fa-file-excel"></i> Export</a>
+{% endset %}
+{% set kz_hide_head = true %}
+{% include "kaizen/_header.html" %}
+
+<div class="kz-page kz-admin-page kz-adash-v2">
+
+    <div class="kz-adash-alert" id="adminPendingBanner" hidden>
+        <div class="kz-adash-alert-body">
+            <i class="fas fa-bolt" aria-hidden="true"></i>
+            <span><strong id="bannerPendingCount">0</strong> รายการรอตรวจ — ควรดำเนินการโดยเร็ว</span>
+        </div>
+        <button type="button" class="kz-adash-alert-btn" id="btnGoPending">ดูคิว</button>
+    </div>
+
+    {% include "kaizen/_dashboard_analytics.html" %}
+
+    <section class="kz-adash-queue" id="submissionsSection">
+        <header class="kz-adash-queue-head">
+            <div class="kz-adash-queue-head-top">
+                <div>
+                    <h2><i class="fas fa-clipboard-list"></i> คิวตรวจสอบ</h2>
+                    <p id="adminListCount"></p>
+                </div>
+            </div>
+        <div class="kz-smart-filter" id="adminSmartFilter">
+            <div class="kz-sf-top">
+                <label class="kz-sf-search" for="filterSearch">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <input type="search" id="filterSearch" class="kz-sf-search-input"
+                           placeholder="ค้นหารหัส, ชื่อ, ผู้ส่ง, สถานที่..." autocomplete="off">
+                    <button type="button" class="kz-sf-search-clear" id="filterSearchClear" hidden aria-label="ล้างค้นหา">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </label>
+                <div class="kz-sf-top-actions">
+                    <label class="kz-sf-select-wrap">
+                        <span class="visually-hidden">เรียงลำดับ</span>
+                        <select id="filterSort" class="form-select form-select-sm kz-sf-select">
+                            <option value="newest">ใหม่สุด</option>
+                            <option value="oldest">เก่าสุด</option>
+                            <option value="points_desc">คะแนนสูง</option>
+                            <option value="points_asc">คะแนนต่ำ</option>
+                            <option value="title">ชื่อ A–Z</option>
+                        </select>
+                    </label>
+                    <button type="button" class="kz-adash-icon-btn" id="btnRefresh" title="รีเฟรช" aria-label="รีเฟรชรายการ">
+                        <i class="fas fa-sync-alt" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="kz-sf-more-btn" id="adminFilterToggle" aria-expanded="false" aria-controls="adminFilterDrawer">
+                        <i class="fas fa-sliders-h"></i><span>ตัวกรอง</span>
+                        <em class="kz-sf-more-badge" id="adminFilterBadge" hidden>0</em>
+                    </button>
+                </div>
+            </div>
+
+            <div class="kz-sf-status" id="adminStatusChips" role="group" aria-label="กรองตามสถานะ">
+                <button type="button" class="kz-sf-chip active" data-status="">ทั้งหมด</button>
+                <button type="button" class="kz-sf-chip" data-status="pending_admin"><i class="fas fa-shield-halved"></i> รอ Admin</button>
+                <button type="button" class="kz-sf-chip" data-status="pending_supervisor"><i class="fas fa-user-tie"></i> รอหัวหน้า</button>
+                <button type="button" class="kz-sf-chip" data-status="pending"><i class="fas fa-undo"></i> ส่งกลับ</button>
+                <button type="button" class="kz-sf-chip" data-status="approved"><i class="fas fa-check"></i> อนุมัติ</button>
+                <button type="button" class="kz-sf-chip" data-status="rejected"><i class="fas fa-times"></i> ปฏิเสธ</button>
+                <button type="button" class="kz-sf-chip" data-status="implemented"><i class="fas fa-cogs"></i> ใช้แล้ว</button>
+            </div>
+
+            <div class="kz-sf-drawer" id="adminFilterDrawer" hidden>
+                <div class="kz-sf-drawer-grid">
+                    <label class="kz-sf-field">
+                        <span>แผนก</span>
+                        <select id="filterDept" class="form-select form-select-sm">
+                            <option value="">ทุกแผนก</option>
+                        </select>
+                    </label>
+                    <label class="kz-sf-field">
+                        <span>หมวด Kaizen</span>
+                        <select id="filterCategory" class="form-select form-select-sm">
+                            <option value="">ทุกหมวด</option>
+                        </select>
+                    </label>
+                    <label class="kz-sf-field">
+                        <span>คะแนน</span>
+                        <select id="filterScored" class="form-select form-select-sm">
+                            <option value="">ทั้งหมด</option>
+                            <option value="has_points">มีคะแนนแล้ว</option>
+                            <option value="no_points">ยังไม่มีคะแนน</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+
+            <div class="kz-sf-active" id="adminActiveFilters" hidden></div>
+            <select id="filterStatus" class="visually-hidden" aria-hidden="true" tabindex="-1">
+                <option value="">ทุกสถานะ</option>
+                <option value="pending_admin">รอ Admin</option>
+                <option value="pending_supervisor">รอหัวหน้า</option>
+                <option value="pending">ส่งกลับแก้ไข</option>
+                <option value="approved">อนุมัติ</option>
+                <option value="rejected">ปฏิเสธ</option>
+                <option value="implemented">นำไปใช้</option>
+            </select>
+        </div>
+        </header>
+        <div class="kz-queue-head kz-queue-head--labels" aria-hidden="true">
+            <span class="kz-queue-col-thumb"></span>
+            <span class="kz-queue-col-main">ผลงาน</span>
+            <span class="kz-queue-col-stats">คะแนน</span>
+            <span class="kz-queue-col-actions">จัดการ</span>
+        </div>
+        <div class="kz-queue-list" id="subTableBody" role="list" aria-label="รายการ Kaizen"></div>
+        <div class="kz-pagination kz-admin-pagination" id="pagination"></div>
+    </section>
+</div>
+
+<div class="modal fade" id="reviewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content kz-wf-modal kz-review-modal-v2">
+            <div class="modal-header kz-review-modal-head">
+                <div class="kz-review-modal-head-main">
+                    <span class="kz-review-modal-icon" aria-hidden="true"><i class="fas fa-gavel"></i></span>
+                    <div>
+                        <h5 class="modal-title">ตรวจสอบ Kaizen</h5>
+                        <p class="kz-review-modal-sub" id="reviewModalSub">เลือกรายการจากคิวเพื่อตรวจสอบ</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+            </div>
+            <div class="modal-body kz-review-modal-body">
+                <input type="hidden" id="reviewId">
+                <input type="hidden" id="reviewStatus" value="pending_admin">
+
+                <div class="kz-review-modal-stack">
+                    <section class="kz-review-card kz-review-card--wf">
+                        <header class="kz-review-card-head">
+                            <span><i class="fas fa-route"></i> Workflow</span>
+                        </header>
+                        <div id="reviewWorkflow" class="kz-review-wf-mount"></div>
+                    </section>
+
+                    <section class="kz-review-card kz-review-card--assign" id="reviewAssignWrap">
+                        <header class="kz-review-card-head">
+                            <span><i class="fas fa-user-tag"></i> มอบหมายหัวหน้างาน</span>
+                            <small>เลือกได้หลายคน · ใครตรวจก่อนก็ได้</small>
+                        </header>
+                        <div class="kz-user-picker kz-user-picker--multi" id="reviewSupervisorPicker">
+                            <input type="hidden" id="reviewAssignSupervisorId" value="">
+                            <div class="kz-up-chips" id="reviewSupervisorChips" hidden></div>
+                            <button type="button" class="kz-user-picker-trigger" id="reviewSupervisorTrigger"
+                                    aria-haspopup="listbox" aria-expanded="false">
+                                <span class="kz-user-picker-placeholder"><i class="fas fa-user-plus"></i> เพิ่มหัวหน้างาน...</span>
+                                <span class="kz-user-picker-value" hidden></span>
+                                <i class="fas fa-chevron-down kz-user-picker-caret"></i>
+                            </button>
+                            <div class="kz-user-picker-panel" id="reviewSupervisorPanel" hidden>
+                                <div class="kz-user-picker-search">
+                                    <i class="fas fa-search"></i>
+                                    <input type="search" id="reviewSupervisorSearch" placeholder="ค้นหาชื่อ, รหัสพนักงาน, แผนก..."
+                                           autocomplete="off" aria-label="ค้นหาผู้ใช้">
+                                </div>
+                                <ul class="kz-user-picker-list" id="reviewSupervisorList" role="listbox"></ul>
+                                <div class="kz-user-picker-empty" id="reviewSupervisorEmpty" hidden>ไม่พบผู้ใช้</div>
+                            </div>
+                        </div>
+                        <div class="kz-wf-assign-actions">
+                            <button type="button" class="kz-btn kz-btn-primary kz-btn-sm" id="btnAssignSupervisor">
+                                <i class="fas fa-paper-plane"></i> มอบหมาย
+                            </button>
+                            <button type="button" class="kz-btn kz-btn-outline kz-btn-sm" id="btnClearSupervisor">
+                                <i class="fas fa-times"></i> ล้าง
+                            </button>
+                        </div>
+                        <p class="kz-wf-assign-hint" id="reviewSupervisorHint"></p>
+                    </section>
+                </div>
+
+                <div class="kz-review-modal-grid">
+                    <section class="kz-review-card kz-review-card--detail">
+                        <header class="kz-review-card-head">
+                            <span><i class="fas fa-file-alt"></i> รายละเอียดผลงาน</span>
+                        </header>
+                        <div id="reviewPhotos"></div>
+                        <div id="reviewDetail"></div>
+                    </section>
+
+                    <div class="kz-review-modal-side">
+                        <section class="kz-review-card kz-review-card--decision">
+                            <header class="kz-review-card-head">
+                                <span><i class="fas fa-comment-dots"></i> ความคิดเห็น &amp; การตัดสิน</span>
+                            </header>
+                            <label class="visually-hidden" for="reviewComment">ความคิดเห็นถึงผู้ส่ง</label>
+                            <textarea id="reviewComment" class="form-control kz-input kz-review-comment" rows="3"
+                                      placeholder="ความคิดเห็นถึงผู้ส่ง (ถ้ามี)"></textarea>
+                            <div class="kz-review-action-grid" role="radiogroup" aria-label="การตัดสิน">
+                                <label class="kz-review-action kz-review-action--approve">
+                                    <input type="radio" name="reviewAction" value="approve">
+                                    <span class="kz-review-action-inner">
+                                        <i class="fas fa-check-circle"></i>
+                                        <strong>อนุมัติ</strong>
+                                        <em>ผ่านการตรวจ</em>
+                                    </span>
+                                </label>
+                                <label class="kz-review-action kz-review-action--return">
+                                    <input type="radio" name="reviewAction" value="return">
+                                    <span class="kz-review-action-inner">
+                                        <i class="fas fa-undo"></i>
+                                        <strong>ส่งกลับ</strong>
+                                        <em>ให้แก้ไข</em>
+                                    </span>
+                                </label>
+                                <label class="kz-review-action kz-review-action--reject">
+                                    <input type="radio" name="reviewAction" value="reject">
+                                    <span class="kz-review-action-inner">
+                                        <i class="fas fa-times-circle"></i>
+                                        <strong>ปฏิเสธ</strong>
+                                        <em>ไม่ผ่าน</em>
+                                    </span>
+                                </label>
+                                <label class="kz-review-action kz-review-action--implement">
+                                    <input type="radio" name="reviewAction" value="implement">
+                                    <span class="kz-review-action-inner">
+                                        <i class="fas fa-cogs"></i>
+                                        <strong>นำไปใช้</strong>
+                                        <em>ใช้งานจริงแล้ว</em>
+                                    </span>
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="kz-review-card kz-review-card--score">
+                            <header class="kz-review-card-head">
+                                <span><i class="fas fa-star"></i> ให้คะแนน</span>
+                                <small>100 คะแนน</small>
+                            </header>
+                            <div id="scoreTableWrap"></div>
+                            <input type="hidden" id="reviewPoints" value="0">
+                        </section>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer kz-review-modal-foot">
+                <button type="button" class="kz-btn kz-btn-danger-outline" id="btnDeleteFromReview" title="ลบรายการ">
+                    <i class="fas fa-trash-alt"></i> ลบ
+                </button>
+                <a class="kz-btn kz-btn-outline" id="btnEditFromReview" hidden>
+                    <i class="fas fa-pen"></i> แก้ไขเนื้อหา
+                </a>
+                <div class="kz-review-footer-spacer"></div>
+                <button type="button" class="kz-btn kz-btn-outline" data-bs-dismiss="modal">ปิด</button>
+                <button type="button" class="kz-btn kz-btn-primary" id="btnSaveReview">
+                    <i class="fas fa-save"></i> บันทึก
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalTitle">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content kz-delete-modal">
+            <div class="modal-header kz-modal-header kz-delete-modal-header">
+                <h5 class="modal-title" id="deleteModalTitle"><i class="fas fa-trash-alt"></i> ลบรายการ Kaizen</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="deleteId">
+                <div class="kz-delete-alert">
+                    <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+                    <div>
+                        <strong>การลบไม่สามารถย้อนกลับได้</strong>
+                        <p>รูปภาพ คะแนน ความคิดเห็น และข้อมูลที่เกี่ยวข้องจะถูกลบถาวร</p>
+                    </div>
+                </div>
+                <div class="kz-delete-target">
+                    <span class="kz-delete-target-label">รายการที่จะลบ</span>
+                    <strong id="deleteTargetTitle">—</strong>
+                    <code id="deleteTargetCode" class="kz-delete-code">—</code>
+                </div>
+                <label class="kz-delete-confirm-label" for="deleteConfirmInput">
+                    พิมพ์รหัสงานด้านบนเพื่อยืนยันการลบ
+                </label>
+                <input type="text" id="deleteConfirmInput" class="form-control kz-input kz-delete-input"
+                       autocomplete="off" spellcheck="false" placeholder="พิมพ์รหัสงาน...">
+                <p class="kz-delete-hint" id="deleteConfirmHint">รหัสต้องตรงกันทุกตัวอักษร</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="kz-btn kz-btn-outline" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="button" class="kz-btn kz-btn-danger" id="btnConfirmDelete" disabled>
+                    <i class="fas fa-trash-alt"></i> ลบถาวร
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="criteriaInfoModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header kz-modal-header"><h5 class="modal-title">เกณฑ์การให้คะแนน</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button></div>
+            <div class="modal-body">
+                <table class="kz-score-table">
+                    <thead><tr><th>หัวข้อ</th><th>คะแนนเต็ม</th></tr></thead>
+                    <tbody>
+                        <tr><td>Lean Principles</td><td>20</td></tr>
+                        <tr><td>Efficiency</td><td>20</td></tr>
+                        <tr><td>Creativity</td><td>20</td></tr>
+                        <tr><td>Impact</td><td>25</td></tr>
+                        <tr><td>Feasibility</td><td>15</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="kzAdminData"
+     data-stats-url="{{ url_for('kaizen_bp.api_admin_stats') }}"
+     data-analytics-url="{{ url_for('kaizen_bp.api_admin_analytics') }}"
+     data-list-url="{{ url_for('kaizen_bp.api_admin_submissions') }}"
+     data-static-url="{{ url_for('static', filename='') }}"
+     data-review-template="{{ url_for('kaizen_bp.api_admin_review', submission_id=0) }}"
+     data-edit-template="{{ url_for('kaizen_bp.kaizen_admin_edit', submission_id=0) }}"
+     data-delete-template="{{ url_for('kaizen_bp.api_admin_delete', submission_id=0) }}"
+     data-workflow-template="{{ url_for('kaizen_bp.api_submission_workflow', submission_id=0) }}"
+     data-assign-template="{{ url_for('kaizen_bp.api_admin_assign_supervisor', submission_id=0) }}"
+     data-users-url="{{ url_for('kaizen_bp.api_admin_users') }}"
+     data-supervisors-url="{{ url_for('kaizen_bp.api_admin_users') }}">
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include "kaizen/_dialog_scripts.html" %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_analytics.js') }}?v=trendw" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_dashboard.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_user_picker.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_workflow.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_admin.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+{% endblock %}

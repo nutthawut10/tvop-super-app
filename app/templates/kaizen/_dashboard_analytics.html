@@ -1,0 +1,335 @@
+{# Interactive Kaizen analytics — public home + admin + supervisor team #}
+{% set analytics_mode = analytics_mode|default('admin') %}
+{% set is_public_analytics = analytics_mode == 'public' %}
+{% set is_supervisor_analytics = analytics_mode == 'supervisor' %}
+{% set analytics_export_url = analytics_export_url|default(url_for('kaizen_bp.api_admin_export')) %}
+
+<section class="kz-analytics{% if is_public_analytics %} kz-analytics--public{% endif %}{% if is_supervisor_analytics %} kz-analytics--supervisor{% endif %}" id="kzAnalytics" aria-label="Kaizen Analytics">
+    <div class="kz-analytics-shell">
+
+        {% if not is_public_analytics %}
+        <div class="kz-analytics-print-banner">
+            <p class="kz-print-kicker">{% if is_supervisor_analytics %}Kaizen Supervisor Team Report{% else %}Kaizen Admin Report{% endif %}</p>
+            <h2>รายงานสรุป Kaizen</h2>
+            <p id="kzPrintMeta">—</p>
+        </div>
+        {% endif %}
+
+        <header class="kz-analytics-top">
+            <div class="kz-analytics-top-main">
+                <div class="kz-analytics-title-wrap">
+                    {% if is_public_analytics %}
+                    <h2 class="kz-analytics-title"><i class="fas fa-chart-pie"></i> ภาพรวม {{ kz_app_name }}</h2>
+                    <p class="kz-analytics-sub">สถิติจากทุกแผนก · กดกราฟเพื่อกรองแบบ Power BI · เลือกเดือนและมุมมองรายงานด้านล่าง</p>
+                    {% elif is_supervisor_analytics %}
+                    <h2 class="kz-analytics-title"><i class="fas fa-chart-pie"></i> วิเคราะห์ทีม</h2>
+                    <p class="kz-analytics-sub">ข้อมูลตามขอบเขตที่เลือกด้านบน · กดกราฟเพื่อกรอง · Export / พิมพ์รายงานได้ด้านล่าง</p>
+                    {% else %}
+                    <h2 class="kz-analytics-title"><i class="fas fa-chart-pie"></i> Analytics &amp; Report</h2>
+                    <p class="kz-analytics-sub">ภาพรวมจากฟอร์มส่งงาน · กดกราฟเพื่อกรองแบบ Power BI · แท็บรายงานด้านล่างสรุปผลประโยชน์ Waste และผลกระทบ</p>
+                    {% endif %}
+                </div>
+                <label class="kz-analytics-month">
+                    <span><i class="far fa-calendar-alt"></i> ช่วงเวลา</span>
+                    <select id="kzAnalyticsMonth" class="form-select form-select-sm" aria-label="เลือกเดือน">
+                        <option value="">ทั้งหมด</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="kz-analytics-shortcuts" aria-label="{% if is_public_analytics %}ทางลัด{% elif is_supervisor_analytics %}ทางลัดหัวหน้า{% else %}ทางลัดจัดการ{% endif %}">
+                {% if is_public_analytics %}
+                <a href="{{ url_for('kaizen_bp.kaizen_submit') }}" class="kz-analytics-shortcut kz-analytics-shortcut--primary"><i class="fas fa-paper-plane"></i> ส่งงาน</a>
+                <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}" class="kz-analytics-shortcut"><i class="fas fa-trophy"></i> อันดับ</a>
+                <a href="{{ url_for('kaizen_bp.kaizen_my') }}" class="kz-analytics-shortcut"><i class="fas fa-folder-open"></i> งานของฉัน</a>
+                {% elif is_supervisor_analytics %}
+                <a href="#teamRoster" class="kz-analytics-shortcut"><i class="fas fa-users"></i> สมาชิกทีม</a>
+                {% if current_user.has_kaizen_supervisor_access %}
+                <a href="{{ url_for('kaizen_bp.kaizen_supervisor_dashboard') }}" class="kz-analytics-shortcut kz-analytics-shortcut--primary"><i class="fas fa-user-check"></i> คิวตรวจ</a>
+                {% endif %}
+                <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}" class="kz-analytics-shortcut"><i class="fas fa-trophy"></i> อันดับ</a>
+                {% else %}
+                <a href="#submissionsSection" class="kz-analytics-shortcut"><i class="fas fa-inbox"></i> คิวตรวจ <em id="pillPending">0</em></a>
+                <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}" class="kz-analytics-shortcut"><i class="fas fa-trophy"></i> อันดับ</a>
+                <a href="{{ url_for('admin.manage_users') }}" class="kz-analytics-shortcut"><i class="fas fa-users"></i> ผู้ใช้</a>
+                <button type="button" class="kz-analytics-shortcut" data-bs-toggle="modal" data-bs-target="#criteriaInfoModal"><i class="fas fa-sliders-h"></i> เกณฑ์</button>
+                <a href="{{ url_for('admin.system_settings') }}" class="kz-analytics-shortcut"><i class="fas fa-cog"></i> ตั้งค่า</a>
+                {% endif %}
+            </div>
+        </header>
+
+        <div class="kz-analytics-slicers" id="kzAnalyticsSlicers" hidden>
+            <span class="kz-analytics-slicers-label"><i class="fas fa-filter"></i> ตัวกรอง</span>
+            <div class="kz-analytics-slicer-chips" id="kzAnalyticsSlicerChips"></div>
+            <button type="button" class="kz-analytics-clear" id="kzAnalyticsClearFilters">
+                <i class="fas fa-eraser"></i> ล้างทั้งหมด
+            </button>
+        </div>
+
+        <div class="kz-analytics-summary">
+            <div class="kz-analytics-kpis" aria-label="ตัวชี้วัดหลัก">
+                {% if is_public_analytics %}
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">อยู่ในกระบวนการ</span>
+                    <span class="kz-analytics-kpi-val tone-warn" id="statPending">0</span>
+                    <span class="kz-analytics-kpi-sub">รอตรวจ / รอหัวหน้า / ส่งกลับ</span>
+                </article>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">ไอเดียทั้งหมด</span>
+                    <span class="kz-analytics-kpi-val tone-emerald" id="execIdeas">0</span>
+                    <span class="kz-analytics-kpi-sub"><span id="statApproved">0</span> อนุมัติ · <span id="statImplemented">0</span> ใช้แล้ว</span>
+                </article>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">Participation</span>
+                    <span class="kz-analytics-kpi-val tone-indigo" id="execParticipation">0%</span>
+                    <span class="kz-analytics-kpi-sub"><span id="execEmployees">0</span> พนักงาน</span>
+                </article>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">คะแนนรวม</span>
+                    <span class="kz-analytics-kpi-val tone-violet" id="statPoints">0</span>
+                    <span class="kz-analytics-kpi-sub"><span id="execQuickWins">0</span> Quick Win</span>
+                </article>
+                {% elif is_supervisor_analytics %}
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">ค้างในกระบวนการ</span>
+                    <span class="kz-analytics-kpi-val tone-warn" id="statPending">0</span>
+                    <span class="kz-analytics-kpi-sub">หัวหน้า + Admin + ส่งกลับ</span>
+                </article>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">ไอเดียทีม</span>
+                    <span class="kz-analytics-kpi-val tone-emerald" id="execIdeas">0</span>
+                    <span class="kz-analytics-kpi-sub"><span id="statApproved">0</span> อนุมัติ · <span id="statImplemented">0</span> ใช้</span>
+                </article>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">ผู้ส่ง</span>
+                    <span class="kz-analytics-kpi-val tone-indigo" id="execParticipation">0</span>
+                    <span class="kz-analytics-kpi-sub">จากทีม <span id="execEmployees">0</span> คน</span>
+                </article>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">คะแนน</span>
+                    <span class="kz-analytics-kpi-val tone-violet" id="statPoints">0</span>
+                    <span class="kz-analytics-kpi-sub"><span id="execQuickWins">0</span> Quick Win</span>
+                </article>
+                {% else %}
+                <button type="button" class="kz-analytics-kpi kz-analytics-kpi--action" id="kpiPending">
+                    <span class="kz-analytics-kpi-label">รอตรวจ</span>
+                    <span class="kz-analytics-kpi-val tone-warn" id="statPending">0</span>
+                </button>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">ไอเดีย</span>
+                    <span class="kz-analytics-kpi-val tone-emerald" id="execIdeas">0</span>
+                    <span class="kz-analytics-kpi-sub"><span id="statApproved">0</span> อนุมัติ · <span id="statImplemented">0</span> ใช้</span>
+                </article>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">ผู้ส่ง</span>
+                    <span class="kz-analytics-kpi-val tone-indigo" id="execParticipation">0</span>
+                    <span class="kz-analytics-kpi-sub">จากพนักงาน <span id="execEmployees">0</span> คน</span>
+                </article>
+                <article class="kz-analytics-kpi">
+                    <span class="kz-analytics-kpi-label">คะแนน</span>
+                    <span class="kz-analytics-kpi-val tone-violet" id="statPoints">0</span>
+                    <span class="kz-analytics-kpi-sub"><span id="execQuickWins">0</span> Quick Win</span>
+                </article>
+                {% endif %}
+            </div>
+
+            <div class="kz-analytics-status" aria-label="สรุปสถานะ">
+                {% if is_public_analytics %}
+                <button type="button" class="kz-analytics-status-chip tone-pending kz-analytics-chip" data-slice="status" data-value="__pending__">
+                    <i class="fas fa-clock"></i> รอ <strong id="chipPendingTotal">0</strong>
+                </button>
+                <button type="button" class="kz-analytics-status-chip tone-approved kz-analytics-chip" data-slice="status" data-value="approved">
+                    <i class="fas fa-check"></i> อนุมัติ <strong id="chipApproved">0</strong>
+                </button>
+                <button type="button" class="kz-analytics-status-chip tone-rejected kz-analytics-chip" data-slice="status" data-value="rejected">
+                    <i class="fas fa-times"></i> ปฏิเสธ <strong id="chipRejected">0</strong>
+                </button>
+                <button type="button" class="kz-analytics-status-chip tone-done kz-analytics-chip" data-slice="status" data-value="implemented">
+                    <i class="fas fa-cogs"></i> ใช้แล้ว <strong id="chipImplemented">0</strong>
+                </button>
+                <span class="visually-hidden" id="chipPendingAdmin">0</span>
+                <span class="visually-hidden" id="chipPendingSupervisor">0</span>
+                <span class="visually-hidden" id="chipPendingReturn">0</span>
+                {% else %}
+                <button type="button" class="kz-analytics-status-chip tone-pending kz-analytics-chip" data-slice="status" data-value="pending_admin">
+                    <i class="fas fa-shield-halved"></i> Admin <strong id="chipPendingAdmin">0</strong>
+                </button>
+                <button type="button" class="kz-analytics-status-chip tone-pending kz-analytics-chip" data-slice="status" data-value="pending_supervisor">
+                    <i class="fas fa-user-tie"></i> หัวหน้า <strong id="chipPendingSupervisor">0</strong>
+                </button>
+                <button type="button" class="kz-analytics-status-chip tone-pending kz-analytics-chip" data-slice="status" data-value="pending">
+                    <i class="fas fa-undo"></i> ส่งกลับ <strong id="chipPendingReturn">0</strong>
+                </button>
+                <button type="button" class="kz-analytics-status-chip tone-approved kz-analytics-chip" data-slice="status" data-value="approved">
+                    <i class="fas fa-check"></i> อนุมัติ <strong id="chipApproved">0</strong>
+                </button>
+                <button type="button" class="kz-analytics-status-chip tone-rejected kz-analytics-chip" data-slice="status" data-value="rejected">
+                    <i class="fas fa-times"></i> ปฏิเสธ <strong id="chipRejected">0</strong>
+                </button>
+                <button type="button" class="kz-analytics-status-chip tone-done kz-analytics-chip" data-slice="status" data-value="implemented">
+                    <i class="fas fa-cogs"></i> ใช้แล้ว <strong id="chipImplemented">0</strong>
+                </button>
+                {% endif %}
+            </div>
+
+            {% if not is_public_analytics %}
+            <div class="kz-impact-kpis" aria-label="ผลกระทบจากฟอร์มส่งงาน">
+                <article class="kz-impact-kpi tone-time">
+                    <span class="kz-impact-ic"><i class="fas fa-clock"></i></span>
+                    <div>
+                        <span class="kz-impact-label">ประหยัดเวลา</span>
+                        <strong class="kz-impact-val" id="impactTime">0</strong>
+                        <span class="kz-impact-sub">ชม. / เดือน (ผู้ส่งกรอก)</span>
+                    </div>
+                </article>
+                <article class="kz-impact-kpi tone-cost">
+                    <span class="kz-impact-ic"><i class="fas fa-coins"></i></span>
+                    <div>
+                        <span class="kz-impact-label">ประหยัดต้นทุน</span>
+                        <strong class="kz-impact-val" id="impactCost">0</strong>
+                        <span class="kz-impact-sub">บาท / ปี (ผู้ส่งกรอก)</span>
+                    </div>
+                </article>
+                <article class="kz-impact-kpi tone-people">
+                    <span class="kz-impact-ic"><i class="fas fa-users"></i></span>
+                    <div>
+                        <span class="kz-impact-label">ผู้ได้รับประโยชน์</span>
+                        <strong class="kz-impact-val" id="impactPeople">0</strong>
+                        <span class="kz-impact-sub">คน (ผู้ส่งกรอก)</span>
+                    </div>
+                </article>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="kz-analytics-body">
+            <section class="kz-analytics-grid" aria-label="กราฟวิเคราะห์">
+                <article class="kz-analytics-panel kz-analytics-panel--trend">
+                    <header class="kz-analytics-panel-head">
+                        <div>
+                            <h3 id="monthChartTitle">แนวโน้มรายเดือน</h3>
+                            <p id="monthChartHint">คลิกแท่งเพื่อเลือกเดือน</p>
+                        </div>
+                        <span class="kz-analytics-badge" id="monthChartTotal">—</span>
+                    </header>
+                    <div class="kz-trend-spans" role="tablist" aria-label="ช่วงเวลาแนวโน้ม">
+                        <button type="button" class="kz-trend-span" data-trend="7d" role="tab">7 วัน</button>
+                        <button type="button" class="kz-trend-span" data-trend="30d" role="tab">30 วัน</button>
+                        <button type="button" class="kz-trend-span active" data-trend="week" role="tab" aria-selected="true">สัปดาห์</button>
+                        <button type="button" class="kz-trend-span" data-trend="month" role="tab">เดือน</button>
+                        <button type="button" class="kz-trend-span" data-trend="quarter" role="tab">ไตรมาส</button>
+                        <button type="button" class="kz-trend-span" data-trend="year" role="tab">ปี</button>
+                    </div>
+                    <div class="kz-analytics-chart kz-analytics-chart--trend"><canvas id="monthChart"></canvas></div>
+                </article>
+
+                <article class="kz-analytics-panel kz-analytics-panel--sm">
+                    <header class="kz-analytics-panel-head">
+                        <div><h3>สถานะงาน</h3><p>คลิกส่วนเพื่อกรอง</p></div>
+                    </header>
+                    <div class="kz-analytics-chart kz-analytics-chart--donut"><canvas id="statusChart"></canvas></div>
+                </article>
+
+                <article class="kz-analytics-panel kz-analytics-panel--sm">
+                    <header class="kz-analytics-panel-head">
+                        <div><h3>แผนก</h3><p>คลิกส่วนเพื่อกรอง</p></div>
+                    </header>
+                    <div class="kz-analytics-chart kz-analytics-chart--donut"><canvas id="deptChart"></canvas></div>
+                </article>
+
+                <article class="kz-analytics-panel kz-analytics-panel--sm">
+                    <header class="kz-analytics-panel-head">
+                        <div><h3>Personal Class</h3><p>Job Level จากระบบสมาชิก</p></div>
+                    </header>
+                    <div class="kz-analytics-chart kz-analytics-chart--bar"><canvas id="jobLevelChart"></canvas></div>
+                </article>
+
+                <article class="kz-analytics-panel kz-analytics-panel--md">
+                    <header class="kz-analytics-panel-head">
+                        <div><h3>หมวด Kaizen</h3><p>คลิกแท่งเพื่อกรอง</p></div>
+                    </header>
+                    <div class="kz-analytics-chart kz-analytics-chart--bar"><canvas id="categoryChart"></canvas></div>
+                </article>
+
+                <article class="kz-analytics-panel kz-analytics-panel--md">
+                    <header class="kz-analytics-panel-head">
+                        <div><h3>Top ผู้ส่ง</h3><p>คลิกชื่อเพื่อกรองรายคน</p></div>
+                        <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}" class="kz-adash-link">Leaderboard</a>
+                    </header>
+                    <ol class="kz-analytics-leaders" id="kzDashTopSubmitters">
+                        <li class="kz-adash-leaders-empty">กำลังโหลด...</li>
+                    </ol>
+                </article>
+
+                {% if not is_public_analytics %}
+                <article class="kz-analytics-panel kz-analytics-panel--md">
+                    <header class="kz-analytics-panel-head">
+                        <div><h3>หัวข้อผลประโยชน์</h3><p>จากฟอร์มส่งงาน · คลิกเพื่อกรอง</p></div>
+                    </header>
+                    <div class="kz-analytics-chart kz-analytics-chart--bar"><canvas id="benefitChart"></canvas></div>
+                </article>
+                <article class="kz-analytics-panel kz-analytics-panel--md">
+                    <header class="kz-analytics-panel-head">
+                        <div><h3>ประเภท Waste</h3><p>จากฟอร์มส่งงาน · คลิกเพื่อกรอง</p></div>
+                    </header>
+                    <div class="kz-analytics-chart kz-analytics-chart--bar"><canvas id="wasteChart"></canvas></div>
+                </article>
+                <article class="kz-analytics-panel kz-analytics-panel--md">
+                    <header class="kz-analytics-panel-head">
+                        <div><h3>สถานที่</h3><p>คลิกแท่งเพื่อกรอง</p></div>
+                    </header>
+                    <div class="kz-analytics-chart kz-analytics-chart--bar"><canvas id="locationChart"></canvas></div>
+                </article>
+                {% endif %}
+            </section>
+
+            <section class="kz-analytics-report" aria-label="รายงานสรุป">
+                <div class="kz-analytics-report-tabs" role="tablist" aria-label="มุมมองรายงาน">
+                    <button type="button" class="kz-analytics-dim-btn active" data-dim="overview" role="tab" aria-selected="true">
+                        <i class="fas fa-th-large"></i> ภาพรวม
+                    </button>
+                    <button type="button" class="kz-analytics-dim-btn" data-dim="person" role="tab" aria-selected="false">
+                        <i class="fas fa-user"></i> รายคน
+                    </button>
+                    <button type="button" class="kz-analytics-dim-btn" data-dim="job_level" role="tab" aria-selected="false">
+                        <i class="fas fa-id-badge"></i> Personal Class
+                    </button>
+                    <button type="button" class="kz-analytics-dim-btn" data-dim="department" role="tab" aria-selected="false">
+                        <i class="fas fa-building"></i> แผนก
+                    </button>
+                    {% if not is_public_analytics %}
+                    <button type="button" class="kz-analytics-dim-btn" data-dim="benefit" role="tab" aria-selected="false">
+                        <i class="fas fa-chart-line"></i> ผลประโยชน์
+                    </button>
+                    <button type="button" class="kz-analytics-dim-btn" data-dim="waste" role="tab" aria-selected="false">
+                        <i class="fas fa-recycle"></i> Waste
+                    </button>
+                    {% endif %}
+                </div>
+                <header class="kz-analytics-report-head">
+                    <h3 id="kzAnalyticsReportTitle"><i class="fas fa-table"></i> รายงานสรุป</h3>
+                    <div class="kz-analytics-report-actions">
+                        <span class="kz-analytics-report-meta" id="kzAnalyticsReportMeta">—</span>
+                        {% if not is_public_analytics %}
+                        <a href="{{ analytics_export_url }}" class="kz-analytics-export">
+                            <i class="fas fa-file-excel"></i> Excel
+                        </a>
+                        <button type="button" class="kz-analytics-print" id="kzAnalyticsPrintBtn">
+                            <i class="fas fa-print"></i> พิมพ์รายงาน
+                        </button>
+                        {% endif %}
+                    </div>
+                </header>
+                <div class="kz-analytics-report-wrap">
+                    <table class="kz-analytics-table" id="kzAnalyticsReportTable">
+                        <thead></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                {% if not is_public_analytics %}
+                <p class="kz-analytics-report-note">ตัวเลขประหยัดเวลา ต้นทุน และผู้ได้ประโยชน์ คำนวณจากที่ผู้ส่งกรอกในฟอร์มส่งงาน ไม่ใช่คะแนนที่ Admin ให้</p>
+                {% endif %}
+            </section>
+        </div>
+    </div>
+</section>

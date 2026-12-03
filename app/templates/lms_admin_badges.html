@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการ Badge — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-medal me-2"></i>Badge</h1>
+                <p class="lms-page-subtitle">สร้าง เลือกเกณฑ์ และลบ Badge ดิจิทัล</p>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}{% endif %}
+        {% endwith %}
+
+        <div class="lms-card mb-4 lms-animate-in">
+            <div class="lms-card-header">
+                <h2 class="lms-card-title">สร้าง Badge ใหม่</h2>
+            </div>
+            <div class="lms-card-body">
+                <form method="POST" action="{{ url_for('lms_bp.admin_badges') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="add">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">ชื่อ</label>
+                            <input type="text" name="name" class="form-control lms-form-control" required maxlength="100">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">เกณฑ์ (ประเภท)</label>
+                            <select name="criteria_type" class="form-select lms-form-control">
+                                <option value="courses_count">จำนวนหลักสูตรที่จบ (courses_count)</option>
+                                <option value="category_complete">จบหมวดหมู่ (category_complete)</option>
+                                <option value="quiz_pass">ผ่านแบบทดสอบ (quiz_pass)</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">คำอธิบาย</label>
+                            <input type="text" name="description" class="form-control lms-form-control" maxlength="255" placeholder="แสดงเมื่อวางเมาส์">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">ค่าเกณฑ์</label>
+                            <input type="text" name="criteria_value" class="form-control lms-form-control" placeholder="เช่น จำนวนหรือ ID หมวด / quiz" value="1">
+                            <small class="text-muted">ขึ้นกับประเภทที่เลือก</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">ไอคอน (Font Awesome)</label>
+                            <input type="text" name="icon" class="form-control lms-form-control" value="fas fa-award">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">สี</label>
+                            <input type="text" name="color" class="form-control lms-form-control" value="#f59e0b" placeholder="#hex">
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="lms-btn-primary"><i class="fas fa-plus me-2"></i>สร้าง Badge</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="lms-card lms-animate-in">
+            <div class="lms-card-header">
+                <h2 class="lms-card-title">รายการ Badge</h2>
+            </div>
+            <div class="lms-card-body p-0">
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th>Badge</th>
+                                <th>เกณฑ์</th>
+                                <th>ค่า</th>
+                                <th class="text-end">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for b in badges %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="rounded-circle d-inline-flex align-items-center justify-content-center"
+                                            style="width: 40px; height: 40px; background: {{ b.color }}22; color: {{ b.color }};">
+                                            <i class="{{ b.icon }}"></i>
+                                        </span>
+                                        <div>
+                                            <strong>{{ b.name }}</strong>
+                                            <div class="small text-muted">{{ b.description or '—' }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><code>{{ b.criteria_type }}</code></td>
+                                <td>{{ b.criteria_value or '—' }}</td>
+                                <td class="text-end">
+                                    <form method="POST" action="{{ url_for('lms_bp.admin_badges') }}" class="d-inline"
+                                        onsubmit="return confirm('ลบ Badge นี้และข้อมูลที่ผู้ใช้ได้รับ?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="badge_id" value="{{ b.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not badges %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-5">ยังไม่มี Badge</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

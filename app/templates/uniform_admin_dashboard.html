@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}หลังบ้านชุดยูนิฟอร์ม{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+{% block content %}
+<div class="uf-app uf-admin-page">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin</p>
+            <h1>ชุดยูนิฟอร์ม</h1>
+            <p class="uf-note" style="margin-top:4px">ภาพรวมรอบเลือกชุด คำขอ และรายงานส่งร้านตัด</p>
+        </div>
+        <div class="uf-admin-head-stats">
+            <div><b>{{ total_products }}</b><span>เปิดขาย</span></div>
+            <div><b>{{ submitted }}</b><span>รอตรวจ</span></div>
+            <div><b>{{ total_orders }}</b><span>คำขอในรอบนี้</span></div>
+            <div><b>{{ profile_count }}</b><span>ไซซ์จาก Excel</span></div>
+        </div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+    {% include "uniform/_report_rounds.html" %}
+    {% if campaign %}
+    <p class="uf-note">กำลังดูรอบ <strong>{{ campaign.title }}</strong> · โควต้าเสื้อ {{ campaign.shirt_quota }} / กางเกง {{ campaign.pants_quota }} · {{ 'เปิดรับคำขอ' if campaign.is_open else 'ยังไม่เปิดหรือปิดแล้ว' }}</p>
+    {% elif show_loose %}
+    <p class="uf-note">กำลังดูคำขอที่ไม่ได้ผูกกับรอบใด</p>
+    {% endif %}
+    <section class="uf-rpt-export is-slim" style="margin-top:4px">
+        <div>
+            <p class="uf-kicker" style="margin:0">ส่งร้านตัด</p>
+            <h2>รายงานสรุปผลการสำรวจ uniform</h2>
+            <p>ไฟล์ Excel ครบทุกชีตตามแบบปี 2026 พร้อมตาราง ForPrint และสรุปไซซ์ส่งร้าน</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="uf-btn uf-rpt-ghost" href="{{ url_for('uniform_bp.admin_report_viz', campaign=round_query) }}"><i class="fas fa-chart-column"></i> แดชบอร์ด</a>
+            <a class="uf-btn uf-rpt-ghost" href="{{ url_for('uniform_bp.admin_reports', campaign=round_query) }}"><i class="fas fa-table"></i> ดูรายงาน</a>
+            <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.admin_export', campaign=round_query if campaign else none) }}"><i class="fas fa-file-excel"></i> ดาวน์โหลด Excel</a>
+        </div>
+    </section>
+    {% if submitted %}
+    <section class="uf-queue-call is-slim">
+        <div>
+            <p class="uf-kicker" style="margin:0">รอตรวจ</p>
+            <h2>มี {{ submitted }} คำขอที่ยังไม่ยืนยัน</h2>
+            <p>เปิดคิวแล้วเลือกหลายรายการ หรือกดยืนยันที่แถวนั้นได้เลย</p>
+        </div>
+        <a class="uf-btn uf-btn-primary uf-queue-go" href="{{ url_for('uniform_bp.admin_orders', status='submitted', campaign=round_query) }}">ไปยืนยันคำขอ</a>
+    </section>
+    {% endif %}
+    <nav class="uf-queue" aria-label="คิวสถานะ">
+        <a href="{{ url_for('uniform_bp.admin_orders', campaign=round_query) }}">ทั้งหมด <b>{{ total_orders }}</b></a>
+        {% for s in statuses %}
+        <a class="{{ s }}" href="{{ url_for('uniform_bp.admin_orders', status=s, campaign=round_query) }}">{{ status_labels.get(s, s) }} <b>{{ by_status.get(s, 0) }}</b></a>
+        {% endfor %}
+    </nav>
+    <div class="uf-scan-head">
+        <div>
+            <h2>คิวตรวจ</h2>
+            <p class="uf-note">แสดง <b id="ufDashCount">{{ recent|length }}</b> จาก {{ total_orders }} คำขอในรอบนี้ · กดดูของเพื่อเช็กในแถว · ติ๊กแล้วตรวจหลายรายการพร้อมกัน</p>
+        </div>
+        <div class="uf-scan-tools">
+            <div class="uf-chips" id="ufQuotaFilters" role="group" aria-label="กรองโควต้า">
+                <button type="button" class="uf-chip active" data-quota="all">ทั้งหมด</button>
+                <button type="button" class="uf-chip is-alert" data-quota="short">ไม่ครบโควต้า <b id="ufShortCount">0</b></button>
+            </div>
+            <div class="uf-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="ufDashSearch" placeholder="ค้นเลขที่ ชื่อ หรือรหัส" aria-label="ค้นคำขอในคิว" autocomplete="off">
+            </div>
+        </div>
+    </div>
+    <div class="uf-scan-scroll" id="ufOrderBoard">
+        <table class="uf-admin-table uf-ord-table uf-scan-table uf-stack-table">
+            <thead>
+                <tr>
+                    <th class="uf-ord-check-h"><input type="checkbox" id="ufOrdAll" aria-label="เลือกทั้งหมดในหน้านี้"></th>
+                    <th>เลขที่</th><th>พนักงาน</th><th>จำนวน</th><th>จัดการ</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for o in recent %}
+            {% set sq = o.campaign.shirt_quota if o.campaign else (campaign.shirt_quota if campaign else 0) %}
+            {% set pq = o.campaign.pants_quota if o.campaign else (campaign.pants_quota if campaign else 0) %}
+            {% set short = o.status != 'cancelled' and ((sq and (o.shirt_total or 0) < sq) or (pq and (o.pants_total or 0) < pq)) %}
+            <tr data-order-row="{{ o.id }}" data-status="{{ o.status }}" data-short="{{ '1' if short else '0' }}"
+                class="{{ 'is-short' if short else '' }}"
+                data-search="{{ (o.order_no ~ ' ' ~ (o.user.name if o.user else '') ~ ' ' ~ (o.user.employee_id if o.user else ''))|lower }}">
+                <td>
+                    <input type="checkbox" class="uf-ord-check" value="{{ o.id }}" aria-label="เลือก {{ o.order_no }}">
+                    {% include "uniform/_order_brief.html" %}
+                </td>
+                <td><a class="uf-scan-no" href="{{ url_for('uniform_bp.order_view', order_id=o.id) }}">{{ o.order_no }}</a></td>
+                <td>
+                    <span class="uf-scan-who"><b>{{ o.user.name if o.user else '—' }}</b><span>{{ o.user.employee_id if o.user else '' }}</span></span>
+                </td>
+                <td>{% include "uniform/_order_qty.html" %}</td>
+                <td>{% include "uniform/_order_status.html" %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">ยังไม่มีคำขอ</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="uf-bulk" id="ufBulkBar" hidden>
+        <strong id="ufBulkCount">เลือก 0</strong>
+        <div class="uf-bulk-actions">
+            <button type="button" class="uf-btn uf-btn-primary" id="ufBulkReview">ตรวจที่เลือก</button>
+            <button type="button" class="uf-btn uf-btn-ghost" data-uf-bulk="confirmed">ยืนยัน</button>
+            <button type="button" class="uf-btn uf-btn-ghost" data-uf-bulk="packing">เริ่มจัด</button>
+            <button type="button" class="uf-btn uf-btn-ghost" data-uf-bulk="ready">พร้อมรับ</button>
+            <button type="button" class="uf-btn uf-btn-ghost" data-uf-bulk="received">รับแล้ว</button>
+            <button type="button" class="uf-btn uf-btn-ghost is-danger" data-uf-bulk="cancelled">ยกเลิก</button>
+            <button type="button" class="uf-btn uf-btn-ghost" id="ufBulkClear">เลิกเลือก</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js', v='quota1') }}"></script>
+{% endblock %}

@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% import 'skill/_forms.html' as f with context %}
+{% block title %}แผน IDP ทั้งองค์กร{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set idp_status_opts = [('Open', 'เปิดอยู่'), ('In Progress', 'กำลังดำเนินการ'), ('Closed', 'ปิดแล้ว')] %}
+{% set method_opts = ['On-the-job', 'Coaching', 'Classroom', 'E-learning', 'Project', 'Job Rotation', 'Self-study'] %}
+<div class="sk-app sk-admin">
+    {% include 'skill/_admin_nav.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>IDP Plan</p>
+            <h1>แผนพัฒนารายบุคคล — {{ cycle.name }}</h1>
+            <p>แก้กิจกรรม วิธีเรียนรู้ ผู้รับผิดชอบ กำหนดเสร็จ และผลติดตามได้ทีละแถว · แถวใหม่จะถูกสร้างอัตโนมัติเมื่อคะแนนต่ำกว่าเกณฑ์</p>
+        </div>
+        <div class="sk-hero-actions">
+            <button type="button" class="sk-btn-ghost" data-sk-open="skIdpNew"><i class="fas fa-plus" aria-hidden="true"></i> เพิ่มแผน</button>
+            <a class="sk-btn" href="{{ url_for('skill_bp.admin_export', kind='idp', **qs) }}"><i class="fas fa-download" aria-hidden="true"></i> Export IDP</a>
+        </div>
+    </section>
+    {% set tone_of = {'Critical': 'critical', 'Develop': 'develop', 'Pending': 'pending', 'Meets/Exceeds': 'pass'} %}
+    <form class="sk-toolbar" method="get">
+        {% include 'skill/_qs_hidden.html' %}
+        <select class="sk-select" name="status" onchange="this.form.submit()" aria-label="กรองตามสถานะ">
+            <option value="Open" {{ 'selected' if filter_status=='Open' else '' }}>เปิดอยู่</option>
+            <option value="In Progress" {{ 'selected' if filter_status=='In Progress' else '' }}>กำลังดำเนินการ</option>
+            <option value="Closed" {{ 'selected' if filter_status=='Closed' else '' }}>ปิดแล้ว</option>
+            <option value="all" {{ 'selected' if filter_status=='all' else '' }}>ทั้งหมด</option>
+        </select>
+        <select class="sk-select" name="priority" onchange="this.form.submit()" aria-label="กรองตามความสำคัญ">
+            <option value="">ทุกความสำคัญ</option>
+            {% for p in pri_order %}
+            <option value="{{ p }}" {{ 'selected' if filter_priority==p else '' }}>{{ priority_th.get(p, p) }} ({{ pri_counts.get(p, 0) }})</option>
+            {% endfor %}
+        </select>
+        <div class="sk-idp-sum" role="group" aria-label="ยอดตามความสำคัญ">
+            {% for p in pri_order %}
+            <a class="sk-tone {{ tone_of[p] }} {{ 'is-on' if filter_priority==p else '' }}"
+               href="{{ url_for('skill_bp.admin_idp', status=filter_status, priority=('' if filter_priority==p else p), **qs) }}"
+               title="{{ p }}">{{ priority_th.get(p, p) }} {{ pri_counts.get(p, 0) }}</a>
+            {% endfor %}
+        </div>
+    </form>
+    <div class="sk-card">
+        {% if pager and pager.total %}
+        <p class="sk-sub" style="margin:0 0 10px">
+            {{ pager.total }} รายการ · เรียงจากวิกฤตก่อน — แถว <b>รอผล</b> คือสมรรถนะที่ยังไม่มีคะแนน Actual ในไฟล์รอบนี้ จึงยังไม่มี Gap และแผน
+        </p>
+        {% endif %}
+        <div class="sk-table-wrap">
+        <table class="sk-table">
+            <thead><tr>
+                <th scope="col">พนักงาน</th><th scope="col">สมรรถนะ</th><th scope="col">Req / Act</th><th scope="col">Gap</th>
+                <th scope="col">แผน</th><th scope="col">กำหนด</th><th scope="col">สถานะ</th><th scope="col">ติดตาม</th><th scope="col">จัดการ</th>
+            </tr></thead>
+            <tbody>
+            {% for i in items %}
+            {% set tone = tone_of.get(i.priority, 'pending') %}
+            <tr>
+                <td><a href="{{ url_for('skill_bp.admin_person', emp_id=i.employee.id, **qs) }}">{{ i.employee.live_name }}</a><div class="sk-sub" style="margin:0">{{ i.employee.employee_code }} · {{ i.employee.live_department or '—' }}</div></td>
+                <td>{{ i.competency.name }}<div class="sk-sub" style="margin:2px 0 0"><span class="sk-tone {{ tone }}">{{ priority_th.get(i.priority, i.priority or 'รอผล') }}</span></div></td>
+                <td class="sk-num">{{ i.required_level if i.required_level is not none else '—' }} / {{ i.actual_level if i.actual_level is not none else '—' }}</td>
+                <td class="sk-num">{% if i.gap is none %}<span class="sk-sub">รอผล</span>{% elif i.gap > 0 %}<b class="sk-gap-{{ tone }}">-{{ i.gap }}</b>{% else %}0{% endif %}</td>
+                <td>{{ i.action_text or '—' }}{% if i.learning_method or i.owner_name %}<div class="sk-sub" style="margin:0">{{ i.learning_method or '' }}{% if i.owner_name %} · {{ i.owner_name }}{% endif %}</div>{% endif %}</td>
+                <td>{{ i.due_date.strftime('%d/%m/%Y') if i.due_date else '—' }}</td>
+                <td>{{ status_th.get(i.status, i.status) }}</td>
+                <td>{{ i.follow_up or '—' }}</td>
+                <td>
+                    <div class="sk-row-actions">
+                        <button type="button" class="sk-act-btn" title="แก้แผน" aria-label="แก้แผน {{ i.competency.name }} ของ {{ i.employee.live_name }}"
+                                data-sk-open="skIdpEdit" data-sk-title="แผน IDP — {{ i.competency.name }}" data-sk-sub="{{ i.employee.live_name }} · {{ i.employee.employee_code }}"
+                                data-sk-action="{{ url_for('skill_bp.api_save_idp', iid=i.id) }}"
+                                data-sk-fill='{{ {"action_text": i.action_text or "", "learning_method": i.learning_method or "", "owner_name": i.owner_name or "", "due_date": i.due_date.isoformat() if i.due_date else "", "status": i.status or "Open", "priority": i.priority or "", "follow_up": i.follow_up or ""}|skfill }}'>
+                            <i class="fas fa-pen" aria-hidden="true"></i></button>
+                        <form method="post" action="{{ url_for('skill_bp.api_delete_idp', iid=i.id) }}" class="sk-inline-form" data-sk-confirm="ลบแผน {{ i.competency.name }} ของ {{ i.employee.live_name }} ?">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="sk-act-btn is-danger" title="ลบแผน" aria-label="ลบแผน"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9"><p class="sk-sub" style="margin:0">ไม่มีรายการตามตัวกรองนี้ในรอบ {{ cycle.name }}</p></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% include 'skill/_pager.html' %}
+    </div>
+</div>
+
+{% call f.modal('skIdpEdit', 'แผนพัฒนารายบุคคล', '#', sub=' ') %}
+    {{ f.text('action_text', 'กิจกรรมพัฒนา', maxlength=300) }}
+    {{ f.select('learning_method', 'วิธีเรียนรู้', method_opts, blank='— ไม่ระบุ —') }}
+    {{ f.text('owner_name', 'ผู้รับผิดชอบ', maxlength=120) }}
+    {{ f.text('due_date', 'กำหนดเสร็จ', type='date') }}
+    {{ f.select('status', 'สถานะ', idp_status_opts, 'Open', blank=none) }}
+    {{ f.select('priority', 'ความสำคัญ', pri_order, blank='ตามคะแนน') }}
+    {{ f.textarea('follow_up', 'ผลการติดตาม', rows=3) }}
+{% endcall %}
+
+{% call f.modal('skIdpNew', 'เพิ่มแผน IDP', url_for('skill_bp.api_create_idp'), submit='เพิ่มแผน', sub='สร้างแผนในรอบ ' ~ cycle.name ~ ' — ถ้าคนนี้มีผลประเมินสมรรถนะนั้น ระบบจะดึง Req/Act/Gap มาให้') %}
+    {{ f.text('employee_code', 'รหัสพนักงาน', required=true, maxlength=20, placeholder='เช่น 0949') }}
+    {{ f.select('competency_id', 'สมรรถนะ', comp_options, required=true, blank='— เลือก —') }}
+    {{ f.text('action_text', 'กิจกรรมพัฒนา', maxlength=300) }}
+    {{ f.select('learning_method', 'วิธีเรียนรู้', method_opts, blank='— ไม่ระบุ —') }}
+    {{ f.text('owner_name', 'ผู้รับผิดชอบ', maxlength=120) }}
+    {{ f.text('due_date', 'กำหนดเสร็จ', type='date') }}
+    {{ f.select('status', 'สถานะ', idp_status_opts, 'Open', blank=none) }}
+    {{ f.textarea('follow_up', 'ผลการติดตาม', rows=2) }}
+{% endcall %}
+{% endblock %}

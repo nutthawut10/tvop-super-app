@@ -1,0 +1,16 @@
+<nav class="uf-rounds" aria-label="เลือกรอบรายงาน">
+    {% for rnd in rounds %}
+    <a class="uf-rpt-round is-{{ rnd.status }}{% if rnd.current %} is-on{% endif %}"
+       href="{{ url_for(request.endpoint, campaign=rnd.id) }}"
+       {% if rnd.current %}aria-current="page"{% endif %}>
+        <span class="uf-rpt-round-flag">{{ rnd.status_label }}</span>
+        <b>{{ rnd.title }}</b>
+        <small>{{ rnd.period }} · {{ rnd.orders }} คำขอ</small>
+    </a>
+    {% else %}
+    <p class="uf-note">ยังไม่มีรอบเลือกชุด</p>
+    {% endfor %}
+</nav>
+{% if loose_orders %}
+<p class="uf-note">มี {{ loose_orders }} คำขอที่ไม่ได้ผูกกับรอบ จึงยังไม่ถูกรวมในรายงานรอบที่เลือก</p>
+{% endif %}

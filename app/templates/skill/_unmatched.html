@@ -1,0 +1,23 @@
+{% if preview_code and view_employee %}
+<div class="sk-preview">กำลังดูในนาม <b>{{ view_employee.live_name }}</b> · รหัส {{ view_employee.employee_code }}
+    <a href="{{ url_for('skill_bp.home', **qs) }}">กลับไปโปรไฟล์ของฉัน</a>
+</div>
+{% endif %}
+{% if not view_employee and data_ready %}
+<div class="sk-empty">
+    <i class="fas fa-id-card"></i>
+    <h2>ยังไม่พบโปรไฟล์ของรหัส {{ current_user.employee_id or current_user.name }}</h2>
+    <p>{% if is_skill_admin %}ระบบมีข้อมูลแล้ว {{ skill_counts.employees }} พนักงาน · {{ skill_counts.assessments }} รายการประเมิน แต่รหัสนี้ยังไม่ตรงกับ Employee Code ในไฟล์ประเมิน{% else %}บัญชีนี้ยังไม่ถูกผูกกับผลประเมินใน Skill Matrix — เห็นได้เฉพาะผลของตัวเองเมื่อผู้ดูแลผูกบัญชีให้แล้ว{% endif %}</p>
+    {% if is_skill_admin %}
+    <p>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_people', **qs) }}">ค้นหาพนักงานในระบบ</a>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_dashboard', **qs) }}">แดชบอร์ดองค์กร</a>
+    </p>
+    <form class="sk-toolbar" method="get" action="{{ url_for('skill_bp.home') }}" style="justify-content:center">
+        {% with qs_skip='as' %}{% include 'skill/_qs_hidden.html' %}{% endwith %}
+        <input class="sk-input" name="as" placeholder="ดูเป็นรหัสพนักงาน เช่น 0949 หรือ 949" value="{{ preview_code }}">
+        <button class="sk-btn-lite" type="submit">เปิดโปรไฟล์</button>
+    </form>
+    {% endif %}
+</div>
+{% endif %}

@@ -1,0 +1,1219 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการหลักสูตร — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+{% from 'lms_image_upload_field.html' import lms_image_upload %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                {% if managing_lessons and course %}
+                <h1 class="lms-page-title">บทเรียน</h1>
+                <p class="lms-page-subtitle lms-text-clamp-1">{{ course.title }}</p>
+                {% else %}
+                <h1 class="lms-page-title">หลักสูตร</h1>
+                <p class="lms-page-subtitle">จัดการหลักสูตร บทเรียน และแบบทดสอบ</p>
+                {% endif %}
+            </div>
+            <div class="lms-page-actions">
+                {% if managing_lessons and course %}
+                <button class="lms-btn-primary lms-btn-sm" data-bs-toggle="modal"
+                    data-bs-target="#lessonModal" onclick="resetLessonForm()">
+                    <i class="fas fa-plus"></i>เพิ่มบทเรียน
+                </button>
+                {% else %}
+                <button class="lms-btn-primary" data-bs-toggle="modal" data-bs-target="#courseModal"
+                    onclick="resetCourseForm()">
+                    <i class="fas fa-plus"></i>สร้างหลักสูตร
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if not managing_lessons %}
+        <!-- Stats -->
+        <div class="lms-stat-row">
+            <div class="lms-stat-card">
+                <div class="lms-stat-num">{{ courses|length }}</div>
+                <div class="lms-stat-label">ทั้งหมด</div>
+            </div>
+            <div class="lms-stat-card">
+                <div class="lms-stat-num">{{ courses|selectattr('is_published')|list|length }}</div>
+                <div class="lms-stat-label">เผยแพร่แล้ว</div>
+            </div>
+            <div class="lms-stat-card">
+                <div class="lms-stat-num">{{ courses|selectattr('is_featured')|list|length }}</div>
+                <div class="lms-stat-label">แนะนำ</div>
+            </div>
+            <div class="lms-stat-card">
+                <div class="lms-stat-num">{{ courses|rejectattr('is_published')|list|length }}</div>
+                <div class="lms-stat-label">แบบร่าง</div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if managing_lessons and course %}
+        {% set active_tab = 'lessons' %}
+        {% include 'lms_admin_course_subnav.html' %}
+        <div class="lms-panel">
+            <div class="lms-panel-header">
+                <div>
+                    <h2 class="lms-panel-title">รายการบทเรียน</h2>
+                    <p class="lms-card-subtitle">{{ lessons|length }} บท</p>
+                </div>
+            </div>
+            <div class="lms-panel-body">
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th width="50">#</th>
+                                <th width="56"></th>
+                                <th>บทเรียน</th>
+                                <th>ประเภท</th>
+                                <th width="70" class="text-center">นาที</th>
+                                <th width="70" class="text-center">Preview</th>
+                                <th width="132" class="text-end">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for lesson in lessons %}
+                            {% set lr = (lesson.resources_json|from_json) if lesson.resources_json else {} %}
+                            <tr>
+                                <td><span class="text-muted">{{ lesson.order_index }}</span></td>
+                                <td>
+                                    {% if lesson.display_thumbnail_url %}
+                                    <img loading="lazy" decoding="async" src="{{ lesson.display_thumbnail_url|lms_media_url }}" alt="" class="lms-lesson-admin-thumb">
+                                    {% else %}
+                                    <span class="lms-lesson-admin-thumb is-empty"><i class="fas fa-image"></i></span>
+                                    {% endif %}
+                                </td>
+                                <td class="fw-medium">{{ lesson.title }}</td>
+                                <td>
+                                    {% set ctype = lesson.content_type or 'video' %}
+                                    <span class="lms-badge lms-badge-neutral">{{ ctype }}</span>
+                                </td>
+                                <td class="text-center text-muted">{{ lesson.duration_minutes }}</td>
+                                <td class="text-center">{% if lesson.is_preview %}<span class="lms-badge lms-badge-success">ใช่</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                                <td class="text-end">
+                                    <div class="lms-row-actions" role="group" aria-label="จัดการบทเรียน">
+                                        <button type="button" class="lms-btn-icon btn-edit-lesson" title="แก้ไข"
+                                            data-id="{{ lesson.id }}"
+                                            data-title="{{ lesson.title|e }}"
+                                            data-desc="{{ (lesson.description or '')|e }}"
+                                            data-ctype="{{ lesson.content_type or 'video' }}"
+                                            data-url="{{ (lesson.video_url or '')|e }}"
+                                            data-vtype="{{ lesson.video_type or 'sharepoint' }}"
+                                            data-article="{{ (lesson.article_body or '')|e }}"
+                                            data-document="{{ (lesson.document_path or '')|e }}"
+                                            data-external="{{ (lesson.external_url or '')|e }}"
+                                            data-thumb="{{ (lesson.display_thumbnail_url or lesson.thumbnail_url or '')|e }}"
+                                            data-thumb-stored="{{ (lesson.thumbnail_url or '')|e }}"
+                                            data-checklist="{{ (lesson.checklist_json or '')|e }}"
+                                            data-link-min="{{ lr.get('link_min_seconds', '') if lr else '' }}"
+                                            data-link-track="{% if lr.get('link_track_enabled') is sameas true %}true{% elif lr.get('link_track_enabled') is sameas false %}false{% else %}inherit{% endif %}"
+                                            data-link-require="{% if lr.get('link_require_open') is sameas true %}true{% elif lr.get('link_require_open') is sameas false %}false{% else %}inherit{% endif %}"
+                                            data-link-away="{% if lr.get('link_count_while_away') is sameas true %}true{% elif lr.get('link_count_while_away') is sameas false %}false{% else %}inherit{% endif %}"
+                                            data-dur="{{ lesson.duration_minutes }}"
+                                            data-order="{{ lesson.order_index }}"
+                                            data-preview="{{ 'true' if lesson.is_preview else 'false' }}"
+                                            onclick="editLessonFromBtn(this)">
+                                            <i class="fas fa-pen"></i>
+                                        </button>
+                                        {% if lesson.id in lesson_quiz_ids %}
+                                        <a href="{{ url_for('lms_bp.admin_quizzes', course_id=course.id) }}#quiz-{{ lesson_quiz_ids[lesson.id] }}" class="lms-btn-icon" title="Quiz บทเรียน"><i class="fas fa-clipboard-check"></i></a>
+                                        {% else %}
+                                        <form method="POST" action="{{ url_for('lms_bp.admin_create_lesson_quiz', lesson_id=lesson.id) }}" class="lms-row-actions-form">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="lms-btn-icon" title="สร้าง Quiz บทเรียน"><i class="fas fa-plus-circle"></i></button>
+                                        </form>
+                                        {% endif %}
+                                        <form method="POST" class="lms-row-actions-form"
+                                            data-lms-confirm="ต้องการลบบทเรียนนี้หรือไม่?"
+                                            data-lms-confirm-title="ลบบทเรียน"
+                                            data-lms-confirm-danger>
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="lesson_id" value="{{ lesson.id }}">
+                                            <button type="submit" class="lms-btn-icon danger" title="ลบ">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not lessons %}
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">ยังไม่มีบทเรียน</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if not managing_lessons %}
+        <div class="lms-course-grid">
+            {% for course in courses %}
+            <article class="lms-course-admin-card">
+                <div class="lms-cac-header">
+                    {% if course.display_thumbnail_url %}
+                    <img loading="lazy" decoding="async" src="{{ course.display_thumbnail_url|lms_media_url }}"
+                        alt="{{ course.title }}" class="lms-cac-thumb">
+                    {% else %}
+                    <div class="lms-cac-thumb-placeholder">
+                        <i class="fas fa-graduation-cap"></i>
+                    </div>
+                    {% endif %}
+                    <div class="lms-cac-badges">
+                        {% if course.is_published %}
+                        <span class="lms-badge lms-badge-success">เผยแพร่</span>
+                        {% elif course.scheduled_publish_at %}
+                        <span class="lms-badge lms-badge-warning">รอเผยแพร่</span>
+                        {% else %}
+                        <span class="lms-badge lms-badge-neutral">แบบร่าง</span>
+                        {% endif %}
+                        {% if course.is_featured %}
+                        <span class="lms-badge lms-badge-warning">แนะนำ</span>
+                        {% endif %}
+                    </div>
+                    {% if course.category %}
+                    <div class="lms-cac-category">
+                        <span class="lms-badge lms-badge-neutral" style="color:{{ course.category.color }};border-color:{{ course.category.color }}33;">
+                            {{ course.category.name }}
+                        </span>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="lms-cac-body">
+                    <h3 class="lms-cac-title" title="{{ course.title }}">{{ course.title }}</h3>
+                    <p class="lms-cac-desc">{{ course.short_description or 'ไม่มีคำอธิบายสั้น' }}</p>
+                    <div class="lms-cac-meta">
+                        <span><i class="fas fa-play-circle"></i>{{ course.total_lessons }} บท</span>
+                        <span><i class="fas fa-users"></i>{{ course.total_enrolled }}</span>
+                        <span class="lms-cac-diff lms-cac-diff-{{ course.difficulty }}">
+                            {% if course.difficulty == 'beginner' %}เริ่มต้น
+                            {% elif course.difficulty == 'intermediate' %}ปานกลาง
+                            {% else %}ขั้นสูง{% endif %}
+                        </span>
+                    </div>
+                    <div class="lms-cac-actions">
+                        <div class="lms-cac-actions-main">
+                            <a href="{{ url_for('lms_bp.admin_lessons', course_id=course.id) }}" class="lms-btn-outline lms-btn-sm">
+                                <i class="fas fa-list"></i><span>บทเรียน</span>
+                            </a>
+                            <a href="{{ url_for('lms_bp.admin_quizzes', course_id=course.id) }}" class="lms-btn-outline lms-btn-sm">
+                                <i class="fas fa-clipboard-check"></i><span>Quiz</span>
+                            </a>
+                            <button type="button" class="lms-btn-outline lms-btn-sm js-course-ac-btn"
+                                data-course-id="{{ course.id }}"
+                                data-course-title="{{ course.title|e }}">
+                                <i class="fas fa-shield-alt"></i><span>ป้องกันการโกง</span>
+                                {% if course.ac_mode == 'custom' %}
+                                <span class="cac-mode-badge cac-mode-custom">กำหนดเอง</span>
+                                {% elif course.ac_mode == 'off' %}
+                                <span class="cac-mode-badge cac-mode-off">ปิด</span>
+                                {% endif %}
+                            </button>
+                        </div>
+                        <div class="lms-cac-actions-admin">
+                            <button type="button" class="lms-btn-icon js-edit-course-btn" title="แก้ไข"
+                                data-course-id="{{ course.id }}">
+                                <i class="fas fa-pen"></i>
+                            </button>
+                            <form method="POST" action="{{ url_for('lms_bp.admin_delete_course', course_id=course.id) }}"
+                                data-lms-confirm="ต้องการลบหลักสูตรนี้หรือไม่? การลบไม่สามารถกู้คืนได้"
+                                data-lms-confirm-title="ลบหลักสูตร"
+                                data-lms-confirm-danger>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="lms-btn-icon danger" title="ลบ"><i class="fas fa-trash"></i></button>
+                            </form>
+                            <div class="dropdown d-inline">
+                                <button class="lms-btn-icon" type="button" data-bs-toggle="dropdown" title="เครื่องมือ"><i class="fas fa-ellipsis-v"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><form method="POST" action="{{ url_for('lms_bp.admin_clone_course', course_id=course.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dropdown-item">คัดลอกหลักสูตร</button></form></li>
+                                    <li><form method="POST" action="{{ url_for('lms_bp.admin_archive_course', course_id=course.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dropdown-item">{{ 'กู้คืน' if course.is_archived else 'เก็บถาวร' }}</button></form></li>
+                                    <li><a class="dropdown-item" href="{{ url_for('lms_bp.admin_course_versions', course_id=course.id) }}">เวอร์ชัน</a></li>
+                                    <li><form method="POST" action="{{ url_for('lms_bp.admin_generate_preview_token', course_id=course.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="dropdown-item">สร้างลิงก์ Preview</button></form></li>
+                                    <li><button type="button" class="dropdown-item js-schedule-course"
+                                        data-course-id="{{ course.id }}"
+                                        data-course-title="{{ course.title|e }}"
+                                        data-scheduled="{{ course.scheduled_publish_at.strftime('%Y-%m-%dT%H:%M') if course.scheduled_publish_at else '' }}">ตั้งเวลาเผยแพร่</button></li>
+                                    <li>
+                                        <form method="POST" action="{{ url_for('lms_bp.admin_publish_scheduled_courses') }}" class="d-inline"
+                                            data-lms-confirm="เผยแพร่หลักสูตรที่ครบกำหนดทั้งหมดทันที?"
+                                            data-lms-confirm-title="เผยแพร่ตามกำหนด">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="dropdown-item">เผยแพร่ตามกำหนด (ทันที)</button>
+                                        </form>
+                                    </li>
+                                    {% if course.preview_token %}
+                                    <li><a class="dropdown-item" href="{{ url_for('lms_bp.course_preview', token=course.preview_token) }}" target="_blank">เปิด Preview</a></li>
+                                    {% endif %}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+            {% else %}
+            <div class="lms-empty-state" style="grid-column:1/-1;">
+                <i class="fas fa-book-open d-block"></i>
+                <h5>ยังไม่มีหลักสูตร</h5>
+                <p>เริ่มสร้างหลักสูตรแรกของคุณ</p>
+                <button class="lms-btn-primary mt-2" data-bs-toggle="modal" data-bs-target="#courseModal" onclick="resetCourseForm()">
+                    <i class="fas fa-plus"></i>สร้างหลักสูตร
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Course Modal -->
+<div class="modal fade lms-modal lms-course-modal" id="courseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="courseModalTitle">สร้างหลักสูตร</h5>
+                    <p class="lms-modal-subtitle">กรอกข้อมูลหลักสูตรและตั้งค่าการเผยแพร่</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="courseForm" method="POST" action="{{ url_for('lms_bp.admin_create_course') }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <div class="lms-form-section">
+                        <div class="lms-form-section-title"><i class="fas fa-info-circle"></i> ข้อมูลหลัก</div>
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="lms-form-label" for="courseTitle">ชื่อหลักสูตร <span class="text-danger">*</span></label>
+                                <input type="text" name="title" id="courseTitle" class="form-control" required placeholder="เช่น ภาวะผู้นำในองค์กรยุคใหม่">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="lms-form-label" for="courseCategoryId">หมวดหมู่</label>
+                                <select name="category_id" id="courseCategoryId" class="form-select">
+                                    <option value="">— ไม่ระบุ —</option>
+                                    {% for cat in categories %}
+                                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="lms-form-label" for="courseShortDesc">คำอธิบายสั้น</label>
+                                <input type="text" name="short_description" id="courseShortDesc" class="form-control" maxlength="300" placeholder="สรุปหลักสูตรในประโยคเดียว (แสดงในการ์ด)">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lms-form-section">
+                        <div class="lms-form-section-title"><i class="fas fa-align-left"></i> รายละเอียด</div>
+                        <label class="lms-form-label" for="courseDescription">คำอธิบายเต็ม</label>
+                        <textarea name="description" id="courseDescription" class="form-control" rows="4" placeholder="รายละเอียดหลักสูตร วัตถุประสงค์ และสิ่งที่ผู้เรียนจะได้รับ"></textarea>
+                    </div>
+
+                    <div class="lms-form-section">
+                        <div class="lms-form-section-title"><i class="fas fa-image"></i> รูปปกหลักสูตร</div>
+                        {{ lms_image_upload('courseThumb', label='อัปโหลดรูปปก', folder='courses', file_field_name='thumbnail_file', hint='แนะนำขนาด 16:9 — แสดงในแคตตาล็อกและหน้ารายละเอียดหลักสูตร') }}
+                    </div>
+
+                    <div class="lms-form-section">
+                        <div class="lms-form-section-title"><i class="fas fa-sliders-h"></i> การตั้งค่า</div>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="lms-form-label" for="courseDifficulty">ระดับความยาก</label>
+                                <select name="difficulty" id="courseDifficulty" class="form-select">
+                                    <option value="beginner">เริ่มต้น</option>
+                                    <option value="intermediate">ปานกลาง</option>
+                                    <option value="advanced">ขั้นสูง</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="lms-form-label" for="courseHours">ชั่วโมงโดยประมาณ</label>
+                                <input type="number" name="estimated_hours" id="courseHours" class="form-control" step="0.5" min="0" value="0">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lms-form-section lms-form-section-last">
+                        <div class="lms-form-section-title"><i class="fas fa-toggle-on"></i> สถานะ</div>
+                        <div class="lms-toggle-cards">
+                            <label class="lms-toggle-card" for="coursePublished">
+                                <input type="checkbox" name="is_published" id="coursePublished" class="lms-toggle-card-input">
+                                <span class="lms-toggle-card-box">
+                                    <span class="lms-toggle-card-icon"><i class="fas fa-globe"></i></span>
+                                    <span class="lms-toggle-card-text">
+                                        <strong>เผยแพร่</strong>
+                                        <small>แสดงในแคตตาล็อกให้ผู้เรียนลงทะเบียน</small>
+                                    </span>
+                                    <span class="lms-toggle-card-check"><i class="fas fa-check"></i></span>
+                                </span>
+                            </label>
+                            <label class="lms-toggle-card" for="courseFeatured">
+                                <input type="checkbox" name="is_featured" id="courseFeatured" class="lms-toggle-card-input">
+                                <span class="lms-toggle-card-box">
+                                    <span class="lms-toggle-card-icon featured"><i class="fas fa-star"></i></span>
+                                    <span class="lms-toggle-card-text">
+                                        <strong>หลักสูตรแนะนำ</strong>
+                                        <small>แสดงในหน้าแรกของศูนย์การเรียนรู้</small>
+                                    </span>
+                                    <span class="lms-toggle-card-check"><i class="fas fa-check"></i></span>
+                                </span>
+                            </label>
+                            <label class="lms-toggle-card" for="courseMandatory">
+                                <input type="checkbox" name="is_mandatory" id="courseMandatory" class="lms-toggle-card-input">
+                                <span class="lms-toggle-card-box">
+                                    <span class="lms-toggle-card-icon" style="background:#fef3c7;color:#d97706;"><i class="fas fa-exclamation-circle"></i></span>
+                                    <span class="lms-toggle-card-text">
+                                        <strong>หลักสูตรบังคับ</strong>
+                                        <small>แสดงใน Compliance / แดชบอร์ดผู้เรียน</small>
+                                    </span>
+                                    <span class="lms-toggle-card-check"><i class="fas fa-check"></i></span>
+                                </span>
+                            </label>
+                        </div>
+                        <div class="mt-3" id="mandatoryTargetsWrap" style="display:none;">
+                            <label class="lms-form-label" for="mandatoryDepartments">แผนกที่บังคับ (คั่นด้วย comma)</label>
+                            <input type="text" name="mandatory_departments" id="mandatoryDepartments" class="form-control mb-2" placeholder="เช่น IT, HR">
+                            <label class="lms-form-label" for="mandatoryPcs">Personal Class ที่บังคับ</label>
+                            <input type="text" name="mandatory_personal_classes" id="mandatoryPcs" class="form-control" placeholder="เช่น PC-A, PC-B">
+                            <div class="form-text">ว่าง = บังคับทุกคน</div>
+                        </div>
+                        <div class="mt-3">
+                            <label class="lms-form-label" for="coursePrerequisite">หลักสูตรที่ต้องเรียนก่อน</label>
+                            <select name="prerequisite_course_id" id="coursePrerequisite" class="form-select">
+                                <option value="">— ไม่มี —</option>
+                                {% for c in courses %}
+                                <option value="{{ c.id }}">{{ c.title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mt-3">
+                            <label class="lms-form-label" for="courseLessonAccess">การเข้าถึงบทเรียนในหลักสูตร</label>
+                            <select name="lesson_access_mode" id="courseLessonAccess" class="form-select">
+                                <option value="inherit">ใช้ค่าตั้งค่าระบบ (ค่าเริ่มต้น)</option>
+                                <option value="sequential">บังคับเรียนตามลำดับ — ต้องจบบทก่อนถึงข้ามได้</option>
+                                <option value="free">อนุญาตข้ามบท — เปิดบทไหนก็ได้</option>
+                            </select>
+                            <p class="form-text mb-0">เลือก «อนุญาตข้ามบท» หากต้องการให้ผู้เรียนกระโดดไปเรียนเนื้อหาอื่นได้ทันที</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="lms-btn-outline" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="lms-btn-primary"><i class="fas fa-save"></i> บันทึกหลักสูตร</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Lesson Modal -->
+{% if managing_lessons and course %}
+<div class="modal fade lms-modal lms-lesson-modal" id="lessonModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="lessonModalTitle">เพิ่มบทเรียน</h5>
+                    <p class="lms-modal-subtitle">{{ course.title }}</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="lessonForm" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" id="lessonAction" value="add">
+                <input type="hidden" name="lesson_id" id="lessonId">
+                <input type="hidden" name="document_path" id="lessonDocumentPath">
+                <div class="modal-body">
+                    <div class="ls-section">
+                        <div class="ls-section-title"><i class="fas fa-heading"></i> ข้อมูลบทเรียน</div>
+                        <div class="mb-3">
+                            <label class="lms-form-label" for="lessonTitle">ชื่อบทเรียน <span class="text-danger">*</span></label>
+                            <input type="text" name="title" id="lessonTitle" class="form-control" required
+                                placeholder="เช่น บทที่ 1 — แนะนำ Python">
+                        </div>
+                        <div class="mb-3">
+                            <label class="lms-form-label" for="lessonContentType">ประเภทเนื้อหา</label>
+                            <select name="content_type" id="lessonContentType" class="form-select">
+                                <option value="video">วิดีโอ</option>
+                                <option value="article">บทความ</option>
+                                <option value="document">เอกสาร</option>
+                                <option value="link">ลิงก์ภายนอก</option>
+                                <option value="checklist">Checklist</option>
+                            </select>
+                        </div>
+                        <div class="mb-0">
+                            <label class="lms-form-label" for="lessonDescription">คำอธิบาย</label>
+                            <textarea name="description" id="lessonDescription" class="form-control" rows="2"
+                                placeholder="สรุปเนื้อหาในบทเรียนนี้ (ไม่บังคับ)"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="ls-section">
+                        <div class="ls-section-title"><i class="fas fa-image"></i> รูปปกบทเรียน</div>
+                        {{ lms_image_upload('lessonThumb', name='lesson_thumbnail_url', label='อัปโหลดรูปปก', folder='lessons', file_field_name='lesson_thumbnail_file', remove_name='remove_lesson_thumbnail', hint='แสดงในรายการวิดีโอของหลักสูตร — ถ้าไม่ใส่ ระบบใช้รูปจาก YouTube หรือรูปที่ดึงจากเว็บต้นทาง') }}
+                    </div>
+
+                    <div class="ls-section" id="lessonVideoSection">
+                        <div class="ls-section-title"><i class="fas fa-video"></i> วิดีโอ</div>
+                        <label class="lms-form-label" for="lessonVideoUrl">ลิงก์วิดีโอ</label>
+                        <div class="ls-video-input-row">
+                            <input type="text" name="video_url" id="lessonVideoUrl" class="form-control"
+                                placeholder="SharePoint / OneDrive / YouTube / Canva / Google Drive / MP4">
+                            <button type="button" class="ls-detect-btn" id="btnDetectVideoType" title="ตรวจจับประเภท">
+                                <i class="fas fa-magic"></i>
+                            </button>
+                        </div>
+                        <p class="ls-field-hint">รองรับ SharePoint, OneDrive, Microsoft Stream, YouTube, Canva (watch/view), Google Drive และ MP4 โดยตรง</p>
+                        <div id="videoUrlWarnings" class="ls-warn-list"></div>
+
+                        <div id="videoEmbedPreview" class="ls-preview d-none">
+                            <div class="ls-preview-head">
+                                <span><i class="fas fa-eye"></i> ตัวอย่างวิดีโอ</span>
+                                <span class="ls-platform-badge" id="videoPlatformBadge">—</span>
+                            </div>
+                            <div class="lms-video-preview-frame" id="videoPreviewFrame">
+                                <iframe id="videoPreviewIframe" title="Video preview" allowfullscreen
+                                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture"></iframe>
+                                <video id="videoPreviewVideo" controls playsinline preload="metadata" class="d-none"></video>
+                                <div id="videoPreviewEmpty" class="ls-preview-empty d-none">
+                                    <i class="fas fa-film"></i>
+                                    <span>ไม่สามารถแสดงตัวอย่างได้</span>
+                                </div>
+                            </div>
+                            <p class="ls-preview-url" id="videoEmbedUrlDisplay"></p>
+                        </div>
+
+                        <details class="ls-help">
+                            <summary><i class="fas fa-circle-question"></i> วิธี copy ลิงก์จาก SharePoint / OneDrive</summary>
+                            <ol>
+                                <li>เปิดไฟล์วิดีโอใน SharePoint หรือ OneDrive for Business</li>
+                                <li>คลิก <strong>Share</strong> → ตั้งสิทธิ์ให้ผู้เรียนในองค์กรเข้าถึงได้</li>
+                                <li>คลิก <strong>...</strong> → <strong>Embed</strong> หรือวางลิงก์แชร์ (ระบบแปลงให้)</li>
+                                <li>ใส่ <strong>ความยาว (นาที)</strong> ให้ตรงกับวิดีโอจริง</li>
+                            </ol>
+                        </details>
+                    </div>
+
+                    <div class="ls-section d-none" id="lessonArticleSection">
+                        <div class="ls-section-title"><i class="fas fa-file-alt"></i> เนื้อหาบทความ</div>
+                        <textarea name="article_body" id="lessonArticleBody" class="form-control" rows="8"
+                            placeholder="HTML หรือข้อความธรรมดา"></textarea>
+                        <p class="ls-field-hint">รองรับ HTML พื้นฐาน (แสดงใน player ด้วย safe filter)</p>
+                    </div>
+
+                    <div class="ls-section d-none" id="lessonDocumentSection">
+                        <div class="ls-section-title"><i class="fas fa-file-pdf"></i> เอกสาร</div>
+                        <input type="file" name="document_file" id="lessonDocumentFile" class="form-control" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt">
+                        <p class="ls-field-hint" id="lessonDocumentCurrent"></p>
+                    </div>
+
+                    <div class="ls-section d-none" id="lessonLinkSection">
+                        <div class="ls-section-title"><i class="fas fa-external-link-alt"></i> ลิงก์ภายนอก</div>
+                        <label class="lms-form-label" for="lessonExternalUrl">URL เนื้อหา</label>
+                        <input type="url" name="external_url" id="lessonExternalUrl" class="form-control" placeholder="https://...">
+                        <p class="ls-field-hint">ผู้เรียนอ่านในหน้า LMS (iframe) ได้ หรือเปิดแท็บใหม่ — ระบบวัดเวลาและมี fallback อัตโนมัติถ้าเว็บบล็อกการฝัง</p>
+                        <div class="row g-3 mt-1">
+                            <div class="col-md-6">
+                                <label class="lms-form-label" for="lessonLinkMinSeconds">เวลาขั้นต่ำ (วินาที)</label>
+                                <input type="number" name="link_min_seconds" id="lessonLinkMinSeconds" class="form-control" min="10" max="7200" step="10" placeholder="ใช้ค่าจาก Settings">
+                                <p class="ls-field-hint">เว้นว่าง = ใช้ค่าตั้งค่าระบบ</p>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="lms-form-label" for="lessonLinkTrack">นับเวลาหลังเปิดลิงก์</label>
+                                <select name="link_track_enabled" id="lessonLinkTrack" class="form-select">
+                                    <option value="inherit">ใช้ค่า Settings</option>
+                                    <option value="true">เปิด</option>
+                                    <option value="false">ปิด (จบเมื่อกดเปิด)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="lms-form-label" for="lessonLinkRequire">ต้องกดเปิดลิงก์ก่อนจบ</label>
+                                <select name="link_require_open" id="lessonLinkRequire" class="form-select">
+                                    <option value="inherit">ใช้ค่า Settings</option>
+                                    <option value="true">บังคับ</option>
+                                    <option value="false">ไม่บังคับ</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="lms-form-label" for="lessonLinkCountAway">นับเวลาขณะอ่านแท็บนอก</label>
+                                <select name="link_count_while_away" id="lessonLinkCountAway" class="form-select">
+                                    <option value="inherit">ใช้ค่า Settings</option>
+                                    <option value="true">นับต่อเนื่อง</option>
+                                    <option value="false">นับเฉพาะตอนอยู่หน้า LMS</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ls-section d-none" id="lessonChecklistSection">
+                        <div class="ls-section-title"><i class="fas fa-tasks"></i> Checklist</div>
+                        <textarea name="checklist_items" id="lessonChecklistItems" class="form-control" rows="6"
+                            placeholder="หนึ่งรายการต่อบรรทัด หรือ JSON array"></textarea>
+                    </div>
+
+                    <div class="ls-section ls-section-last">
+                        <div class="ls-section-title"><i class="fas fa-sliders-h"></i> การตั้งค่า</div>
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label class="lms-form-label" for="lessonVideoType">ประเภทวิดีโอ</label>
+                                <select name="video_type" id="lessonVideoType" class="form-select">
+                                    <option value="sharepoint">SharePoint / OneDrive</option>
+                                    <option value="youtube">YouTube</option>
+                                    <option value="canva">Canva</option>
+                                    <option value="google_drive">Google Drive</option>
+                                    <option value="direct">Direct URL (MP4)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="lms-form-label" for="lessonDuration">ความยาว (นาที)</label>
+                                <input type="number" name="duration_minutes" id="lessonDuration" class="form-control" min="1" value="10">
+                                <p class="ls-field-hint" id="lessonDurationHint">ความยาวเนื้อหา (นาที)</p>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="lms-form-label" for="lessonOrder">ลำดับ</label>
+                                <input type="number" name="order_index" id="lessonOrder" class="form-control" min="0" value="0">
+                            </div>
+                        </div>
+                        <label class="ls-preview-toggle" for="lessonPreview">
+                            <input type="checkbox" name="is_preview" id="lessonPreview" class="ls-preview-toggle-input">
+                            <span class="ls-preview-toggle-box">
+                                <span class="ls-preview-toggle-icon"><i class="fas fa-unlock"></i></span>
+                                <span>
+                                    <strong>เปิดให้ดูฟรี (Preview)</strong>
+                                    <small>ผู้เรียนที่ยังไม่ลงทะเบียนสามารถดูบทเรียนนี้ได้</small>
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="lms-btn-outline" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="lms-btn-primary"><i class="fas fa-save"></i> บันทึกบทเรียน</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Schedule Publish Modal -->
+<div class="modal fade lms-modal" id="scheduleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title">ตั้งเวลาเผยแพร่</h5>
+                    <p class="lms-modal-subtitle" id="scheduleCourseTitle">หลักสูตร</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="scheduleForm" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <label class="lms-form-label" for="scheduledPublishAt">วันเวลาเผยแพร่</label>
+                    <input type="datetime-local" name="scheduled_publish_at" id="scheduledPublishAt" class="form-control">
+                    <p class="ls-field-hint mt-2">เว้นว่างเพื่อยกเลิกการตั้งเวลา — ระบบเผยแพร่อัตโนมัติเมื่อถึงเวลา</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="lms-btn-outline" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="lms-btn-primary"><i class="fas fa-clock"></i> บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Course Anti-Cheat Modal -->
+<div class="modal fade lms-modal lms-cac-modal" id="courseAcModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title"><i class="fas fa-shield-alt"></i> Anti-Cheat — <span id="cacCourseTitle">หลักสูตร</span></h5>
+                    <p class="lms-modal-subtitle">ตั้งค่าแยกจากค่าเริ่มต้นระบบได้</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="cac-mode-tabs" id="cacModeTabs">
+                    <button type="button" class="cac-mode-tab is-active" data-mode="global">
+                        <i class="fas fa-globe"></i>
+                        <span>ใช้ค่าเริ่มต้น</span>
+                        <small>ตามหน้าตั้งค่าระบบ</small>
+                    </button>
+                    <button type="button" class="cac-mode-tab" data-mode="custom">
+                        <i class="fas fa-sliders-h"></i>
+                        <span>กำหนดเอง</span>
+                        <small>ปรับเฉพาะหลักสูตรนี้</small>
+                    </button>
+                    <button type="button" class="cac-mode-tab" data-mode="off">
+                        <i class="fas fa-unlock"></i>
+                        <span>ปิด Anti-Cheat</span>
+                        <small>ไม่บังคับป้องกันการโกง</small>
+                    </button>
+                </div>
+
+                <div id="cacCustomPanel" class="cac-custom-panel" style="display:none;">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                        <span class="cac-panel-hint"><i class="fas fa-info-circle"></i> ปรับแต่งการป้องกันสำหรับหลักสูตรนี้</span>
+                        <button type="button" class="lms-btn-outline lms-btn-sm" id="cacCopyGlobalBtn">
+                            <i class="fas fa-copy"></i> คัดลอกจากค่าเริ่มต้น
+                        </button>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="cac-group">
+                                <div class="cac-group-title"><i class="fas fa-eye"></i> Focus & Session</div>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_tab_switch"><span>ตรวจจับการสลับแท็บ</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_multi_tab"><span>ล็อคหลายแท็บ</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_idle_detection"><span>ตรวจจับ Idle</span></label>
+                                <div class="cac-num-field">
+                                    <label>Idle Timeout (นาที)</label>
+                                    <input type="number" class="form-control form-control-sm" data-key="ac_idle_timeout" min="1" max="60">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="cac-group">
+                                <div class="cac-group-title"><i class="fas fa-check-circle"></i> Verification</div>
+                                <label class="cac-toggle"><input type="checkbox" data-key="verify_enabled"><span>Math Popup</span></label>
+                                <div class="row g-2">
+                                    <div class="col-6"><label class="cac-num-label">รอบ</label><input type="number" class="form-control form-control-sm" data-key="verify_rounds" min="1" max="10"></div>
+                                    <div class="col-6"><label class="cac-num-label">Timeout (วิ)</label><input type="number" class="form-control form-control-sm" data-key="verify_timeout" min="10" max="300"></div>
+                                    <div class="col-6"><label class="cac-num-label">Interval Min</label><input type="number" class="form-control form-control-sm" data-key="verify_interval_min" min="1" max="60"></div>
+                                    <div class="col-6"><label class="cac-num-label">Interval Max</label><input type="number" class="form-control form-control-sm" data-key="verify_interval_max" min="1" max="60"></div>
+                                </div>
+                                <div class="cac-num-field mt-2">
+                                    <label>Auto-Complete (%)</label>
+                                    <input type="number" class="form-control form-control-sm" data-key="auto_complete_percent" min="50" max="100">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="cac-group">
+                                <div class="cac-group-title"><i class="fas fa-film"></i> Video Controls</div>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_anti_skip"><span>ป้องกันกรอข้าม</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_rate_lock"><span>ล็อคความเร็ว 1x</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_pip_block"><span>บล็อค PiP</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_sequential_lessons"><span>บังคับเรียนตามลำดับ (ในโหมด Custom)</span></label>
+                                <p class="small text-muted mb-0 mt-1">แนะนำตั้งที่หน้าแก้ไขหลักสูตร → «การเข้าถึงบทเรียน» จะชัดกว่า</p>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="cac-group">
+                                <div class="cac-group-title"><i class="fas fa-lock"></i> Content Protection</div>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_devtools_block"><span>บล็อค DevTools</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_context_block"><span>บล็อคคลิกขวา</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_clipboard_block"><span>บล็อค Copy/Cut</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_print_block"><span>บล็อคการพิมพ์</span></label>
+                                <label class="cac-toggle"><input type="checkbox" data-key="ac_watermark"><span>Watermark</span></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="cacGlobalNote" class="cac-mode-note">
+                    <i class="fas fa-globe"></i> หลักสูตรนี้ใช้การตั้งค่า Anti-Cheat จาก <a href="{{ url_for('lms_bp.admin_settings') }}">ตั้งค่าระบบ</a>
+                </div>
+                <div id="cacOffNote" class="cac-mode-note cac-mode-note-warn" style="display:none;">
+                    <i class="fas fa-unlock"></i> ปิดการป้องกันการโกงทั้งหมด — ใช้เกณฑ์จบบทเรียน 50% (ผ่อนคลาย)
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="lms-btn-outline" data-bs-dismiss="modal">ยกเลิก</button>
+                <button type="button" class="lms-btn-primary" id="cacSaveBtn"><i class="fas fa-save"></i> บันทึก</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="application/json" id="lmsCourseEditData">{{ (course_edit_payloads or {})|tojson }}</script>
+<script>
+    window.LMS_STATIC_BASE = "{{ url_for('static', filename='') }}";
+    const courseEditData = (function () {
+        try {
+            const el = document.getElementById('lmsCourseEditData');
+            return el ? JSON.parse(el.textContent || '{}') : {};
+        } catch (err) {
+            console.error('Failed to parse course edit data', err);
+            return {};
+        }
+    })();
+    const courseEditUrlTemplate = "{{ url_for('lms_bp.admin_edit_course', course_id=0) }}";
+    const courseAcUrlTemplate = "{{ url_for('lms_bp.admin_course_anti_cheat', course_id=0) }}";
+    function courseAcUrl(courseId) {
+        return courseAcUrlTemplate.replace('/0/anti-cheat', '/' + courseId + '/anti-cheat');
+    }
+
+    function resetCourseForm() {
+        document.getElementById('courseModalTitle').textContent = 'สร้างหลักสูตร';
+        document.querySelector('.lms-course-modal .lms-modal-subtitle').textContent = 'กรอกข้อมูลหลักสูตรและตั้งค่าการเผยแพร่';
+        document.getElementById('courseForm').action = "{{ url_for('lms_bp.admin_create_course') }}";
+        document.getElementById('courseTitle').value = '';
+        document.getElementById('courseShortDesc').value = '';
+        document.getElementById('courseDescription').value = '';
+        document.getElementById('courseCategoryId').value = '';
+        document.getElementById('courseDifficulty').value = 'beginner';
+        document.getElementById('courseHours').value = 0;
+        document.getElementById('coursePublished').checked = false;
+        document.getElementById('courseFeatured').checked = false;
+        document.getElementById('courseMandatory').checked = false;
+        document.getElementById('mandatoryDepartments').value = '';
+        document.getElementById('mandatoryPcs').value = '';
+        toggleMandatoryTargets();
+        document.getElementById('coursePrerequisite').value = '';
+        document.getElementById('courseLessonAccess').value = 'inherit';
+        if (window.LmsImageUpload) LmsImageUpload.clear('courseThumb');
+    }
+
+    function editCourse(id, title, shortDesc, desc, catId, diff, hours, thumb, pub, feat, mandatory, mandatoryDepts, mandatoryPcs, prereq, lessonAccess) {
+        document.getElementById('courseModalTitle').textContent = 'แก้ไขหลักสูตร';
+        document.querySelector('.lms-course-modal .lms-modal-subtitle').textContent = title;
+        document.getElementById('courseForm').action = courseEditUrlTemplate.replace('/0/edit', '/' + id + '/edit');
+        document.getElementById('courseTitle').value = title;
+        document.getElementById('courseShortDesc').value = shortDesc;
+        document.getElementById('courseDescription').value = desc;
+        document.getElementById('courseCategoryId').value = catId || '';
+        document.getElementById('courseDifficulty').value = diff;
+        document.getElementById('courseHours').value = hours;
+        if (window.LmsImageUpload) LmsImageUpload.set('courseThumb', thumb || null);
+        document.getElementById('coursePublished').checked = pub;
+        document.getElementById('courseFeatured').checked = feat;
+        document.getElementById('courseMandatory').checked = !!mandatory;
+        document.getElementById('mandatoryDepartments').value = mandatoryDepts || '';
+        document.getElementById('mandatoryPcs').value = mandatoryPcs || '';
+        toggleMandatoryTargets();
+        document.getElementById('coursePrerequisite').value = prereq || '';
+        document.getElementById('courseLessonAccess').value = lessonAccess || 'inherit';
+        new bootstrap.Modal(document.getElementById('courseModal')).show();
+    }
+
+    function editCourseFromData(data) {
+        editCourse(
+            data.id, data.title, data.shortDesc, data.desc,
+            data.catId, data.diff, data.hours, data.thumb, data.pub, data.feat,
+            data.mandatory, data.mandatoryDepts, data.mandatoryPcs, data.prereq,
+            data.lessonAccess || 'inherit'
+        );
+    }
+
+    function toggleMandatoryTargets() {
+        const wrap = document.getElementById('mandatoryTargetsWrap');
+        const checked = document.getElementById('courseMandatory').checked;
+        if (wrap) wrap.style.display = checked ? '' : 'none';
+    }
+
+    document.getElementById('courseMandatory').addEventListener('change', toggleMandatoryTargets);
+
+    document.addEventListener('click', function (e) {
+        const editBtn = e.target.closest('.js-edit-course-btn');
+        if (editBtn) {
+            e.preventDefault();
+            const courseId = editBtn.dataset.courseId;
+            const data = courseEditData[courseId] || courseEditData[String(courseId)];
+            if (!data) {
+                lmsAlert('ไม่สามารถโหลดข้อมูลหลักสูตรได้', { type: 'error' });
+                return;
+            }
+            editCourseFromData(data);
+        }
+        const schedBtn = e.target.closest('.js-schedule-course');
+        if (schedBtn) {
+            e.preventDefault();
+            const cid = schedBtn.dataset.courseId;
+            document.getElementById('scheduleCourseTitle').textContent = schedBtn.dataset.courseTitle || '';
+            document.getElementById('scheduleForm').action = "{{ url_for('lms_bp.admin_schedule_publish', course_id=0) }}".replace('/0/', '/' + cid + '/');
+            document.getElementById('scheduledPublishAt').value = schedBtn.dataset.scheduled || '';
+            new bootstrap.Modal(document.getElementById('scheduleModal')).show();
+        }
+    });
+
+    /* --- Course Anti-Cheat --- */
+    let cacCourseId = null;
+    let cacMode = 'global';
+    let cacGlobalSettings = {};
+
+    const CAC_TOGGLE_KEYS = [
+        'verify_enabled', 'ac_tab_switch', 'ac_multi_tab', 'ac_idle_detection',
+        'ac_anti_skip', 'ac_rate_lock', 'ac_devtools_block', 'ac_context_block',
+        'ac_clipboard_block', 'ac_print_block', 'ac_pip_block', 'ac_watermark', 'ac_sequential_lessons'
+    ];
+    const CAC_NUM_KEYS = [
+        'verify_rounds', 'verify_interval_min', 'verify_interval_max', 'verify_timeout',
+        'auto_complete_percent', 'ac_idle_timeout'
+    ];
+
+    function cacSetMode(mode) {
+        cacMode = mode;
+        document.querySelectorAll('.cac-mode-tab').forEach(function (tab) {
+            tab.classList.toggle('is-active', tab.dataset.mode === mode);
+        });
+        document.getElementById('cacCustomPanel').style.display = mode === 'custom' ? '' : 'none';
+        document.getElementById('cacGlobalNote').style.display = mode === 'global' ? '' : 'none';
+        document.getElementById('cacOffNote').style.display = mode === 'off' ? '' : 'none';
+    }
+
+    function cacNormalizeSettings(raw) {
+        raw = raw || {};
+        const out = {};
+        CAC_TOGGLE_KEYS.forEach(function (key) {
+            const v = raw[key];
+            out[key] = v === true || v === 'true' || v === 1 || v === '1';
+        });
+        CAC_NUM_KEYS.forEach(function (key) {
+            const v = raw[key];
+            out[key] = (v === 0 || v === '0') ? 0 : (parseInt(v, 10) || 0);
+        });
+        return out;
+    }
+
+    function cacFillForm(settings) {
+        const s = cacNormalizeSettings(settings);
+        CAC_TOGGLE_KEYS.forEach(function (key) {
+            const el = document.querySelector('#courseAcModal [data-key="' + key + '"]');
+            if (el && el.type === 'checkbox') el.checked = !!s[key];
+        });
+        CAC_NUM_KEYS.forEach(function (key) {
+            const el = document.querySelector('#courseAcModal [data-key="' + key + '"]');
+            if (el) el.value = s[key];
+        });
+    }
+
+    function cacCollectPayload() {
+        const payload = { mode: cacMode };
+        if (cacMode !== 'custom') return payload;
+        CAC_TOGGLE_KEYS.forEach(function (key) {
+            const el = document.querySelector('#courseAcModal [data-key="' + key + '"]');
+            if (el) payload[key] = el.checked;
+        });
+        CAC_NUM_KEYS.forEach(function (key) {
+            const el = document.querySelector('#courseAcModal [data-key="' + key + '"]');
+            if (el) payload[key] = parseInt(el.value, 10) || 0;
+        });
+        return payload;
+    }
+
+    let cacLoadPromise = null;
+
+    async function openCourseAc(courseId, title) {
+        cacCourseId = courseId;
+        document.getElementById('cacCourseTitle').textContent = title;
+        cacSetMode('global');
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('courseAcModal'));
+        modal.show();
+        cacLoadPromise = fetch(courseAcUrl(courseId))
+            .then(function (res) {
+                if (!res.ok) throw new Error('load failed');
+                return res.json();
+            })
+            .then(function (data) {
+                cacGlobalSettings = data.global_settings || {};
+                const custom = data.custom_settings && Object.keys(data.custom_settings).length
+                    ? data.custom_settings : cacGlobalSettings;
+                cacFillForm(custom);
+                cacSetMode(data.mode || 'global');
+                return data;
+            })
+            .catch(function () {
+                lmsAlert('โหลดการตั้งค่าไม่สำเร็จ', { type: 'error' });
+                cacGlobalSettings = {};
+            });
+        await cacLoadPromise;
+    }
+    window.openCourseAc = openCourseAc;
+
+    document.addEventListener('click', function (e) {
+        const acBtn = e.target.closest('.js-course-ac-btn');
+        if (acBtn) {
+            e.preventDefault();
+            openCourseAc(parseInt(acBtn.dataset.courseId, 10), acBtn.dataset.courseTitle || '');
+        }
+    });
+
+    document.getElementById('cacModeTabs').addEventListener('click', function (e) {
+        const tab = e.target.closest('.cac-mode-tab');
+        if (tab) cacSetMode(tab.dataset.mode);
+    });
+
+    document.getElementById('cacCopyGlobalBtn').addEventListener('click', async function () {
+        const btn = this;
+        btn.disabled = true;
+        try {
+            if (cacLoadPromise) await cacLoadPromise;
+            if (cacCourseId && (!cacGlobalSettings || !Object.keys(cacGlobalSettings).length)) {
+                const res = await fetch(courseAcUrl(cacCourseId));
+                if (res.ok) {
+                    const data = await res.json();
+                    cacGlobalSettings = data.global_settings || {};
+                }
+            }
+            cacSetMode('custom');
+            cacFillForm(cacGlobalSettings);
+            const hint = document.querySelector('#cacCustomPanel .cac-panel-hint');
+            if (hint) {
+                const orig = hint.innerHTML;
+                hint.innerHTML = '<i class="fas fa-check-circle" style="color:var(--lms-success);"></i> คัดลอกค่าเริ่มต้นแล้ว — กดบันทึกเพื่อยืนยัน';
+                setTimeout(function () { hint.innerHTML = orig; }, 2500);
+            }
+        } catch (e) {
+            lmsAlert('คัดลอกค่าเริ่มต้นไม่สำเร็จ', { type: 'error' });
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    document.getElementById('cacSaveBtn').addEventListener('click', async function () {
+        if (!cacCourseId) return;
+        const btn = this;
+        btn.disabled = true;
+        try {
+            const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const res = await fetch(courseAcUrl(cacCourseId), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify(cacCollectPayload())
+            });
+            if (!res.ok) throw new Error('save failed');
+            bootstrap.Modal.getInstance(document.getElementById('courseAcModal')).hide();
+            location.reload();
+        } catch (e) {
+            lmsAlert('บันทึกไม่สำเร็จ', { type: 'error' });
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    {% if managing_lessons and course %}
+    function toggleLessonContentSections() {
+        const ctype = document.getElementById('lessonContentType').value;
+        const sections = {
+            video: document.getElementById('lessonVideoSection'),
+            article: document.getElementById('lessonArticleSection'),
+            document: document.getElementById('lessonDocumentSection'),
+            link: document.getElementById('lessonLinkSection'),
+            checklist: document.getElementById('lessonChecklistSection'),
+        };
+        Object.keys(sections).forEach(function (key) {
+            if (sections[key]) sections[key].classList.toggle('d-none', key !== ctype);
+        });
+        if (ctype !== 'video') hideVideoPreview();
+        const durHint = document.getElementById('lessonDurationHint');
+        if (durHint) {
+            durHint.textContent = ctype === 'link'
+                ? 'เวลาอ่านโดยประมาณ — ใช้เป็นเกณฑ์จบบทเมื่อเปิด “ใช้ความยาวบทเรียนเป็นเกณฑ์” ใน Settings'
+                : 'ความยาวเนื้อหา (นาที)';
+        }
+    }
+
+    function resetLessonForm() {
+        document.getElementById('lessonModalTitle').textContent = 'เพิ่มบทเรียน';
+        document.querySelector('.lms-lesson-modal .lms-modal-subtitle').textContent = '{{ course.title|e if managing_lessons and course else "" }}';
+        document.getElementById('lessonAction').value = 'add';
+        document.getElementById('lessonId').value = '';
+        document.getElementById('lessonTitle').value = '';
+        document.getElementById('lessonDescription').value = '';
+        document.getElementById('lessonContentType').value = 'video';
+        document.getElementById('lessonVideoUrl').value = '';
+        document.getElementById('lessonVideoType').value = 'sharepoint';
+        document.getElementById('lessonArticleBody').value = '';
+        document.getElementById('lessonDocumentFile').value = '';
+        document.getElementById('lessonDocumentPath').value = '';
+        document.getElementById('lessonDocumentCurrent').textContent = '';
+        document.getElementById('lessonExternalUrl').value = '';
+        document.getElementById('lessonChecklistItems').value = '';
+        document.getElementById('lessonLinkMinSeconds').value = '';
+        document.getElementById('lessonLinkTrack').value = 'inherit';
+        document.getElementById('lessonLinkRequire').value = 'inherit';
+        document.getElementById('lessonLinkCountAway').value = 'inherit';
+        document.getElementById('lessonDuration').value = 0;
+        document.getElementById('lessonOrder').value = 0;
+        document.getElementById('lessonPreview').checked = false;
+        if (window.LmsImageUpload) LmsImageUpload.clear('lessonThumb');
+        toggleLessonContentSections();
+        hideVideoPreview();
+    }
+
+    let videoPreviewTimer = null;
+    const CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+
+    function hideVideoPreview() {
+        document.getElementById('videoEmbedPreview').classList.add('d-none');
+        const iframe = document.getElementById('videoPreviewIframe');
+        const video = document.getElementById('videoPreviewVideo');
+        const empty = document.getElementById('videoPreviewEmpty');
+        iframe.classList.remove('d-none');
+        iframe.removeAttribute('src');
+        video.classList.add('d-none');
+        video.removeAttribute('src');
+        empty.classList.add('d-none');
+        document.getElementById('videoUrlWarnings').innerHTML = '';
+    }
+
+    function showPreviewMode(mode, src) {
+        const iframe = document.getElementById('videoPreviewIframe');
+        const video = document.getElementById('videoPreviewVideo');
+        const empty = document.getElementById('videoPreviewEmpty');
+        iframe.classList.add('d-none');
+        video.classList.add('d-none');
+        empty.classList.add('d-none');
+        iframe.removeAttribute('src');
+        video.removeAttribute('src');
+
+        if (mode === 'iframe' && src) {
+            iframe.classList.remove('d-none');
+            iframe.src = src;
+        } else if (mode === 'video' && src) {
+            video.classList.remove('d-none');
+            video.src = src;
+        } else if (mode === 'empty') {
+            empty.classList.remove('d-none');
+        }
+    }
+
+    function showVideoWarnings(warnings) {
+        const el = document.getElementById('videoUrlWarnings');
+        if (!warnings || !warnings.length) { el.innerHTML = ''; return; }
+        const escW = (s) => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+        el.innerHTML = warnings.map(w => `<div class="video-warn-item"><i class="fas fa-triangle-exclamation"></i>${escW(w)}</div>`).join('');
+    }
+
+    async function previewVideoUrl() {
+        const url = document.getElementById('lessonVideoUrl').value.trim();
+        const videoType = document.getElementById('lessonVideoType').value;
+        if (!url) { hideVideoPreview(); return; }
+
+        try {
+            const res = await fetch('{{ url_for("lms_bp.admin_video_url_preview") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+                body: JSON.stringify({ url, video_type: videoType })
+            });
+            if (!res.ok) throw new Error('preview failed');
+            const info = await res.json();
+            if (info.video_type) document.getElementById('lessonVideoType').value = info.video_type;
+            document.getElementById('videoPlatformBadge').textContent = info.platform || info.video_type;
+            showVideoWarnings(info.warnings);
+
+            const iframeSrc = info.iframe_src || info.embed_url;
+            document.getElementById('videoEmbedPreview').classList.remove('d-none');
+            document.getElementById('videoEmbedUrlDisplay').textContent = iframeSrc || url;
+
+            if (info.video_type === 'direct') {
+                showPreviewMode('video', iframeSrc || url);
+            } else if (info.is_iframe && iframeSrc) {
+                showPreviewMode('iframe', iframeSrc);
+            } else if (iframeSrc) {
+                showPreviewMode('iframe', iframeSrc);
+            } else {
+                showPreviewMode('empty');
+            }
+        } catch (e) {
+            hideVideoPreview();
+        }
+    }
+
+    function scheduleVideoPreview() {
+        clearTimeout(videoPreviewTimer);
+        videoPreviewTimer = setTimeout(previewVideoUrl, 600);
+    }
+
+    document.getElementById('lessonVideoUrl').addEventListener('input', scheduleVideoPreview);
+    document.getElementById('lessonVideoType').addEventListener('change', previewVideoUrl);
+    document.getElementById('btnDetectVideoType').addEventListener('click', previewVideoUrl);
+    document.getElementById('lessonContentType').addEventListener('change', toggleLessonContentSections);
+
+    document.getElementById('lessonModal').addEventListener('hidden.bs.modal', hideVideoPreview);
+
+    function checklistToTextarea(raw) {
+        if (!raw) return '';
+        try {
+            const arr = JSON.parse(raw);
+            if (Array.isArray(arr)) return arr.join('\n');
+        } catch (e) { /* plain text */ }
+        return raw;
+    }
+
+    function editLessonFromBtn(btn) {
+        editLesson(
+            parseInt(btn.dataset.id, 10),
+            btn.dataset.title || '',
+            btn.dataset.desc || '',
+            btn.dataset.ctype || 'video',
+            btn.dataset.url || '',
+            btn.dataset.vtype || 'sharepoint',
+            btn.dataset.article || '',
+            btn.dataset.document || '',
+            btn.dataset.external || '',
+            btn.dataset.checklist || '',
+            parseInt(btn.dataset.dur, 10) || 0,
+            parseInt(btn.dataset.order, 10) || 0,
+            btn.dataset.preview === 'true'
+        );
+        document.getElementById('lessonLinkMinSeconds').value = btn.dataset.linkMin || '';
+        document.getElementById('lessonLinkTrack').value = btn.dataset.linkTrack || 'inherit';
+        document.getElementById('lessonLinkRequire').value = btn.dataset.linkRequire || 'inherit';
+        document.getElementById('lessonLinkCountAway').value = btn.dataset.linkAway || 'inherit';
+        // Show display cover (stored upload or YouTube poster) in the edit modal
+        if (window.LmsImageUpload) LmsImageUpload.set('lessonThumb', btn.dataset.thumb || btn.dataset.thumbStored || null);
+    }
+
+    function editLesson(id, title, desc, ctype, url, vtype, article, documentPath, externalUrl, checklist, dur, order, preview) {
+        document.getElementById('lessonModalTitle').textContent = 'แก้ไขบทเรียน';
+        document.querySelector('.lms-lesson-modal .lms-modal-subtitle').textContent = title;
+        document.getElementById('lessonAction').value = 'edit';
+        document.getElementById('lessonId').value = id;
+        document.getElementById('lessonTitle').value = title;
+        document.getElementById('lessonDescription').value = desc;
+        document.getElementById('lessonContentType').value = ctype || 'video';
+        document.getElementById('lessonVideoUrl').value = url;
+        document.getElementById('lessonVideoType').value = vtype;
+        document.getElementById('lessonArticleBody').value = article;
+        document.getElementById('lessonDocumentPath').value = documentPath;
+        document.getElementById('lessonDocumentCurrent').textContent = documentPath ? ('ไฟล์ปัจจุบัน: ' + documentPath) : '';
+        document.getElementById('lessonExternalUrl').value = externalUrl;
+        document.getElementById('lessonChecklistItems').value = checklistToTextarea(checklist);
+        document.getElementById('lessonDuration').value = dur;
+        document.getElementById('lessonOrder').value = order;
+        document.getElementById('lessonPreview').checked = preview;
+        toggleLessonContentSections();
+        scheduleVideoPreview();
+        new bootstrap.Modal(document.getElementById('lessonModal')).show();
+    }
+    toggleLessonContentSections();
+
+    // Deep-link from learner player: /lms/admin/courses/<id>/lessons?edit=<lesson_id>
+    (function autoOpenEditFromQuery() {
+        const params = new URLSearchParams(window.location.search);
+        const editId = params.get('edit');
+        if (!editId) return;
+        const btn = document.querySelector('.btn-edit-lesson[data-id="' + CSS.escape(String(editId)) + '"]');
+        if (!btn) return;
+        editLessonFromBtn(btn);
+        params.delete('edit');
+        const qs = params.toString();
+        const next = window.location.pathname + (qs ? ('?' + qs) : '') + window.location.hash;
+        try { history.replaceState({}, '', next); } catch (e) { /* ignore */ }
+        try { btn.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+    })();
+    {% endif %}
+</script>
+{% endblock %}

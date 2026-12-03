@@ -1,0 +1,539 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการ — น้ำขึ้นน้ำลง{% endblock %}
+
+{% block head %}
+<style>
+/* ── Variables ── */
+:root {
+    --tide-accent:  #0ea5e9;
+    --tide-bg:      rgba(14,165,233,.06);
+    --tide-border:  rgba(14,165,233,.18);
+    --surface:      #ffffff;
+    --surface-alt:  #f8fafc;
+    --text-1:       #0f172a;
+    --text-2:       #64748b;
+    --border:       #e2e8f0;
+    --radius-lg:    18px;
+    --radius-md:    12px;
+    --shadow-sm:    0 1px 4px rgba(0,0,0,.06);
+    --shadow-md:    0 4px 20px rgba(0,0,0,.08);
+}
+body.dark-mode { --surface:#1e2130; --surface-alt:#252840; --text-1:#f0f0f0; --text-2:#8b8fa3; --border:#2e3248; }
+
+/* ── Wrapper ── */
+.ta-wrap {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+    font-family: 'Inter','Prompt',-apple-system,sans-serif;
+}
+
+/* ── Hero Header ── */
+.ta-hero {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 32px 0 24px;
+    flex-wrap: wrap;
+}
+.ta-hero-label {
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--tide-accent);
+    margin-bottom: 4px;
+}
+.ta-hero-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--text-1);
+    margin: 0 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.ta-hero-title .ta-icon {
+    width: 40px; height: 40px;
+    border-radius: 12px;
+    background: var(--tide-bg);
+    color: var(--tide-accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem;
+}
+.ta-hero-sub { font-size: .82rem; color: var(--text-2); margin: 0; }
+.ta-hero-actions { display: flex; gap: 8px; flex-shrink: 0; align-self: center; }
+.ta-btn-back {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; border-radius: 20px;
+    font-size: .8rem; font-weight: 600;
+    background: var(--surface-alt); color: var(--text-2);
+    border: 1px solid var(--border); text-decoration: none;
+    transition: all .2s;
+}
+.ta-btn-back:hover { background: var(--border); color: var(--text-1); }
+.ta-btn-view {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 18px; border-radius: 20px;
+    font-size: .8rem; font-weight: 700;
+    background: var(--tide-accent); color: #fff;
+    border: none; text-decoration: none;
+    transition: all .2s; box-shadow: 0 3px 10px rgba(14,165,233,.3);
+}
+.ta-btn-view:hover { background: #0284c7; color: #fff; transform: translateY(-1px); }
+
+/* ── Status bar ── */
+.ta-status-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 16px; border-radius: 12px; margin-bottom: 24px;
+    font-size: .82rem; font-weight: 600;
+    background: rgba(16,185,129,.08); color: #065f46;
+    border: 1px solid rgba(16,185,129,.2);
+}
+.ta-status-bar.status-off { background:rgba(239,68,68,.07); color:#991b1b; border-color:rgba(239,68,68,.2); }
+.ta-status-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #10b981; flex-shrink: 0;
+    animation: taDotPulse 1.8s ease-in-out infinite;
+}
+.ta-status-bar.status-off .ta-status-dot { background: #ef4444; animation: none; }
+@keyframes taDotPulse {
+    0%,100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(1.4); opacity: .6; }
+}
+
+/* ── Setting Card ── */
+.ta-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 22px 24px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow .2s;
+}
+.ta-card:hover { box-shadow: var(--shadow-md); }
+.ta-card-header {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 20px;
+}
+.ta-card-ico {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem; flex-shrink: 0;
+}
+.ta-card-title { font-size: .95rem; font-weight: 700; color: var(--text-1); margin: 0; }
+.ta-card-desc  { font-size: .75rem; color: var(--text-2); margin: 0; }
+
+/* ── Status toggle cards ── */
+.ta-status-opts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+.ta-status-opt {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 8px; padding: 16px 12px; border-radius: var(--radius-md);
+    border: 2px solid var(--border); cursor: pointer;
+    transition: all .18s; text-align: center;
+    background: var(--surface-alt);
+}
+.ta-status-opt:hover { border-color: var(--tide-accent); }
+.ta-status-opt input { display: none; }
+.ta-status-opt.active { border-color: var(--tide-accent); background: var(--tide-bg); }
+.ta-status-opt.active.danger-opt { border-color:#ef4444; background:rgba(239,68,68,.06); }
+.ta-opt-ico {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.15rem;
+}
+.ta-opt-title { font-size: .85rem; font-weight: 700; color: var(--text-1); }
+.ta-opt-desc  { font-size: .72rem; color: var(--text-2); }
+
+/* ── Maintenance message ── */
+.ta-maint-area { margin-top: 10px; }
+.ta-maint-area textarea {
+    width: 100%; border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 10px 14px; font-size: .82rem;
+    resize: vertical; min-height: 70px;
+    background: var(--surface-alt); color: var(--text-1);
+    font-family: inherit;
+}
+.ta-maint-area label { font-size: .78rem; font-weight: 600; color: var(--text-2); margin-bottom: 6px; display: block; }
+
+/* ── Save button ── */
+.ta-save-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 22px; border-radius: 20px;
+    font-size: .8rem; font-weight: 700;
+    background: var(--tide-accent); color: #fff;
+    border: none; cursor: pointer;
+    transition: all .2s; box-shadow: 0 2px 8px rgba(14,165,233,.25);
+}
+.ta-save-btn:hover:not(:disabled) { background: #0284c7; transform: translateY(-1px); }
+.ta-save-btn:disabled { opacity: .6; cursor: not-allowed; }
+.ta-save-btn.success-btn { background: #10b981; box-shadow: 0 2px 8px rgba(16,185,129,.25); }
+
+/* ── Threshold sliders ── */
+.ta-slider-group { display: flex; align-items: center; gap: 12px; }
+.ta-slider-group .form-range { flex: 1; }
+.ta-slider-group input[type=number] {
+    width: 72px; text-align: center;
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 4px; font-size: .88rem;
+    background: var(--surface-alt); color: var(--text-1);
+    font-family: inherit; font-weight: 600;
+}
+
+/* ── Toggle rows ── */
+.ta-toggle-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+}
+.ta-toggle-row:last-child { border-bottom: none; }
+.ta-toggle-title { font-size: .85rem; font-weight: 600; color: var(--text-1); }
+.ta-toggle-desc  { font-size: .72rem; color: var(--text-2); margin-top: 1px; }
+
+/* ── Toast ── */
+.ta-toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+.ta-toast {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 18px; border-radius: 12px; min-width: 220px;
+    font-size: .82rem; font-weight: 600;
+    box-shadow: 0 6px 20px rgba(0,0,0,.12);
+    animation: taToastIn .25s ease;
+}
+@keyframes taToastIn { from { opacity:0; transform:translateX(20px); } to { opacity:1; transform:none; } }
+.ta-toast.success { background: #f0fdf4; color: #065f46; border: 1px solid #86efac; }
+.ta-toast.error   { background: #fff1f2; color: #991b1b; border: 1px solid #fca5a5; }
+
+/* ── Responsive ── */
+@media (max-width: 600px) {
+    .ta-wrap { padding: 0 14px 48px; }
+    .ta-hero-title { font-size: 1.3rem; }
+    .ta-status-opts { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ta-card { padding: 16px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ta-wrap">
+
+    <!-- Hero -->
+    <div class="ta-hero">
+        <div>
+            <p class="ta-hero-label">Admin Panel &rsaquo; จัดการแอป</p>
+            <h1 class="ta-hero-title">
+                <div class="ta-icon"><i class="fas fa-water"></i></div>
+                น้ำขึ้นน้ำลง
+            </h1>
+            <p class="ta-hero-sub">ตั้งค่าสถานี, เกณฑ์แจ้งเตือน และสถานะระบบ</p>
+        </div>
+        <div class="ta-hero-actions">
+            <a href="{{ url_for('admin.dashboard') }}" class="ta-btn-back">
+                <i class="fas fa-arrow-left"></i> กลับ
+            </a>
+            <a href="{{ url_for('main.tide_page') }}" target="_blank" class="ta-btn-view">
+                <i class="fas fa-external-link-alt"></i> เปิดแอป
+            </a>
+        </div>
+    </div>
+
+    <!-- Current Status Bar -->
+    <div class="ta-status-bar {% if tide_status != 'normal' %}status-off{% endif %}" id="taStatusBar">
+        <div class="ta-status-dot"></div>
+        {% if tide_status == 'normal' %}
+            <span>ระบบน้ำขึ้นน้ำลง <strong>เปิดใช้งานปกติ</strong></span>
+        {% else %}
+            <span>ระบบน้ำขึ้นน้ำลง <strong>ปิดปรับปรุงชั่วคราว</strong></span>
+        {% endif %}
+        <span class="ms-auto" style="opacity:.6;font-size:.72rem;">อัปเดตล่าสุดเมื่อโหลดหน้า</span>
+    </div>
+
+    <!-- ── Card 1: App Status ── -->
+    <div class="ta-card">
+        <div class="ta-card-header">
+            <div class="ta-card-ico" style="background:rgba(14,165,233,.1);color:#0ea5e9;">
+                <i class="fas fa-satellite-dish"></i>
+            </div>
+            <div>
+                <p class="ta-card-title">สถานะแอป</p>
+                <p class="ta-card-desc">ควบคุมการเข้าถึงหน้าน้ำขึ้นน้ำลงสำหรับพนักงาน</p>
+            </div>
+        </div>
+
+        <div class="ta-status-opts">
+            <label class="ta-status-opt {% if tide_status == 'normal' %}active{% endif %}">
+                <input type="radio" name="tide_status" value="normal" {% if tide_status == 'normal' %}checked{% endif %}>
+                <div class="ta-opt-ico" style="background:rgba(16,185,129,.12);color:#10b981;">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="ta-opt-title">ปกติ</div>
+                <div class="ta-opt-desc">เปิดใช้งานตามปกติ</div>
+            </label>
+            <label class="ta-status-opt danger-opt {% if tide_status == 'maintenance' %}active{% endif %}">
+                <input type="radio" name="tide_status" value="maintenance" {% if tide_status == 'maintenance' %}checked{% endif %}>
+                <div class="ta-opt-ico" style="background:rgba(239,68,68,.12);color:#ef4444;">
+                    <i class="fas fa-tools"></i>
+                </div>
+                <div class="ta-opt-title">ปิดระบบ</div>
+                <div class="ta-opt-desc">User เข้าไม่ได้</div>
+            </label>
+        </div>
+
+        <div class="ta-maint-area" id="taMaintArea" style="{{ '' if tide_status == 'maintenance' else 'display:none;' }}">
+            <label><i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)</label>
+            <textarea id="tideMaintMsg" placeholder="เช่น ระบบจะกลับมาใช้งานได้เร็วๆ นี้">{{ tide_maintenance_msg }}</textarea>
+        </div>
+
+        <div class="d-flex justify-content-end mt-3">
+            <button class="ta-save-btn" id="saveTideStatusBtn">
+                <i class="fas fa-save"></i> บันทึกสถานะ
+            </button>
+        </div>
+    </div>
+
+    <!-- ── Card 2: Default Station ── -->
+    <div class="ta-card">
+        <div class="ta-card-header">
+            <div class="ta-card-ico" style="background:rgba(14,165,233,.1);color:#0ea5e9;">
+                <i class="fas fa-map-marker-alt"></i>
+            </div>
+            <div>
+                <p class="ta-card-title">สถานีตรวจวัดเริ่มต้น</p>
+                <p class="ta-card-desc">สถานีที่จะแสดงเมื่อพนักงานเปิดแอปครั้งแรก</p>
+            </div>
+        </div>
+        <select id="tideDefaultStation" class="form-select form-select-sm mb-4" style="max-width:400px;">
+            <optgroup label="🌊 อ่าวไทย (Gulf of Thailand)">
+                <option value="samut_prakan" {{ 'selected' if tide_default_station=='samut_prakan' }}>พระสมุทรเจดีย์ — ปากคลองบางปลากด</option>
+                <option value="bangkok"      {{ 'selected' if tide_default_station=='bangkok' }}>กรุงเทพฯ — ปากแม่น้ำเจ้าพระยา</option>
+                <option value="ko_sichang"  {{ 'selected' if tide_default_station=='ko_sichang' }}>เกาะสีชัง — ชลบุรี</option>
+                <option value="pattaya"     {{ 'selected' if tide_default_station=='pattaya' }}>พัทยา — ชลบุรี</option>
+                <option value="rayong"      {{ 'selected' if tide_default_station=='rayong' }}>ระยอง</option>
+                <option value="ko_samui"    {{ 'selected' if tide_default_station=='ko_samui' }}>เกาะสมุย — สุราษฎร์ธานี</option>
+                <option value="songkhla"    {{ 'selected' if tide_default_station=='songkhla' }}>สงขลา</option>
+                <option value="narathiwat"  {{ 'selected' if tide_default_station=='narathiwat' }}>นราธิวาส</option>
+            </optgroup>
+            <optgroup label="🌊 ทะเลอันดามัน (Andaman Sea)">
+                <option value="phuket"  {{ 'selected' if tide_default_station=='phuket' }}>ภูเก็ต</option>
+                <option value="ranong"  {{ 'selected' if tide_default_station=='ranong' }}>ระนอง</option>
+                <option value="krabi"   {{ 'selected' if tide_default_station=='krabi' }}>กระบี่</option>
+                <option value="trang"   {{ 'selected' if tide_default_station=='trang' }}>ตรัง</option>
+                <option value="satun"   {{ 'selected' if tide_default_station=='satun' }}>สตูล</option>
+            </optgroup>
+        </select>
+        <div class="d-flex justify-content-end">
+            <button class="ta-save-btn" id="saveTideStationBtn">
+                <i class="fas fa-save"></i> บันทึกสถานี
+            </button>
+        </div>
+    </div>
+
+    <!-- ── Card 3: Alert Thresholds ── -->
+    <div class="ta-card">
+        <div class="ta-card-header">
+            <div class="ta-card-ico" style="background:rgba(239,68,68,.1);color:#ef4444;">
+                <i class="fas fa-bell"></i>
+            </div>
+            <div>
+                <p class="ta-card-title">เกณฑ์แจ้งเตือนระดับน้ำ</p>
+                <p class="ta-card-desc">ระดับน้ำที่ trigger การแจ้งเตือน — หน่วย เมตร เหนือระดับท้องน้ำ (CD)</p>
+            </div>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:.82rem;font-weight:700;color:#ef4444;">
+                    <i class="fas fa-arrow-up me-1"></i> น้ำขึ้นสูง — เกณฑ์แจ้งเตือน (ม.)
+                </label>
+                <div class="ta-slider-group">
+                    <input type="range" id="tideHighSlider" class="form-range"
+                        min="2.0" max="5.0" step="0.1" value="{{ tide_alert_high }}"
+                        style="accent-color:#ef4444;">
+                    <input type="number" id="tideHighVal"
+                        min="2.0" max="5.0" step="0.1" value="{{ tide_alert_high }}">
+                </div>
+                <div class="text-muted mt-1" style="font-size:.72rem;">ค่าแนะนำ: 3.0–3.5 ม. สำหรับพระสมุทรเจดีย์ (ปากคลองบางปลากด)</div>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" style="font-size:.82rem;font-weight:700;color:#16a34a;">
+                    <i class="fas fa-arrow-down me-1"></i> น้ำลงต่ำ — เกณฑ์แจ้งเตือน (ม.)
+                </label>
+                <div class="ta-slider-group">
+                    <input type="range" id="tideLowSlider" class="form-range"
+                        min="-1.0" max="2.0" step="0.1" value="{{ tide_alert_low }}"
+                        style="accent-color:#16a34a;">
+                    <input type="number" id="tideLowVal"
+                        min="-1.0" max="2.0" step="0.1" value="{{ tide_alert_low }}">
+                </div>
+                <div class="text-muted mt-1" style="font-size:.72rem;">ค่าแนะนำ: 0.3–0.5 ม. สำหรับท่าเรือ</div>
+            </div>
+        </div>
+        <div class="d-flex justify-content-end mt-4">
+            <button class="ta-save-btn" id="saveTideThreshBtn">
+                <i class="fas fa-save"></i> บันทึกเกณฑ์
+            </button>
+        </div>
+    </div>
+
+    <!-- ── Card 4: Alert Toggles ── -->
+    <div class="ta-card">
+        <div class="ta-card-header">
+            <div class="ta-card-ico" style="background:rgba(245,158,11,.1);color:#f59e0b;">
+                <i class="fas fa-toggle-on"></i>
+            </div>
+            <div>
+                <p class="ta-card-title">สวิตช์การแจ้งเตือน</p>
+                <p class="ta-card-desc">เปิด/ปิดการแจ้งเตือนแต่ละประเภท — มีผลทันที</p>
+            </div>
+        </div>
+
+        <div class="ta-toggle-row">
+            <div>
+                <div class="ta-toggle-title">🔴 แจ้งเตือนน้ำขึ้นสูง</div>
+                <div class="ta-toggle-desc">แสดง banner เมื่อระดับน้ำขึ้นเกินเกณฑ์ที่กำหนด</div>
+            </div>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input tide-toggle" type="checkbox" id="tideAlertEnabled"
+                    data-key="alert_enabled" {% if tide_alert_enabled %}checked{% endif %}
+                    style="width:2.6em;height:1.3em;cursor:pointer;">
+            </div>
+        </div>
+        <div class="ta-toggle-row">
+            <div>
+                <div class="ta-toggle-title">🟢 แจ้งเตือนน้ำลงต่ำ</div>
+                <div class="ta-toggle-desc">แสดง banner เมื่อระดับน้ำลงต่ำกว่าเกณฑ์ที่กำหนด</div>
+            </div>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input tide-toggle" type="checkbox" id="tideAlertLowEnabled"
+                    data-key="alert_low_enabled" {% if tide_alert_low_enabled %}checked{% endif %}
+                    style="width:2.6em;height:1.3em;cursor:pointer;">
+            </div>
+        </div>
+        <div class="ta-toggle-row">
+            <div>
+                <div class="ta-toggle-title">📋 แจ้งเตือนบน Portal หลัก</div>
+                <div class="ta-toggle-desc">แสดง banner แจ้งเตือนในหน้า Portal ที่พนักงานเห็นเมื่อ login</div>
+            </div>
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input tide-toggle" type="checkbox" id="tidePortalAlert"
+                    data-key="portal_alert_enabled" {% if tide_portal_alert %}checked{% endif %}
+                    style="width:2.6em;height:1.3em;cursor:pointer;">
+            </div>
+        </div>
+    </div>
+
+</div><!-- /.ta-wrap -->
+
+<!-- Toast container -->
+<div class="ta-toast-container" id="taToastContainer"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const csrfToken = '{{ csrf_token() }}';
+const tideSettingsUrl = '{{ url_for("admin.save_tide_settings") }}';
+
+/* ── Toast ── */
+function showToast(msg, type) {
+    const c = document.getElementById('taToastContainer');
+    const t = document.createElement('div');
+    t.className = `ta-toast ${type === 'success' ? 'success' : 'error'}`;
+    t.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i> ${msg}`;
+    c.appendChild(t);
+    setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(() => t.remove(), 300); }, 3000);
+}
+
+/* ── Core save helper ── */
+async function saveTideSettings(payload, btnEl) {
+    const orig = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก…';
+    try {
+        const res = await fetch(tideSettingsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            btnEl.classList.add('success-btn');
+            btnEl.innerHTML = '<i class="fas fa-check"></i> บันทึกแล้ว';
+            setTimeout(() => {
+                btnEl.classList.remove('success-btn');
+                btnEl.innerHTML = orig;
+                btnEl.disabled = false;
+            }, 2200);
+            showToast('บันทึกตั้งค่าสำเร็จ', 'success');
+        } else { throw new Error(data.message || 'error'); }
+    } catch(e) {
+        btnEl.innerHTML = orig; btnEl.disabled = false;
+        showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error');
+    }
+}
+
+/* ── Status card ── */
+const statusOpts = document.querySelectorAll('.ta-status-opt');
+statusOpts.forEach(opt => {
+    opt.addEventListener('click', function() {
+        statusOpts.forEach(o => o.classList.remove('active'));
+        this.classList.add('active');
+        const radio = this.querySelector('input[type=radio]');
+        if (radio) radio.checked = true;
+        const isMain = radio?.value === 'maintenance';
+        document.getElementById('taMaintArea').style.display = isMain ? '' : 'none';
+        const bar = document.getElementById('taStatusBar');
+        if (bar) {
+            bar.className = 'ta-status-bar' + (isMain ? ' status-off' : '');
+            bar.querySelector('.ta-status-dot').style.background = isMain ? '#ef4444' : '#10b981';
+        }
+    });
+});
+document.getElementById('saveTideStatusBtn').addEventListener('click', function () {
+    const status = document.querySelector('input[name="tide_status"]:checked')?.value || 'normal';
+    const msg = document.getElementById('tideMaintMsg').value.trim();
+    saveTideSettings({ status, maintenance_message: msg }, this);
+});
+
+/* ── Station ── */
+document.getElementById('saveTideStationBtn').addEventListener('click', function() {
+    saveTideSettings({ default_station: document.getElementById('tideDefaultStation').value }, this);
+});
+
+/* ── Sliders ↔ Number inputs ── */
+['High', 'Low'].forEach(type => {
+    const sl = document.getElementById('tide' + type + 'Slider');
+    const ip = document.getElementById('tide' + type + 'Val');
+    sl.addEventListener('input', () => { ip.value = sl.value; });
+    ip.addEventListener('input', () => { sl.value = ip.value; });
+});
+document.getElementById('saveTideThreshBtn').addEventListener('click', function() {
+    saveTideSettings({
+        alert_high_threshold: parseFloat(document.getElementById('tideHighVal').value),
+        alert_low_threshold:  parseFloat(document.getElementById('tideLowVal').value)
+    }, this);
+});
+
+/* ── Toggles (instant save) ── */
+document.querySelectorAll('.tide-toggle').forEach(sw => {
+    sw.addEventListener('change', function() {
+        const key = this.dataset.key;
+        const val = this.checked;
+        const title = this.closest('.ta-toggle-row').querySelector('.ta-toggle-title').textContent.trim();
+        fetch(tideSettingsUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+            body: JSON.stringify({ [key]: val })
+        }).then(r => r.json()).then(d => {
+            if (d.success) showToast((val ? '✅ เปิด' : '❌ ปิด') + ' ' + title, 'success');
+            else showToast('บันทึกไม่สำเร็จ', 'error');
+        }).catch(() => showToast('เกิดข้อผิดพลาด', 'error'));
+    });
+});
+</script>
+{% endblock %}

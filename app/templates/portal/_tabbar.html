@@ -1,0 +1,18 @@
+<nav class="app-tabbar" aria-label="{{ _('nav.main_menu') }}">
+    <a href="{{ url_for('main.index') }}" class="app-tab{% if request.endpoint == 'main.index' %} active{% endif %}">
+        <i class="fas fa-house"></i>
+        <span>{{ _('nav.home') }}</span>
+    </a>
+    <a href="{{ url_for('kaizen_bp.kaizen_home') }}" class="app-tab{% if request.blueprint == 'kaizen_bp' %} active{% endif %}">
+        <i class="fas fa-lightbulb"></i>
+        <span>Kaizen</span>
+    </a>
+    <a href="{{ url_for('lms_bp.catalog') }}" class="app-tab{% if request.blueprint == 'lms_bp' %} active{% endif %}">
+        <i class="fas fa-graduation-cap"></i>
+        <span>{{ _('nav.tab.learn') }}</span>
+    </a>
+    <a href="{{ url_for('main.profile') }}" class="app-tab{% if request.endpoint == 'main.profile' %} active{% endif %}">
+        <i class="fas fa-user"></i>
+        <span>{{ _('nav.tab.profile') }}</span>
+    </a>
+</nav>

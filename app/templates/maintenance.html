@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="{{ lang_html|default('th') }}">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ _('maint.title') }}</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Prompt', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            padding: 2rem;
+        }
+
+        .maintenance-card {
+            background: rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            padding: 3rem 2.5rem;
+            max-width: 520px;
+            width: 100%;
+            text-align: center;
+            animation: fadeInUp 0.8s ease;
+        }
+
+        .icon-wrap {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.5rem;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .icon-wrap i {
+            font-size: 2.5rem;
+        }
+
+        h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+        }
+
+        .sub-text {
+            font-size: 0.95rem;
+            opacity: 0.85;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+        }
+
+        .custom-msg {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1rem 1.25rem;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            margin-bottom: 1.5rem;
+            border-left: 4px solid rgba(255, 255, 255, 0.5);
+            text-align: left;
+        }
+
+        .custom-msg i {
+            margin-right: 0.5rem;
+            opacity: 0.7;
+        }
+
+        .retry-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.7rem 1.8rem;
+            border-radius: 50px;
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transition: all 0.2s;
+        }
+
+        .retry-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            color: #fff;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .lang-switch { display:inline-flex; align-items:center; padding:3px; border-radius:999px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); gap:2px; }
+        .lang-switch-btn { min-width:34px; height:28px; padding:0 9px; border-radius:999px; font-size:.68rem; font-weight:800; letter-spacing:.04em; color:#fff; text-decoration:none !important; display:inline-flex; align-items:center; justify-content:center; }
+        .lang-switch-btn.is-active { background:#fff; color:#5b21b6; }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.05);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="maintenance-card">
+        <div class="icon-wrap">
+            <i class="fas fa-tools"></i>
+        </div>
+        <div class="d-flex justify-content-end" style="margin-bottom:1rem;">{% set compact = true %}{% include 'portal/_lang_switch.html' %}</div>
+        <h1>{{ _('maint.heading', app=app_label) }}</h1>
+        <p class="sub-text">{{ _('maint.body') }}</p>
+        {% if message %}
+        <div class="custom-msg">
+            <i class="fas fa-info-circle"></i>{{ message }}
+        </div>
+        {% endif %}
+        <a href="{{ url_for('main.index') }}" class="retry-btn">
+            <i class="fas fa-redo"></i> {{ _('maint.retry') }}
+        </a>
+    </div>
+</body>
+
+</html>

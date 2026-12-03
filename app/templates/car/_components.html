@@ -1,0 +1,53 @@
+{# Shared car booking app UI — import: {% from 'car/_components.html' import ... %} #}
+
+{% macro car_css() %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/car-app.css') }}">
+<script>document.documentElement.classList.add('car-app-doc');</script>
+{% endmacro %}
+
+{% macro car_breadcrumb(trail) %}
+<div class="car-crumb" aria-label="breadcrumb">
+    {% for item in trail %}
+    {% if not loop.first %}<i class="fas fa-chevron-right car-crumb-sep" aria-hidden="true"></i>{% endif %}
+    {% if item.url %}
+    <a href="{{ item.url }}">{{ item.label }}</a>
+    {% else %}
+    <span class="car-crumb-current">{{ item.label }}</span>
+    {% endif %}
+    {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro car_btn_back_calendar(label='กลับปฏิทิน', extra_class='') %}
+<a href="{{ url_for('car_bp.calendar') }}" class="car-btn car-btn-ghost {{ extra_class }}">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i><span>{{ label }}</span>
+</a>
+{% endmacro %}
+
+{% macro car_btn(href, label, variant='ghost', icon='', target='', extra_class='') %}
+<a href="{{ href }}"
+    class="car-btn car-btn-{{ variant }} {{ extra_class }}"
+    {% if target %}target="{{ target }}" rel="noopener noreferrer"{% endif %}>
+    {% if icon %}<i class="{{ icon }}" aria-hidden="true"></i>{% endif %}<span>{{ label }}</span>
+</a>
+{% endmacro %}
+
+{% macro car_btn_submit(label, variant='primary', icon='', extra_class='', btn_type='button') %}
+<button type="{{ btn_type }}" class="car-btn car-btn-{{ variant }} {{ extra_class }}">
+    {% if icon %}<i class="{{ icon }}" aria-hidden="true"></i>{% endif %}<span>{{ label }}</span>
+</button>
+{% endmacro %}
+
+{% macro car_page_header(title, subtitle='', title_icon='') %}
+<div class="car-page-header">
+    <div class="car-page-header-text">
+        <h1 class="car-page-title">
+            {% if title_icon %}<i class="{{ title_icon }} me-2"></i>{% endif %}{{ title }}
+        </h1>
+        {% if subtitle %}<p class="car-page-subtitle">{{ subtitle }}</p>{% endif %}
+    </div>
+    <div class="car-toolbar">
+        {{ caller() }}
+    </div>
+</div>
+{% endmacro %}

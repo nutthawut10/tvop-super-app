@@ -1,0 +1,14 @@
+<script type="application/json" class="uf-ord-brief">{
+    "no": {{ o.order_no|tojson }},
+    "name": {{ (o.user.name if o.user else '')|tojson }},
+    "emp": {{ (o.user.employee_id if o.user else '')|tojson }},
+    "shirts": {{ (o.shirt_total or 0)|tojson }},
+    "pants": {{ (o.pants_total or 0)|tojson }},
+    "hem": {{ (o.hemming_amount or 0)|tojson }},
+    "href": {{ url_for('uniform_bp.order_view', order_id=o.id)|tojson }},
+    "items": [
+        {% for it in o.items %}
+        {"name": {{ it.product_name|tojson }}, "size": {{ it.size_label|tojson }}, "extra": {{ (it.extra_size or '')|tojson }}, "qty": {{ it.qty|tojson }}, "hem": {{ (it.want_hemming or false)|tojson }}}{{ "," if not loop.last }}
+        {% endfor %}
+    ]
+}</script>

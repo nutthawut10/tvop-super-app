@@ -1,0 +1,95 @@
+{# มาโครฟอร์มแก้ไข/เพิ่ม/ลบ ของ Skill Matrix — ใช้ร่วมทุกหน้า
+   เปิดด้วยปุ่ม data-sk-open="<id>" ; เติมค่าด้วย data-sk-fill='{"name":"..."}' ; เปลี่ยน action ด้วย data-sk-action="url"
+   ฟอร์มส่งแบบปกติ (POST + redirect กลับหน้าเดิม) — ไม่พึ่ง JS ในการบันทึก #}
+
+{% macro modal(id, title, action, submit='บันทึก', danger=false, sub='', method='post', wide=false, ajax=true) -%}
+<div class="sk-modal sk-edit-modal" id="{{ id }}" role="dialog" aria-modal="true" aria-labelledby="{{ id }}Title" hidden>
+    <div class="sk-modal-panel {{ 'is-wide' if wide else '' }}">
+        <form method="{{ method }}" action="{{ action }}" class="sk-edit-form" {% if ajax %}data-sk-ajax{% endif %} autocomplete="off">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if cycle is defined and cycle and cycle.id %}<input type="hidden" name="cycle" value="{{ cycle.id }}"><input type="hidden" name="cycle_id" value="{{ cycle.id }}">{% endif %}
+            <div class="sk-modal-head">
+                <div>
+                    <h2 id="{{ id }}Title" data-sk-modal-title data-default="{{ title }}">{{ title }}</h2>
+                    <p class="sk-sub" data-sk-modal-sub data-default="{{ sub }}" {{ 'hidden' if not sub or not sub.strip() else '' }}>{{ sub }}</p>
+                </div>
+                <button type="button" class="sk-modal-x" data-sk-close aria-label="ปิด"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <div class="sk-modal-body">
+                {{ caller() }}
+                <p class="sk-import-error" data-sk-form-error role="alert" hidden></p>
+            </div>
+            <div class="sk-modal-foot">
+                <button type="button" class="sk-btn-lite" data-sk-close>ยกเลิก</button>
+                <button type="submit" class="{{ 'sk-btn-lite sk-btn-danger' if danger else 'sk-btn sk-btn-solid' }}">{{ submit }}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{%- endmacro %}
+
+{% macro text(name, label, value='', placeholder='', required=false, hint='', type='text', maxlength='', step='', min='', max='', readonly=false) -%}
+<div class="sk-field">
+    <label>{{ label }}{% if required %} <em class="req">*</em>{% endif %}</label>
+    <input class="sk-input" type="{{ type }}" name="{{ name }}" value="{{ value if value is not none else '' }}" aria-label="{{ label }}"
+           placeholder="{{ placeholder }}" {{ 'required' if required else '' }} {{ 'readonly' if readonly else '' }}
+           {% if maxlength %}maxlength="{{ maxlength }}"{% endif %} {% if step %}step="{{ step }}"{% endif %}
+           {% if min != '' %}min="{{ min }}"{% endif %} {% if max != '' %}max="{{ max }}"{% endif %}>
+    {% if hint %}<span class="sk-field-hint">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro select(name, label, options, value='', blank='', hint='', required=false) -%}
+{# options: list of (value, label) หรือ list ของค่าเดี่ยว — ค่าเดิมไม่อยู่ในรายการจะถูกเติมเพื่อไม่ให้บันทึกแล้วหาย #}
+{% set ns = namespace(found=false) %}
+<div class="sk-field">
+    <label>{{ label }}{% if required %} <em class="req">*</em>{% endif %}</label>
+    <select class="sk-select" name="{{ name }}" aria-label="{{ label }}" {{ 'required' if required else '' }}>
+        {% if blank is not none and blank != false %}<option value="">{{ blank or '— ไม่ระบุ —' }}</option>{% endif %}
+        {% for opt in options %}
+            {% if opt is string or opt is number %}{% set ov, ol = opt, opt %}{% else %}{% set ov, ol = opt[0], opt[1] %}{% endif %}
+            {% if value is not none and value|string == ov|string %}{% set ns.found = true %}{% endif %}
+            <option value="{{ ov }}" {{ 'selected' if (value is not none and value|string == ov|string) else '' }}>{{ ol }}</option>
+        {% endfor %}
+        {% if value is not none and value|string and not ns.found %}
+        <option value="{{ value }}" selected>{{ value }} (ไม่อยู่ในรายการ)</option>
+        {% endif %}
+    </select>
+    {% if hint %}<span class="sk-field-hint">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro textarea(name, label, value='', rows=3, placeholder='', hint='', maxlength='') -%}
+<div class="sk-field sk-field-wide">
+    <label>{{ label }}</label>
+    <textarea class="sk-input" name="{{ name }}" rows="{{ rows }}" placeholder="{{ placeholder }}" aria-label="{{ label }}" {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}>{{ value if value is not none else '' }}</textarea>
+    {% if hint %}<span class="sk-field-hint">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro check(name, label, checked=false, hint='') -%}
+<label class="sk-check sk-field-wide">
+    <input type="checkbox" name="{{ name }}" value="1" {{ 'checked' if checked else '' }}>
+    <input type="hidden" name="{{ name }}" value="0">
+    <span>{{ label }}{% if hint %}<small class="sk-field-hint" style="display:block">{{ hint }}</small>{% endif %}</span>
+</label>
+{%- endmacro %}
+
+{% macro level(name, label, value='', blank='— ยังไม่ประเมิน —', required=false) -%}
+{{ select(name, label, [(1, '1 — เริ่มต้น'), (2, '2 — พื้นฐาน'), (3, '3 — ใช้งานได้'), (4, '4 — เชี่ยวชาญ'), (5, '5 — ผู้นำ/สอนได้')], value, blank, required=required) }}
+{%- endmacro %}
+
+{% macro confirm_code(code, label='พิมพ์รหัสเพื่อยืนยัน') -%}
+<div class="sk-field sk-field-wide">
+    <label>{{ label }} <b class="sk-mono" data-sk-confirm-code>{{ code }}</b></label>
+    <input class="sk-input" name="confirm" required autocomplete="off" placeholder="{{ code }}" aria-label="{{ label }}" data-sk-confirm-input title="ต้องพิมพ์รหัสให้ตรงทุกตัวอักษร">
+</div>
+{%- endmacro %}
+
+{% macro post_btn(action, label, icon='', confirm='', danger=false, cls='sk-btn-lite', hidden_fields={}) -%}
+<form method="post" action="{{ action }}" class="sk-inline-form" {% if confirm %}data-sk-confirm="{{ confirm }}"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in hidden_fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <button type="submit" class="{{ cls }} {{ 'sk-btn-danger' if danger else '' }}">{% if icon %}<i class="fas {{ icon }}" aria-hidden="true"></i> {% endif %}{{ label }}</button>
+</form>
+{%- endmacro %}

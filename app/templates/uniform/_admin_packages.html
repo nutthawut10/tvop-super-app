@@ -1,0 +1,138 @@
+{% set groups = pkg_groups or {'office': [], 'jump': [], 'vest': []} %}
+<section class="uf-pkg-admin" id="ufPkgAdmin" data-campaign-id="{{ campaign.id if campaign and not creating else '' }}" {% if not campaign or creating %}hidden{% endif %}>
+    <div class="uf-pkg-admin-h">
+        <div>
+            <p class="uf-kicker">รูปแบบหน้าร้าน</p>
+            <h2>ตารางรูปแบบตามชุดของหน่วยงาน</h2>
+            <p class="uf-note">แก้จำนวนแล้วกดติ๊กถูกในแถว — พนักงานจะเห็นชุดนี้ในรอบที่เปิดอยู่</p>
+        </div>
+        <div class="uf-pkg-tabs" role="tablist">
+            <button type="button" class="uf-pkg-tab on" role="tab" data-pkg-tab="office" aria-selected="true" aria-controls="ufPkgPaneOffice">ชุดซาฟารี</button>
+            <button type="button" class="uf-pkg-tab" role="tab" data-pkg-tab="jump" aria-selected="false" aria-controls="ufPkgPaneJump">โรงงาน · เอวจั๊ม</button>
+            <button type="button" class="uf-pkg-tab" role="tab" data-pkg-tab="vest" aria-selected="false" aria-controls="ufPkgPaneVest">โรงงาน · เวสปอยท์</button>
+        </div>
+    </div>
+
+    <article class="uf-pkg-board" id="ufPkgPaneOffice" data-pkg-pane="office" role="tabpanel">
+        <div class="uf-pkg-board-h">
+            <h3>ชุดสำนักงาน (ซาฟารี)</h3>
+            <button type="button" class="uf-chip" data-pkg-add="office"><i class="fas fa-plus"></i> เพิ่มรูปแบบ</button>
+        </div>
+        <div class="uf-table-wrap">
+            <table class="uf-table uf-pkg-table" data-pkg-table="office">
+                <thead>
+                    <tr>
+                        <th>รูปแบบ</th>
+                        <th>ซาฟารี</th>
+                        <th>โปโล</th>
+                        <th>สแล็ค</th>
+                        <th>เลือกเอง</th>
+                        <th>โชว์</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for p in groups.office %}
+                <tr data-pkg-row="{{ p.id }}" data-track="office">
+                    <td><input class="uf-input" data-pkg-name value="{{ p.name }}" maxlength="80"></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-safari type="number" min="0" max="20" value="{{ p.safari }}" {% if p.custom %}disabled{% endif %}></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-polo type="number" min="0" max="20" value="{{ p.polo }}" {% if p.custom %}disabled{% endif %}></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-slack type="number" min="0" max="20" value="{{ p.slack }}" {% if p.custom %}disabled{% endif %}></td>
+                    <td><input type="checkbox" data-pkg-custom {% if p.custom %}checked{% endif %}></td>
+                    <td>
+                        <button type="button" class="uf-switch {{ 'on' if p.is_active }}" role="switch" data-pkg-toggle aria-checked="{{ 'true' if p.is_active else 'false' }}" aria-label="{{ 'ซ่อนจากหน้าร้าน' if p.is_active else 'แสดงในหน้าร้าน' }}"><span></span></button>
+                    </td>
+                    <td class="uf-pkg-row-actions">
+                        <button type="button" class="uf-icon-btn" data-pkg-save title="บันทึกแถว"><i class="fas fa-check"></i></button>
+                        <button type="button" class="uf-icon-btn is-danger" data-pkg-del title="ลบรูปแบบ"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr class="uf-pkg-empty"><td colspan="7">ยังไม่มีรูปแบบ — กดเพิ่มรูปแบบ</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="uf-pkg-board" id="ufPkgPaneJump" data-pkg-pane="jump" role="tabpanel" hidden>
+        <div class="uf-pkg-board-h">
+            <h3>ชุดโรงงาน · เอวจั๊ม</h3>
+            <button type="button" class="uf-chip" data-pkg-add="jump"><i class="fas fa-plus"></i> เพิ่มรูปแบบ</button>
+        </div>
+        <div class="uf-table-wrap">
+            <table class="uf-table uf-pkg-table" data-pkg-table="jump">
+                <thead>
+                    <tr>
+                        <th>รูปแบบ</th>
+                        <th>เอวจั๊ม</th>
+                        <th>โปโล</th>
+                        <th>สแล็ค</th>
+                        <th>โชว์</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for p in groups.jump %}
+                <tr data-pkg-row="{{ p.id }}" data-track="jump">
+                    <td><input class="uf-input" data-pkg-name value="{{ p.name }}" maxlength="80"></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-jump type="number" min="0" max="20" value="{{ p.jump }}"></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-polo type="number" min="0" max="20" value="{{ p.polo }}"></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-slack type="number" min="0" max="20" value="{{ p.slack }}"></td>
+                    <td>
+                        <button type="button" class="uf-switch {{ 'on' if p.is_active }}" role="switch" data-pkg-toggle aria-checked="{{ 'true' if p.is_active else 'false' }}" aria-label="{{ 'ซ่อนจากหน้าร้าน' if p.is_active else 'แสดงในหน้าร้าน' }}"><span></span></button>
+                    </td>
+                    <td class="uf-pkg-row-actions">
+                        <button type="button" class="uf-icon-btn" data-pkg-save title="บันทึกแถว"><i class="fas fa-check"></i></button>
+                        <button type="button" class="uf-icon-btn is-danger" data-pkg-del title="ลบรูปแบบ"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr class="uf-pkg-empty"><td colspan="6">ยังไม่มีรูปแบบเอวจั๊ม</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+    <article class="uf-pkg-board" id="ufPkgPaneVest" data-pkg-pane="vest" role="tabpanel" hidden>
+        <div class="uf-pkg-board-h">
+            <h3>ชุดโรงงาน · เวสปอยท์</h3>
+            <button type="button" class="uf-chip" data-pkg-add="vest"><i class="fas fa-plus"></i> เพิ่มรูปแบบ</button>
+        </div>
+        <div class="uf-table-wrap">
+            <table class="uf-table uf-pkg-table" data-pkg-table="vest">
+                <thead>
+                    <tr>
+                        <th>รูปแบบ</th>
+                        <th>เวสปอยท์</th>
+                        <th>โปโล</th>
+                        <th>สแล็ค</th>
+                        <th>โชว์</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for p in groups.vest %}
+                <tr data-pkg-row="{{ p.id }}" data-track="vest">
+                    <td><input class="uf-input" data-pkg-name value="{{ p.name }}" maxlength="80"></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-vest type="number" min="0" max="20" value="{{ p.vest }}"></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-polo type="number" min="0" max="20" value="{{ p.polo }}"></td>
+                    <td><input class="uf-input uf-pkg-qty" data-pkg-slack type="number" min="0" max="20" value="{{ p.slack }}"></td>
+                    <td>
+                        <button type="button" class="uf-switch {{ 'on' if p.is_active }}" role="switch" data-pkg-toggle aria-checked="{{ 'true' if p.is_active else 'false' }}" aria-label="{{ 'ซ่อนจากหน้าร้าน' if p.is_active else 'แสดงในหน้าร้าน' }}"><span></span></button>
+                    </td>
+                    <td class="uf-pkg-row-actions">
+                        <button type="button" class="uf-icon-btn" data-pkg-save title="บันทึกแถว"><i class="fas fa-check"></i></button>
+                        <button type="button" class="uf-icon-btn is-danger" data-pkg-del title="ลบรูปแบบ"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr class="uf-pkg-empty"><td colspan="6">ยังไม่มีรูปแบบเวสปอยท์</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="uf-note" style="margin-top:10px"><i class="fas fa-person-digging"></i> ชุดหมียังเลือกแทนได้จากหน้าร้าน นับเป็นทั้งเสื้อและกางเกง</p>
+    </article>
+</section>

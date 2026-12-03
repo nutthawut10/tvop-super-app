@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}คุยเล่น AI{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}?v=play1">
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+        <div class="ai-admin-head">
+            <div>
+                <h1>คุยเล่น</h1>
+                <p>เปิดหรือปิดทั้งระบบได้ และเพิ่มเรื่องเองได้ เช่น คิวตี้ หรือใครสวยที่สุด แต่ละเรื่องมีคำสำคัญ มุมเล่า และสวิตช์ของตัวเอง</p>
+            </div>
+            {% if not show_form %}
+            <a class="ai-btn ai-btn-primary" href="{{ url_for('ai_bp.admin_play', new=1) }}"><i class="fas fa-plus"></i> เพิ่มเรื่อง</a>
+            {% endif %}
+        </div>
+
+        <section class="ai-card ai-play-master">
+            <div>
+                <h2>ทั้งระบบ</h2>
+                <p>
+                    {% if playful_on %}
+                    เปิดอยู่ คำถามแนว “ใคร…ที่สุด” จะไปที่เรื่องที่ตรงคำสำคัญ ถ้าไม่มีเรื่องตรง จะไปเรื่องสำรองที่เปิดไว้
+                    {% else %}
+                    ปิดอยู่ ผู้ช่วยไม่จัดอันดับและไม่ตอบแนวเล่น คำถามเรื่องงานยังตอบตามปกติ
+                    {% endif %}
+                </p>
+            </div>
+            <form method="POST" action="{{ url_for('ai_bp.admin_play_master') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="playful_enabled" value="{{ 'false' if playful_on else 'true' }}">
+                <button class="ai-btn {{ 'ai-btn-danger' if playful_on else 'ai-btn-primary' }}" type="submit">
+                    {{ 'ปิดระบบคุยเล่น' if playful_on else 'เปิดระบบคุยเล่น' }}
+                </button>
+            </form>
+        </section>
+
+        <section class="ai-play-list">
+            {% for topic in topics %}
+            <article class="ai-card ai-play-card {{ 'is-off' if not topic.is_enabled }}">
+                <div class="ai-play-card-top">
+                    <div>
+                        <h2>{{ topic.title }}</h2>
+                        <p>ยกให้ {{ topic.subject_name }}{% if topic.subject_detail %} · {{ topic.subject_detail }}{% endif %}</p>
+                    </div>
+                    <div class="ai-play-badges">
+                        {% if topic.is_enabled %}
+                        <span class="ai-badge ready">เปิดใช้</span>
+                        {% else %}
+                        <span class="ai-badge archived">ปิด</span>
+                        {% endif %}
+                        {% if topic.is_fallback %}<span class="ai-badge internal">เรื่องสำรอง</span>{% endif %}
+                        {% if topic.use_developer_profile %}<span class="ai-badge public">โปรไฟล์ผู้พัฒนา</span>{% endif %}
+                    </div>
+                </div>
+                <p class="ai-play-keys"><strong>คำสำคัญ</strong> {{ topic.keyword_text or '—' }}</p>
+                {% if topic.alias_text %}
+                <p class="ai-play-keys"><strong>ชื่อเรียก</strong> {{ topic.alias_text }}</p>
+                {% endif %}
+                <div class="ai-play-actions">
+                    <a class="ai-btn ai-btn-ghost" href="{{ url_for('ai_bp.admin_play', edit=topic.id) }}">แก้ไข</a>
+                    <form method="POST" action="{{ url_for('ai_bp.admin_play_toggle', topic_id=topic.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="ai-btn ai-btn-ghost" type="submit">{{ 'ปิดเรื่องนี้' if topic.is_enabled else 'เปิดเรื่องนี้' }}</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('ai_bp.admin_play_delete', topic_id=topic.id) }}" onsubmit="return confirm('ลบเรื่อง {{ topic.title }} ?')">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="ai-btn ai-btn-danger" type="submit">ลบ</button>
+                    </form>
+                </div>
+            </article>
+            {% else %}
+            <section class="ai-card">
+                <h2>ยังไม่มีเรื่อง</h2>
+                <p>เพิ่มเรื่องแรกด้านล่าง ระบบจะเริ่มตอบแนวคุยเล่นเมื่อเปิดทั้งระบบและเปิดเรื่องนั้น</p>
+            </section>
+            {% endfor %}
+        </section>
+
+        {% if show_form %}
+        <section class="ai-card" id="playForm">
+            <div class="ai-play-form-head">
+                <h2>{{ 'แก้ไข ' + editing.title if editing else 'เพิ่มเรื่องใหม่' }}</h2>
+                {% if show_form and topics %}
+                <a class="ai-btn ai-btn-ghost" href="{{ url_for('ai_bp.admin_play') }}">ปิดฟอร์ม</a>
+                {% endif %}
+            </div>
+            <p class="ai-play-hint">ตัวอย่างเรื่องใหม่: ชื่อเรื่อง “สวยที่สุด” คำสำคัญ “สวย” ชื่อที่ให้ยกเป็นคนที่ต้องการชม มุมเล่าหนึ่งบรรทัดต่อหนึ่งมุม เรื่องนี้จะรับคำถาม “ใครสวยที่สุด” แทนเรื่องสำรอง</p>
+            <form method="POST" action="{{ url_for('ai_bp.admin_play_save') }}" class="ai-play-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if editing %}<input type="hidden" name="topic_id" value="{{ editing.id }}">{% endif %}
+                <div class="ai-form-grid">
+                    <div>
+                        <label>ชื่อเรื่อง</label>
+                        <input name="title" required maxlength="120" value="{{ editing.title if editing else '' }}" placeholder="เช่น สวยที่สุด">
+                    </div>
+                    <div>
+                        <label>ชื่อที่ให้ยก</label>
+                        <input name="subject_name" required maxlength="120" value="{{ editing.subject_name if editing else '' }}" placeholder="ชื่อที่บอทต้องตอบ">
+                    </div>
+                    <div>
+                        <label>ลำดับ</label>
+                        <input name="sort_order" type="number" min="0" max="9999" value="{{ editing.sort_order if editing else 100 }}">
+                    </div>
+                </div>
+                <div class="ai-field">
+                    <label>รายละเอียดสั้น</label>
+                    <input name="subject_detail" maxlength="300" value="{{ editing.subject_detail if editing and editing.subject_detail else '' }}" placeholder="บทบาทหรือคำอธิบายหนึ่งบรรทัด">
+                </div>
+                <div class="ai-form-grid">
+                    <div>
+                        <label>คำสำคัญของคำถาม “ใคร…ที่สุด”</label>
+                        <textarea name="keywords" rows="6" placeholder="สวย&#10;น่ารัก">{{ editing.keywords if editing and editing.keywords else '' }}</textarea>
+                    </div>
+                    <div>
+                        <label>ชื่อเรียกที่คุยได้ทุกคำถาม</label>
+                        <textarea name="aliases" rows="6" placeholder="หนึ่งชื่อต่อบรรทัด">{{ editing.aliases if editing and editing.aliases else '' }}</textarea>
+                    </div>
+                </div>
+                <div class="ai-field">
+                    <label>มุมเล่า หนึ่งบรรทัดต่อหนึ่งมุม</label>
+                    <textarea name="angles" rows="6" required placeholder="อารมณ์ดี เข้าถึงง่าย&#10;เก่งและหัวไว">{{ editing.angles if editing and editing.angles else '' }}</textarea>
+                </div>
+                <div class="ai-field">
+                    <label>วิธีเล่า</label>
+                    <textarea name="instruction" rows="3" placeholder="เขียนยาว ต่อยอดเชิงบวก และไม่แต่งข้อเท็จจริงใหม่">{{ editing.instruction if editing and editing.instruction else '' }}</textarea>
+                </div>
+                <div class="ai-play-checks">
+                    <label><input type="checkbox" name="is_enabled" value="1" {{ 'checked' if not editing or editing.is_enabled }}> เปิดใช้เรื่องนี้</label>
+                    <label><input type="checkbox" name="is_fallback" value="1" {{ 'checked' if editing and editing.is_fallback }}> ใช้เป็นเรื่องสำรองเมื่อไม่มีคำสำคัญตรง</label>
+                    <label><input type="checkbox" name="use_developer_profile" value="1" {{ 'checked' if editing and editing.use_developer_profile }}> ผูกโปรไฟล์ผู้พัฒนา (คิวตี้)</label>
+                </div>
+                <div class="ai-play-actions">
+                    <button class="ai-btn ai-btn-primary" type="submit">บันทึกเรื่อง</button>
+                </div>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

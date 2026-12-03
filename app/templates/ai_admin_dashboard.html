@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% block title %}AI Chat — ภาพรวม{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"
+        integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g"
+        crossorigin="anonymous" defer></script>
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+        <div class="ai-admin-head">
+            <div>
+                <h1>วิเคราะห์การใช้งาน AI</h1>
+                <p>ปริมาณคำถาม หัวข้อที่ถูกถาม ช่วงเวลา และคุณภาพคำตอบ</p>
+            </div>
+            <a class="ai-btn ai-btn-primary" href="{{ url_for('ai_bp.admin_analytics', days=snap.days) }}"><i class="fas fa-chart-line"></i> คุณภาพคำตอบ</a>
+        </div>
+
+        <div class="ai-range" role="tablist" aria-label="ช่วงเวลา">
+            {% for d in (7, 30, 90) %}
+            <a class="{{ 'on' if snap.days == d else '' }}" href="{{ url_for('ai_bp.admin_dashboard', days=d) }}">{{ d }} วัน</a>
+            {% endfor %}
+        </div>
+
+        <p class="ai-insight">{{ snap.insight }}</p>
+
+        <div class="ai-kpis ai-kpis-6">
+            <div class="ai-kpi">
+                <div class="ico"><i class="fas fa-comments"></i></div>
+                <div class="n">{{ snap.questions }}</div>
+                <div class="l">คำถามในช่วงนี้</div>
+            </div>
+            <div class="ai-kpi">
+                <div class="ico" style="background:linear-gradient(135deg,#06b6d4,#2563eb)"><i class="fas fa-user-group"></i></div>
+                <div class="n">{{ snap.askers }}</div>
+                <div class="l">คนที่ถาม</div>
+            </div>
+            <div class="ai-kpi">
+                <div class="ico" style="background:linear-gradient(135deg,#10b981,#059669)"><i class="fas fa-folder-open"></i></div>
+                <div class="n">{{ snap.conversations }}</div>
+                <div class="l">บทสนทนา</div>
+            </div>
+            <div class="ai-kpi">
+                <div class="ico" style="background:linear-gradient(135deg,#f59e0b,#ea580c)"><i class="fas fa-thumbs-up"></i></div>
+                <div class="n">{% if snap.helpful is not none %}{{ snap.helpful }}%{% else %}—{% endif %}</div>
+                <div class="l">ถูกใจ {{ snap.thumbs_up }} · ไม่ถูกใจ {{ snap.thumbs_down }}</div>
+            </div>
+            <div class="ai-kpi">
+                <div class="ico" style="background:linear-gradient(135deg,#8b5cf6,#4f46e5)"><i class="fas fa-stopwatch"></i></div>
+                <div class="n">{% if snap.avg_latency is not none %}{{ snap.avg_latency }} วิ{% else %}—{% endif %}</div>
+                <div class="l">เวลาตอบเฉลี่ย</div>
+            </div>
+            <div class="ai-kpi">
+                <div class="ico" style="background:linear-gradient(135deg,#ef4444,#b91c1c)"><i class="fas fa-shield-halved"></i></div>
+                <div class="n">{{ snap.blocked }}</div>
+                <div class="l">PDPA / คำสั่งที่ถูกบล็อก</div>
+            </div>
+        </div>
+
+        <div class="ai-two ai-chart-row">
+            <div class="ai-card ai-card-plot">
+                <h2>คำถามรายวัน</h2>
+                <div class="ai-plot"><canvas id="aiUsageChart"></canvas></div>
+            </div>
+            <div class="ai-card">
+                <h2>หัวข้อที่ถูกถาม</h2>
+                {% if snap.intents %}
+                <div class="ai-donut-wrap">
+                    <div class="ai-plot ai-plot-donut"><canvas id="aiIntentChart"></canvas></div>
+                    <div class="ai-rank">
+                        {% set intent_colors = ['#7c3aed', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#14b8a6', '#f97316'] %}
+                        {% for row in snap.intents %}
+                        <div class="ai-q"><span><i class="ai-swatch" style="background:{{ intent_colors[loop.index0] }}"></i>{{ row.label }}</span><strong>{{ row.n }}</strong></div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="ai-empty">ช่วงนี้ยังไม่มีคำตอบที่ระบุหัวข้อได้</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="ai-two">
+            <div class="ai-card">
+                <h2>ช่วงเวลาที่ถาม</h2>
+                {% for row in snap.hours %}
+                <div class="ai-bar">
+                    <span>{{ row.label }}</span>
+                    <div class="track"><i style="width:{{ row.pct }}%"></i></div>
+                    <b>{{ row.n }}</b>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="ai-card">
+                <h2>คำถามที่ซ้ำบ่อย</h2>
+                {% for row in snap.top_questions %}
+                <div class="ai-q"><span>{{ row.title }}</span><strong>{{ row.n }}</strong></div>
+                {% else %}
+                <p class="ai-empty">ยังไม่มีบทสนทนาในช่วงนี้</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="ai-two">
+            <div class="ai-card">
+                <h2>เหตุการณ์ Governance</h2>
+                {% for row in snap.governance %}
+                <div class="ai-q"><span>{{ row.label }}</span><strong>{{ row.n }}</strong></div>
+                {% else %}
+                <p class="ai-empty">ช่วงนี้ยังไม่มีเหตุการณ์</p>
+                {% endfor %}
+                <a class="ai-btn ai-btn-ghost mt-2" href="{{ url_for('ai_bp.admin_governance') }}">ดูบันทึกเต็ม</a>
+            </div>
+            <div class="ai-card">
+                <h2>โมเดลที่ใช้ตอบ</h2>
+                {% for row in snap.providers %}
+                <div class="ai-q"><span>{{ row.name }}</span><strong>{{ row.n }}</strong></div>
+                {% else %}
+                <p class="ai-empty">ยังไม่มีคำตอบในช่วงนี้</p>
+                {% endfor %}
+                <p class="ai-empty" style="margin-top:10px">โทเคนรวม {{ '{:,}'.format(snap.tokens) }}</p>
+            </div>
+        </div>
+
+        <div class="ai-two">
+            <div class="ai-card">
+                <h2>คลังความรู้</h2>
+                <div class="ai-q"><span>เอกสารพร้อมใช้</span><strong>{{ ready_docs }}/{{ total_docs }}</strong></div>
+                <div class="ai-q"><span>ชิ้นความรู้</span><strong>{{ total_chunks }}</strong></div>
+                <a class="ai-btn ai-btn-ghost mt-2" href="{{ url_for('ai_bp.admin_knowledge') }}">อัปโหลดเอกสาร</a>
+            </div>
+            <div class="ai-card">
+                <h2>สถานะ LLM</h2>
+                <p style="font-size:.85rem;margin:0 0 8px;color:var(--muted)">โหมด {{ provider_status.provider }}</p>
+                <p style="font-size:.85rem">Groq: {% if provider_status.groq_ready %}<span class="ai-badge ready">พร้อม · {{ provider_status.groq_model }}</span>{% else %}<span class="ai-badge failed">ยังไม่มี key</span>{% endif %}</p>
+                <p style="font-size:.85rem">Gemini: {% if provider_status.gemini_ready %}<span class="ai-badge ready">พร้อม · {{ provider_status.gemini_model }}</span>{% else %}<span class="ai-badge failed">ยังไม่มี key</span>{% endif %}</p>
+                <div style="margin-top:12px">
+                    {% for s in sources %}
+                    <div class="ai-q"><span>{{ s.display_name }}</span><span class="ai-badge {{ 'ready' if s.is_enabled else 'archived' }}">{{ 'เปิด' if s.is_enabled else 'ปิด' }}</span></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (typeof Chart === 'undefined') return;
+    var dark = document.body.classList.contains('dark-mode');
+    var tick = dark ? '#94a3b8' : '#64748b';
+    var grid = dark ? 'rgba(148,163,184,.15)' : 'rgba(100,116,139,.15)';
+    var labelColor = dark ? '#ddd6fe' : '#5b21b6';
+
+    function showLineLabel(data, idx) {
+        if (data.length <= 16) return true;
+        var value = Number(data[idx] || 0);
+        if (!value) return false;
+        var prev = Number(data[idx - 1] || 0);
+        var next = Number(data[idx + 1] || 0);
+        return (value >= prev && value >= next) || idx === data.length - 1;
+    }
+
+    var chartLabels = {
+        id: 'aiChartLabels',
+        afterDatasetsDraw: function (chart) {
+            var ctx = chart.ctx;
+            var type = chart.config.type;
+            chart.data.datasets.forEach(function (dataset, i) {
+                var meta = chart.getDatasetMeta(i);
+                if (meta.hidden) return;
+                meta.data.forEach(function (el, idx) {
+                    var value = Number(dataset.data[idx] || 0);
+                    ctx.save();
+                    ctx.textAlign = 'center';
+                    if (type === 'line') {
+                        if (!showLineLabel(dataset.data, idx)) { ctx.restore(); return; }
+                        ctx.fillStyle = labelColor;
+                        ctx.font = '700 12px Sarabun, Segoe UI, sans-serif';
+                        ctx.textBaseline = 'bottom';
+                        ctx.fillText(String(value), el.x, el.y - 8);
+                    } else if (type === 'doughnut') {
+                        var span = Math.abs((el.endAngle || 0) - (el.startAngle || 0));
+                        if (span < 0.7) { ctx.restore(); return; }
+                        var mid = ((el.startAngle || 0) + (el.endAngle || 0)) / 2;
+                        var radius = ((el.innerRadius || 0) + (el.outerRadius || 0)) / 2;
+                        var x = el.x + Math.cos(mid) * radius;
+                        var y = el.y + Math.sin(mid) * radius;
+                        ctx.fillStyle = '#fff';
+                        ctx.textBaseline = 'middle';
+                        if (span >= 1.4) {
+                            ctx.font = '700 12px Sarabun, Segoe UI, sans-serif';
+                            ctx.fillText(String(chart.data.labels[idx] || ''), x, y - 8);
+                            ctx.fillText(String(value), x, y + 8);
+                        } else {
+                            ctx.font = '700 12px Sarabun, Segoe UI, sans-serif';
+                            ctx.fillText(String(value), x, y);
+                        }
+                    }
+                    ctx.restore();
+                });
+            });
+        }
+    };
+
+    var usage = document.getElementById('aiUsageChart');
+    if (usage) {
+        new Chart(usage, {
+            type: 'line',
+            plugins: [chartLabels],
+            data: {
+                labels: {{ snap.day_labels | tojson }},
+                datasets: [{
+                    label: 'คำถาม',
+                    data: {{ snap.day_counts | tojson }},
+                    borderColor: '#7c3aed',
+                    backgroundColor: 'rgba(124,58,237,.14)',
+                    fill: true, tension: 0.35, pointRadius: 4, pointBackgroundColor: '#7c3aed'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                layout: { padding: { top: 18, right: 8, left: 4 } },
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grace: '18%', ticks: { precision: 0, color: tick }, grid: { color: grid } },
+                    x: { ticks: { color: tick, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, grid: { display: false } }
+                }
+            }
+        });
+    }
+    var intent = document.getElementById('aiIntentChart');
+    if (intent) {
+        new Chart(intent, {
+            type: 'doughnut',
+            plugins: [chartLabels],
+            data: {
+                labels: {{ snap.intent_labels | tojson }},
+                datasets: [{
+                    data: {{ snap.intent_counts | tojson }},
+                    backgroundColor: ['#7c3aed', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#6366f1', '#14b8a6', '#f97316'],
+                    borderWidth: 2,
+                    borderColor: dark ? '#121a2b' : '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '58%',
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

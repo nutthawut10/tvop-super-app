@@ -1,0 +1,25 @@
+<div class="uf-table-wrap">
+    <table class="uf-admin-table uf-matrix">
+        <thead>
+            <tr>
+                <th>แบบ</th>
+                {% for s in report.female_sizes %}<th>{{ s }}</th>{% endfor %}
+                <th>รวม</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for kind in report.female_kinds %}
+            <tr>
+                <td>{{ kind }}</td>
+                {% for s in report.female_sizes %}<td>{{ report.female_matrix[kind][s] }}</td>{% endfor %}
+                <td class="uf-num-strong">{{ report.female_totals[kind] }}</td>
+            </tr>
+            {% endfor %}
+            <tr class="uf-total-row">
+                <td>รวม</td>
+                {% for s in report.female_sizes %}<td>{{ report.female_size_totals[s] }}</td>{% endfor %}
+                <td>{{ k.female_pants_qty }}</td>
+            </tr>
+        </tbody>
+    </table>
+</div>

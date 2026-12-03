@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}{{ _('page.uf_my') }}{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set cat_label = {'shirt':'เสื้อ','pants':'กางเกง','set':'ชุดเซ็ต'} %}
+{% set gender_label = {'male':'ชาย','female':'หญิง','unisex':'ทุกเพศ'} %}
+{% set style_label = {
+    'polo':'เสื้อโปโล','office_pants':'กางเกงสำนักงานชาย','female_pants':'กางเกงหญิง',
+    'safari':'ชุดซาฟารี','jump':'ชุดเอวจั๊ม','vest':'เสื้อกั๊ก','coverall':'ชุดหมี'
+} %}
+{% set quota_shirts = current_order.shirt_total if current_order else totals.shirts %}
+{% set quota_pants = current_order.pants_total if current_order else totals.pants %}
+{% set shirt_pct = ((quota_shirts / totals.shirt_quota) * 100) if totals.shirt_quota else 0 %}
+{% set pants_pct = ((quota_pants / totals.pants_quota) * 100) if totals.pants_quota else 0 %}
+{% set flow_i = status_flow.index(current_order.status) if current_order and current_order.status in status_flow else -1 %}
+<div class="uf-app uf-my">
+    <header class="uf-hero">
+        <div class="uf-hero-top">
+            <div>
+                <a href="{{ url_for('uniform_bp.shop') }}" class="uf-back" aria-label="กลับร้านค้า"><i class="fas fa-arrow-left"></i></a>
+                <p class="uf-kicker" style="margin-top:12px"><i class="fas fa-user"></i> ของฉัน</p>
+                <h1>{{ current_user.name }}</h1>
+                <p class="uf-hero-lead">
+                    {{ current_user.employee_id }} · {{ current_user.department }}
+                    {% if job_profile %} · {{ job_profile.track }} ({{ job_profile.badge }}){% endif %}
+                </p>
+            </div>
+            <a href="{{ url_for('uniform_bp.size_guide') }}" class="uf-hero-admin">ตารางไซซ์</a>
+        </div>
+        {% include "uniform/_round.html" %}
+        <div class="uf-quota">
+            <div class="uf-quota-card">
+                <span>โควต้าเสื้อ</span>
+                <strong>{{ quota_shirts }}/{{ totals.shirt_quota }}</strong>
+                <div class="uf-meter"><i style="width: {{ shirt_pct if shirt_pct < 100 else 100 }}%"></i></div>
+            </div>
+            <div class="uf-quota-card">
+                <span>โควต้ากางเกง</span>
+                <strong>{{ quota_pants }}/{{ totals.pants_quota }}</strong>
+                <div class="uf-meter"><i style="width: {{ pants_pct if pants_pct < 100 else 100 }}%"></i></div>
+            </div>
+        </div>
+        {% if campaign %}
+        <p class="uf-note" style="margin-top:10px;color:rgba(255,255,255,.82)">
+            รอบ {{ campaign.title }}
+            {% if campaign_open %} · เปิดรับคำขอ{% else %} · ยังไม่เปิด/ปิดแล้ว{% endif %}
+        </p>
+        {% endif %}
+    </header>
+
+    <section class="uf-my-next">
+        {% if current_order %}
+        <div>
+            <p class="uf-kicker">ขั้นตอนถัดไป</p>
+            <h2>คำขอ {{ current_order.order_no }}</h2>
+            <p class="uf-note">สถานะ {{ status_labels.get(current_order.status, current_order.status) }}
+                {% if current_order.status == 'ready' %} — มารับชุดได้{% elif current_order.status == 'packing' %} — กำลังจัดชุด{% elif current_order.status == 'received' %} — รับครบแล้ว{% endif %}
+            </p>
+        </div>
+        <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.order_view', order_id=current_order.id) }}">ดูรายละเอียดคำขอ</a>
+        {% elif totals.count %}
+        <div>
+            <p class="uf-kicker">ขั้นตอนถัดไป</p>
+            <h2>มีสินค้าในตะกร้า {{ totals.count }} ชิ้น</h2>
+            <p class="uf-note">ตรวจขนาดให้ครบ แล้วส่งคำขอได้จากหน้าตะกร้า</p>
+        </div>
+        <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.cart') }}">ไปตะกร้า</a>
+        {% elif campaign_open %}
+        <div>
+            <p class="uf-kicker">ขั้นตอนถัดไป</p>
+            <h2>ยังไม่ได้ส่งคำขอชุด</h2>
+            <p class="uf-note">เลือกเสื้อและกางเกงตามโควต้า แล้วส่งคำขอจากตะกร้า</p>
+        </div>
+        <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.shop') }}">ไปเลือกร้านค้า</a>
+        {% else %}
+        <div>
+            <p class="uf-kicker">ขั้นตอนถัดไป</p>
+            <h2>รอบนี้ยังไม่เปิดรับคำขอ</h2>
+            <p class="uf-note">ดูไซซ์ที่เคยสำรวจและตารางไซซ์ไว้ก่อนได้</p>
+        </div>
+        <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.size_guide') }}">ดูตารางไซซ์</a>
+        {% endif %}
+    </section>
+
+    {% if current_order and current_order.status in status_flow %}
+    <ol class="uf-my-steps" aria-label="ความคืบหน้าคำขอ">
+        {% for s in status_flow %}
+        <li class="{{ 'done' if loop.index0 < flow_i else 'now' if loop.index0 == flow_i else '' }}">
+            <i></i><span>{{ status_labels.get(s, s) }}</span>
+        </li>
+        {% endfor %}
+    </ol>
+    {% endif %}
+
+    <nav class="uf-chips uf-my-jump" aria-label="ไปยังส่วน">
+        <a class="uf-chip" href="#ufMyOrders">ประวัติ</a>
+        <a class="uf-chip" href="#ufMySizes">ไซซ์ของฉัน</a>
+        <a class="uf-chip" href="#ufMyFavs">รายการโปรด</a>
+    </nav>
+
+    <section id="ufMyOrders" class="uf-my-section">
+        <div class="uf-my-head">
+            <h2>ประวัติการสั่งชุด</h2>
+            <span>{{ orders|length }} รายการ</span>
+        </div>
+        {% set remembered = profiles|selectattr('suggest_source', 'equalto', 'order')|list %}
+        {% if remembered %}
+        <div class="uf-my-remember">
+            <p class="uf-kicker" style="margin:0">ใช้แนะนำครั้งถัดไป</p>
+            <strong>ไซซ์จากคำขอล่าสุดที่ยังไม่ยกเลิก</strong>
+            <div class="uf-my-remember-pills">
+                {% for p in remembered %}
+                <span><b>{{ style_label.get(p.style, p.style) }}</b> {{ p.size_label }} × {{ p.qty }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% elif profiles %}
+        <p class="uf-note">ยังไม่มีคำขอที่นำมาแนะนำ ไซซ์ในร้านยังอิงผลสำรวจ จนกว่าจะส่งคำขอรอบใหม่</p>
+        {% endif %}
+        {% if orders %}
+            {% for o in orders %}
+            <article class="uf-my-order{% if o.status == 'cancelled' %} is-cancelled{% endif %}">
+                <div class="uf-my-order-icon"><i class="fas fa-receipt"></i></div>
+                <div class="uf-my-order-body">
+                    <div class="uf-my-order-top">
+                        <strong><a href="{{ url_for('uniform_bp.order_view', order_id=o.id) }}">{{ o.order_no }}</a></strong>
+                        <span class="uf-status {{ o.status }}">{{ status_labels.get(o.status, o.status) }}</span>
+                    </div>
+                    <p class="uf-note">
+                        {{ o.submitted_at.strftime('%d/%m/%Y %H:%M') if o.submitted_at else '' }}
+                        {% if o.campaign %} · {{ o.campaign.title }}{% endif %}
+                        · เสื้อ {{ o.shirt_total }} · กางเกง {{ o.pants_total }}
+                        {% if o.hemming_amount %} · ตัดขา ฿{{ o.hemming_amount }}{% endif %}
+                    </p>
+                    {% if o.items %}
+                    <ul class="uf-my-lines">
+                        {% for it in o.items %}
+                        <li>
+                            <b>{{ it.product_name }}</b>
+                            <span>{{ it.size_label }} × {{ it.qty }}</span>
+                            {% if it.want_hemming %}<em>ตัดขา</em>{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if o.status == 'cancelled' %}
+                    <p class="uf-note uf-my-cancel">คำขอนี้ยังอยู่ในประวัติ แต่ไม่ถูกใช้แนะนำไซซ์ครั้งถัดไป{% if o.cancel_reason %} · {{ o.cancel_reason }}{% endif %}</p>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        {% else %}
+        <div class="uf-empty uf-my-empty">
+            <i class="fas fa-clipboard-list"></i>
+            <h3>ยังไม่มีประวัติการสั่งชุด</h3>
+            <p>เมื่อส่งคำขอจากตะกร้า รายการและไซซ์จะถูกเก็บไว้ที่นี่</p>
+            {% if campaign_open %}
+            <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.shop') }}">เริ่มเลือกชุด</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </section>
+
+    <section id="ufMySizes" class="uf-my-section">
+        <div class="uf-my-head">
+            <h2>{% if profiles|selectattr('suggest_source', 'equalto', 'order')|list %}ไซซ์ที่ระบบจำไว้{% else %}ไซซ์จากการสำรวจ{% endif %}</h2>
+            <a class="uf-note" href="{{ url_for('uniform_bp.size_guide') }}">เทียบตารางไซซ์</a>
+        </div>
+        {% if profiles %}
+        <div class="uf-my-sizes">
+            {% for p in profiles %}
+            <article class="uf-my-size">
+                <span>{{ cat_label.get(p.category, p.category) }}</span>
+                <b>{{ style_label.get(p.style, p.style) }}</b>
+                <strong>{{ p.size_label }}</strong>
+                <em>× {{ p.qty }}</em>
+            </article>
+            {% endfor %}
+        </div>
+        <p class="uf-note">{{ suggestion_note or 'ใช้เป็นแนวทางตอนเลือกร้านค้า' }} — ถ้าอยู่ระหว่างไซซ์ แนะนำเลือกไซซ์ใหญ่กว่า เลือกใหม่ในรอบนี้แล้วส่งคำขอ ระบบจะจำค่าใหม่และเก็บของเก่าไว้วิเคราะห์</p>
+        {% else %}
+        <div class="uf-empty uf-my-empty">
+            <i class="fas fa-ruler-combined"></i>
+            <h3>ยังไม่มีไซซ์จากการสำรวจ</h3>
+            <p>ถ้าเคยสำรวจชุดปี 2026 แล้ว ผู้ดูแลสามารถนำเข้า Excel ให้ผูกกับรหัส {{ current_user.employee_id }}</p>
+            <a class="uf-btn uf-btn-ghost" href="{{ url_for('uniform_bp.size_guide') }}">ดูตารางไซซ์กลาง</a>
+        </div>
+        {% endif %}
+    </section>
+
+    <section id="ufMyFavs" class="uf-my-section">
+        <div class="uf-my-head">
+            <h2>รายการโปรด</h2>
+            <span>{{ favorites|selectattr('product')|list|length }} รายการ</span>
+        </div>
+        {% if favorites %}
+        <div class="uf-grid uf-my-favs">
+            {% for f in favorites %}
+            {% if f.product %}
+            <article class="uf-card" data-uf-fav-card>
+                <div class="uf-card-media" style="background: linear-gradient(160deg, {{ f.product.accent_color or '#1e3a5f' }} 0%, #152238 100%)">
+                    <button type="button" class="uf-fav on" data-uf-fav="{{ f.product.id }}" aria-label="นำออกจากรายการโปรด" aria-pressed="true">
+                        <i class="fas fa-heart"></i>
+                    </button>
+                    <a href="{{ url_for('uniform_bp.product_detail', slug=f.product.slug) }}" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff" aria-label="{{ f.product.name }}">
+                        {% set photo = uniform_image(f.product) %}
+                        {% if photo %}
+                        <img src="{{ url_for('static', filename=photo) }}" alt="" loading="lazy">
+                        {% else %}
+                        <i class="{{ f.product.icon or 'fas fa-shirt' }}"></i>
+                        {% endif %}
+                    </a>
+                </div>
+                <a href="{{ url_for('uniform_bp.product_detail', slug=f.product.slug) }}" class="uf-card-body" style="color:inherit;text-decoration:none">
+                    <div class="uf-card-cat">{{ cat_label.get(f.product.category, f.product.category) }} · {{ gender_label.get(f.product.gender, f.product.gender) }}</div>
+                    <div class="uf-card-name">{{ f.product.name }}</div>
+                </a>
+            </article>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="uf-empty uf-my-empty">
+            <i class="far fa-heart"></i>
+            <h3>ยังไม่มีรายการโปรด</h3>
+            <p>กดหัวใจที่สินค้าในร้านค้า เพื่อกลับมาเลือกใหม่ได้เร็วขึ้น</p>
+            <a class="uf-btn uf-btn-ghost" href="{{ url_for('uniform_bp.shop') }}">ไปร้านค้า</a>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js') }}"></script>
+{% endblock %}

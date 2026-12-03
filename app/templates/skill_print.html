@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}แบบประเมิน Skill Matrix รายบุคคล{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app sk-print">
+    <div class="sk-no-print" style="margin-bottom:12px">
+        <button class="sk-btn-lite" type="button" data-sk-print><i class="fas fa-print" aria-hidden="true"></i> พิมพ์</button>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.home', **qs) }}">กลับ</a>
+    </div>
+    {% set e = dash.employee %}
+    {% set s = dash.summary %}
+    <h1>แบบประเมิน Skill Matrix รายบุคคล / Individual Assessment</h1>
+    <div class="meta">{{ cycle.name }} · รหัส {{ e.employee_code }} · {{ e.live_name }} · {{ e.live_position }} · {{ e.live_department }} · {{ e.live_jl }} / {{ e.track }}{% if dash.promotion and dash.promotion.talent_indicator %} · {{ dash.promotion.talent_indicator }}{% endif %} · {{ e.jd_code }}{% if dash.jd and dash.jd.reports_to %} · ขึ้นตรงต่อ {{ dash.jd.reports_to }}{% endif %}</div>
+    {% include 'skill/_excel_diff.html' %}
+    {% if dash.promotion %}
+    <p>ความพร้อม: {{ readiness_th.get(dash.promotion.system_readiness, dash.promotion.system_readiness) }} · Weighted Rating {{ dash.promotion.weighted_rating }} · Role Tenure {{ dash.promotion.role_tenure_years }} ปี</p>
+    {% endif %}
+    <table class="sk-table">
+        <thead><tr><th>Category</th><th>Competency</th><th>Type</th><th>Required</th><th>Actual</th><th>Gap</th><th>หลักฐาน</th><th>แผนพัฒนา</th></tr></thead>
+        <tbody>
+        {% for i in dash.rows %}
+        <tr>
+            <td>{{ i.category }}</td>
+            <td>{{ i.name }}</td>
+            <td>{{ i.comp_type }}</td>
+            <td>{{ i.required }}</td>
+            <td>{{ i.actual if i.actual is not none else '' }}</td>
+            <td>{{ i.gap if i.gap is not none else '' }}</td>
+            <td>{% if i.evidence_index is not none %}{{ i.evidence_index }}{% endif %}{% if i.evidence_level %} / L{{ i.evidence_level }}{% endif %}</td>
+            <td>{{ i.action or ('ผ่านมาตรฐาน' if i.tone in ['pass','exceed'] else '') }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p>สรุป: {{ s.total }} สมรรถนะ · ประเมินแล้ว {{ s.assessed }} · ผ่าน {{ s.pass }} · มี Gap {{ s.develop + s.critical }} · Critical {{ s.critical }} · Achievement {{ s.achievement }}%
+        {% if s.by_category %} · {% for cat, row in s.by_category.items() if row.total %}{{ cat }} {{ row.pass }}/{{ row.total }}{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}
+    </p>
+    <p><b>จุดแข็ง:</b> {{ strength }}</p>
+    <p><b>ประเด็นพัฒนา:</b> {{ development }}</p>
+    <p><b>ข้อสรุป:</b> {{ recommend }}</p>
+    <p class="sk-sub" style="margin-top:20px">ผลจากไฟล์ประเมิน{% if cycle and cycle.source_file %} {{ cycle.source_file }}{% endif %} · รอบ {{ cycle.code if cycle else '—' }}</p>
+    <p style="margin-top:20px">รับทราบผล _________________ วันที่ ______ &nbsp;&nbsp; หัวหน้างาน _________________ วันที่ ______</p>
+</div>
+{% endblock %}

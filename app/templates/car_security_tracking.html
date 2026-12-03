@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% from 'car/_components.html' import car_css, car_breadcrumb, car_btn_back_calendar %}
+
+{% block title %}รถเข้า-ออก (รปภ.){% endblock %}
+
+{% block head %}
+{{ car_css() }}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3 py-md-4 security-tracking-page" id="securityRoot">
+
+    {{ car_breadcrumb([
+        {'label': 'Portal', 'url': url_for('main.index')},
+        {'label': 'ปฏิทินจองรถ', 'url': url_for('car_bp.calendar')},
+        {'label': 'รถเข้า-ออก', 'url': none}
+    ]) }}
+
+    <header class="st-head">
+        <div>
+            <h1 class="car-page-title st-title"><i class="fas fa-shield-halved me-2"></i>บันทึกรถเข้า-ออก</h1>
+            <p class="st-sub">หน้าจอเจ้าหน้าที่รักษาความปลอดภัย · วันนี้เท่านั้น</p>
+        </div>
+        <div class="st-head-meta">
+            <div class="st-clock">
+                <span class="st-clock-time" id="live-time">--:--:--</span>
+                <span class="st-clock-date" id="live-date">...</span>
+            </div>
+            <div class="st-refresh-meta">
+                <span id="lastRefreshLabel">โหลดเมื่อ {{ now.strftime('%H:%M') }}</span>
+                <button type="button" class="st-refresh-btn" id="manualRefreshBtn" title="รีเฟรช">
+                    <i class="fas fa-rotate"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="st-stat-row" id="statRow">
+        <button type="button" class="st-stat st-stat-all active" data-filter="all">
+            <span class="st-stat-val" id="statTotal">{{ stats.total }}</span>
+            <span class="st-stat-label">ทั้งหมด</span>
+        </button>
+        <button type="button" class="st-stat st-stat-wait" data-filter="waiting">
+            <span class="st-stat-val" id="statWaiting">{{ stats.waiting }}</span>
+            <span class="st-stat-label">รอออก</span>
+        </button>
+        <button type="button" class="st-stat st-stat-out" data-filter="out">
+            <span class="st-stat-val" id="statOut">{{ stats.out }}</span>
+            <span class="st-stat-label">ใช้งาน</span>
+        </button>
+        <button type="button" class="st-stat st-stat-done" data-filter="completed">
+            <span class="st-stat-val" id="statCompleted">{{ stats.completed }}</span>
+            <span class="st-stat-label">กลับแล้ว</span>
+        </button>
+        {% if stats.late > 0 %}
+        <div class="st-late-banner" id="lateBanner">
+            <i class="fas fa-triangle-exclamation"></i>
+            <span id="statLate">{{ stats.late }}</span> คันเลยเวลาออกที่กำหนด
+        </div>
+        {% else %}
+        <div class="st-late-banner d-none" id="lateBanner">
+            <i class="fas fa-triangle-exclamation"></i>
+            <span id="statLate">0</span> คันเลยเวลาออกที่กำหนด
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="st-toolbar">
+        <div class="st-search-wrap">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" class="st-search" id="securitySearch"
+                placeholder="ค้นหาทะเบียน, ชื่อ, ปลายทาง..." autocomplete="off">
+        </div>
+        <p class="st-result-count" id="securityResultCount">{{ stats.total }} รายการ</p>
+    </div>
+
+    <div class="st-list" id="bookingList">
+        {% if bookings %}
+        {% for booking in bookings %}
+        {% set s_status = trip_status(booking) %}
+        {% set is_late = s_status == 'waiting' and booking.start_time and now > booking.start_time %}
+        <article class="st-card status-{{ s_status }}{% if is_late %} is-late{% endif %}{% if s_status == 'out' %} is-active-trip{% endif %}"
+            data-booking-id="{{ booking.id }}"
+            data-status="{{ s_status }}"
+            data-search="{{ car_label(booking) }} {{ booking.user.name }} {{ booking.title }} {{ booking.purpose }} {{ booking.driver_name or '' }} {{ booking.booking_id or '' }}">
+
+            <div class="st-card-accent" aria-hidden="true"></div>
+
+            <div class="st-card-main">
+                <div class="st-card-top">
+                    <div class="st-plate-wrap">
+                        <span class="st-plate"><i class="fas fa-car"></i> {{ car_label(booking) }}</span>
+                        <span class="st-booking-id">{{ booking.booking_id or ('CB-%06d'|format(booking.id)) }}</span>
+                    </div>
+                    <div class="st-badges">
+                        {% if booking.status == 'maintenance' %}
+                        <span class="st-badge st-badge-maint">ซ่อมบำรุง</span>
+                        {% endif %}
+                        {% if is_late %}
+                        <span class="st-badge st-badge-late"><i class="fas fa-clock"></i> เลยเวลา</span>
+                        {% endif %}
+                        {% if s_status == 'waiting' %}
+                        <span class="st-badge st-badge-wait">รอออก</span>
+                        {% elif s_status == 'out' %}
+                        <span class="st-badge st-badge-out"><i class="fas fa-circle st-pulse-dot"></i> ใช้งาน</span>
+                        {% else %}
+                        <span class="st-badge st-badge-done"><i class="fas fa-check"></i> กลับแล้ว</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h2 class="st-trip-title">{{ booking.title }}</h2>
+                <p class="st-trip-purpose">{{ booking.purpose }}</p>
+
+                <div class="st-meta-grid">
+                    <div class="st-meta-item">
+                        <span class="st-meta-k">ผู้จอง</span>
+                        <span class="st-meta-v">{{ booking.user.name }}</span>
+                        {% if booking.booker_phone %}
+                        <a href="tel:{{ booking.booker_phone }}" class="st-phone"><i class="fas fa-phone"></i> {{ booking.booker_phone }}</a>
+                        {% endif %}
+                    </div>
+                    <div class="st-meta-item">
+                        <span class="st-meta-k">คนขับ</span>
+                        <span class="st-meta-v">
+                            {% if booking.need_driver %}
+                                {% if booking.driver_name %}
+                                {{ booking.driver_name }}{% if booking.driver_phone %} · {{ booking.driver_phone }}{% endif %}
+                                {% else %}
+                                <em class="text-warning">รอมอบหมายคนขับ</em>
+                                {% endif %}
+                            {% else %}
+                                {{ booking.driver_name or booking.user.name }} <em class="text-muted">(ขับเอง)</em>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="st-meta-item">
+                        <span class="st-meta-k">กำหนดการ</span>
+                        <span class="st-meta-v">{{ booking.start_time.strftime('%H:%M') }} – {{ booking.end_time.strftime('%H:%M') }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="st-actions">
+                <div class="st-action-block">
+                    <span class="st-action-label">รถออก</span>
+                    <span class="st-action-sched">จอง {{ booking.start_time.strftime('%H:%M') }}</span>
+                    <div class="st-action-body" data-action="start">
+                        {% if booking.actual_start_time %}
+                        <div class="st-time-recorded is-out">
+                            <span class="st-time-val">{{ booking.actual_start_time.strftime('%H:%M') }}</span>
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        {% else %}
+                        <button type="button" class="st-btn st-btn-out" data-type="start">
+                            <i class="fas fa-arrow-right-from-bracket"></i> บันทึกออก
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="st-action-block">
+                    <span class="st-action-label">รถเข้า</span>
+                    <span class="st-action-sched">จอง {{ booking.end_time.strftime('%H:%M') }}</span>
+                    <div class="st-action-body" data-action="end">
+                        {% if booking.actual_end_time %}
+                        <div class="st-time-recorded is-in">
+                            <span class="st-time-val">{{ booking.actual_end_time.strftime('%H:%M') }}</span>
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        {% else %}
+                        <button type="button" class="st-btn st-btn-in{% if not booking.actual_start_time %} is-disabled{% endif %}"
+                            data-type="end" {% if not booking.actual_start_time %}disabled title="บันทึกรถออกก่อน"{% endif %}>
+                            <i class="fas fa-arrow-right-to-bracket"></i> บันทึกเข้า
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+        {% else %}
+        <div class="st-empty" id="emptyState">
+            <div class="st-empty-icon"><i class="far fa-calendar-check"></i></div>
+            <h2>ไม่มีรายการวันนี้</h2>
+            <p>ยังไม่มีการจองที่อนุมัติหรือซ่อมบำรุงในวันนี้</p>
+        </div>
+        {% endif %}
+        <div class="st-empty d-none" id="filterEmptyState">
+            <div class="st-empty-icon"><i class="fas fa-filter"></i></div>
+            <h2>ไม่พบรายการ</h2>
+            <p>ลองเปลี่ยนตัวกรองหรือคำค้นหา</p>
+        </div>
+    </div>
+
+    <div class="st-mobile-bar d-md-none">
+        {{ car_btn_back_calendar() }}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+window.SECURITY_TRACKING_CONFIG = {
+    updateUrl: {{ url_for('car_bp.api_update_actual_time')|tojson }},
+    listUrl: {{ url_for('car_bp.api_security_bookings')|tojson }},
+    csrfToken: {{ csrf_token()|tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='js/car-security-tracking.js') }}"></script>
+{% endblock %}

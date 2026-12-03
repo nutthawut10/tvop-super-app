@@ -1,0 +1,502 @@
+{% extends "base.html" %}
+
+
+
+{% block title %}{{ _('page.lms_dash') }}{% endblock %}
+
+
+
+{% block content %}
+
+<div class="lms-hero">
+
+    <div class="lms-hero-content">
+
+        <h1 class="lms-hero-title">แดชบอร์ดของฉัน</h1>
+
+        <p class="lms-hero-subtitle">สรุปหลักสูตรบังคับ กำหนดส่ง และคำแนะนำ</p>
+
+        {% include "lms_user_nav.html" %}
+
+    </div>
+
+</div>
+
+
+
+<div class="lms-page pb-5">
+
+    <div class="lms-dash-toolbar">
+
+        <div class="lms-dash-kpis">
+
+            <div class="lms-dash-kpi">
+
+                <div class="lms-dash-kpi-num primary">{{ completed_count }}</div>
+
+                <div class="lms-dash-kpi-label">หลักสูตรที่จบแล้ว</div>
+
+            </div>
+
+            <div class="lms-dash-kpi">
+
+                <div class="lms-dash-kpi-num secondary">{{ in_progress|length }}</div>
+
+                <div class="lms-dash-kpi-label">กำลังเรียน</div>
+
+            </div>
+
+        </div>
+
+        <a href="{{ url_for('lms_bp.my_courses') }}" class="lms-btn-primary">
+
+            <i class="fas fa-book-reader"></i>หลักสูตรของฉัน
+
+        </a>
+
+    </div>
+
+
+
+    {% if path_enrollments %}
+
+    <div class="lms-section-head mb-2">
+
+        <h2 class="lms-section-title">เส้นทางการเรียน</h2>
+
+        <a href="{{ url_for('lms_bp.learning_paths') }}" class="lms-section-link">ดูทั้งหมด</a>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        {% for pe in path_enrollments %}
+
+        <div class="col-md-6 col-lg-4">
+
+            <div class="lms-dash-path-card">
+
+                <h3 class="lms-text-clamp-2">{{ pe.path.title if pe.path else '—' }}</h3>
+
+                <span class="badge bg-{{ 'success' if pe.status == 'completed' else 'warning' }}">
+
+                    {% if pe.status == 'completed' %}เรียนจบ{% else %}กำลังเรียน{% endif %}
+
+                </span>
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+    {% endif %}
+
+
+
+    <div class="row g-4">
+
+        <div class="col-lg-6">
+
+            <div class="lms-dash-card">
+
+                <div class="lms-dash-card-head">
+
+                    <h2><i class="fas fa-exclamation-circle text-danger"></i>หลักสูตรบังคับ</h2>
+
+                    <small>ที่ยังต้องลงทะเบียนหรือยังไม่เรียนจบ</small>
+
+                </div>
+
+                <div class="lms-dash-card-body">
+
+                    {% if mandatory %}
+
+                    {% for m in mandatory %}
+
+                    <div class="lms-dash-list-item">
+
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+
+                            <div>
+
+                                <a href="{{ url_for('lms_bp.course_detail', course_id=m.course.id) }}">
+
+                                    {{ m.course.title }}
+
+                                </a>
+
+                                <div class="small text-muted mt-1">
+
+                                    {% if not m.enrollment %}
+
+                                        <span class="badge bg-secondary">ยังไม่ได้ลงทะเบียน</span>
+
+                                    {% elif m.enrollment.status == 'completed' %}
+
+                                        <span class="badge bg-success">เรียนจบ</span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-warning text-dark">กำลังเรียน</span>
+
+                                        {% if m.enrollment.due_date %}
+
+                                        · ครบกำหนด {{ m.enrollment.due_date.strftime('%d/%m/%Y') }}
+
+                                        {% endif %}
+
+                                    {% endif %}
+
+                                </div>
+
+                            </div>
+
+                            {% if m.enrollment and m.enrollment.status != 'completed' %}
+
+                            <span class="small text-muted">{{ m.enrollment.progress_percent }}%</span>
+
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+                    {% endfor %}
+
+                    {% else %}
+
+                    <p class="lms-dash-empty">ไม่มีรายการบังคับค้างอยู่ในขณะนี้</p>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <div class="col-lg-6">
+
+            <div class="lms-dash-card mb-4">
+
+                <div class="lms-dash-card-head">
+
+                    <h2><i class="fas fa-fire text-danger"></i>เกินกำหนด</h2>
+
+                </div>
+
+                <div class="lms-dash-card-body">
+
+                    {% if overdue %}
+
+                    {% for e in overdue %}
+
+                    <div class="lms-dash-list-item">
+
+                        <a href="{{ url_for('lms_bp.course_detail', course_id=e.course.id) }}">
+
+                            {{ e.course.title }}
+
+                        </a>
+
+                        <div class="small text-danger mt-1">
+
+                            {% if e.due_date %}เกินกำหนด {{ e.due_date.strftime('%d/%m/%Y') }}{% else %}เลยกำหนดแล้ว{% endif %}
+
+                            · {{ e.progress_percent }}%
+
+                        </div>
+
+                    </div>
+
+                    {% endfor %}
+
+                    {% else %}
+
+                    <p class="lms-dash-empty">ไม่มีหลักสูตรที่เกินกำหนด</p>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+
+
+            <div class="lms-dash-card">
+
+                <div class="lms-dash-card-head">
+
+                    <h2><i class="fas fa-clock text-warning"></i>ใกล้ครบกำหนด (7 วัน)</h2>
+
+                </div>
+
+                <div class="lms-dash-card-body">
+
+                    {% if due_soon %}
+
+                    {% for e in due_soon %}
+
+                    <div class="lms-dash-list-item">
+
+                        <a href="{{ url_for('lms_bp.course_detail', course_id=e.course.id) }}">
+
+                            {{ e.course.title }}
+
+                        </a>
+
+                        <div class="small text-muted mt-1">
+
+                            ครบกำหนด {{ e.due_date.strftime('%d/%m/%Y') }} · {{ e.progress_percent }}%
+
+                        </div>
+
+                    </div>
+
+                    {% endfor %}
+
+                    {% else %}
+
+                    <p class="lms-dash-empty">ไม่มีหลักสูตรที่ใกล้ครบกำหนด</p>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <div class="col-12">
+
+            <div class="lms-dash-card">
+
+                <div class="lms-dash-card-head d-flex justify-content-between align-items-start flex-wrap gap-2">
+
+                    <div>
+
+                        <h2><i class="fas fa-play-circle text-primary"></i>กำลังเรียน</h2>
+
+                        <small>ทุกหลักสูตรที่อยู่ระหว่างทาง</small>
+
+                    </div>
+
+                    <a href="{{ url_for('lms_bp.my_courses') }}" class="lms-section-link">จัดการ</a>
+
+                </div>
+
+                <div class="lms-dash-card-body pt-2">
+
+                    {% if in_progress %}
+
+                    <div class="lms-dash-table-wrap table-responsive">
+
+                        <table class="table table-hover align-middle mb-0">
+
+                            <thead>
+
+                                <tr>
+
+                                    <th>หลักสูตร</th>
+
+                                    <th class="text-center">ความคืบหน้า</th>
+
+                                    <th>ครบกำหนด</th>
+
+                                </tr>
+
+                            </thead>
+
+                            <tbody>
+
+                                {% for e in in_progress %}
+
+                                <tr>
+
+                                    <td>
+
+                                        <a href="{{ url_for('lms_bp.course_detail', course_id=e.course.id) }}">{{ e.course.title }}</a>
+
+                                        {% if e.is_assigned %}<span class="badge bg-info ms-1">มอบหมาย</span>{% endif %}
+
+                                    </td>
+
+                                    <td class="text-center" style="min-width: 140px;">
+
+                                        <div class="progress" style="height: 8px;">
+
+                                            <div class="progress-bar" style="width: {{ e.progress_percent }}%;"></div>
+
+                                        </div>
+
+                                        <small>{{ e.progress_percent }}%</small>
+
+                                    </td>
+
+                                    <td>
+
+                                        {% if e.due_date %}{{ e.due_date.strftime('%d/%m/%Y') }}
+
+                                        {% if e.is_overdue %}<span class="badge bg-danger ms-1">เกินกำหนด</span>{% endif %}
+
+                                        {% else %}—{% endif %}
+
+                                    </td>
+
+                                </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                    {% else %}
+
+                    <p class="lms-dash-empty">ยังไม่มีหลักสูตรที่กำลังเรียน</p>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <div class="col-lg-5">
+
+            <div class="lms-dash-card">
+
+                <div class="lms-dash-card-head">
+
+                    <h2><i class="fas fa-medal text-warning"></i>Badge</h2>
+
+                    <small>ความสำเร็จล่าสุด</small>
+
+                </div>
+
+                <div class="lms-dash-card-body">
+
+                    {% if badges %}
+
+                    <div class="d-flex flex-wrap gap-3">
+
+                        {% for ub in badges %}
+
+                        <div class="lms-dash-badge-item">
+
+                            <div class="lms-dash-badge-icon"
+
+                                style="background: {{ ub.badge.color }}22; color: {{ ub.badge.color }};">
+
+                                <i class="{{ ub.badge.icon }}"></i>
+
+                            </div>
+
+                            <div class="lms-dash-badge-name">{{ ub.badge.name }}</div>
+
+                            {% if ub.earned_at %}
+
+                            <div class="text-muted" style="font-size: .7rem;">{{ ub.earned_at.strftime('%d/%m/%Y') }}</div>
+
+                            {% endif %}
+
+                        </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                    {% else %}
+
+                    <p class="lms-dash-empty">ยังไม่มี Badge — เรียนต่อเพื่อรับรางวัล</p>
+
+                    {% endif %}
+
+                    <hr class="my-3">
+
+                    <a href="{{ url_for('lms_bp.leaderboard') }}" class="lms-btn-outline lms-btn-sm">
+
+                        <i class="fas fa-trophy"></i>กระดานผู้นำ
+
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <div class="col-lg-7">
+
+            <div class="lms-dash-card">
+
+                <div class="lms-dash-card-head d-flex justify-content-between align-items-start flex-wrap gap-2">
+
+                    <div>
+
+                        <h2><i class="fas fa-lightbulb text-info"></i>แนะนำสำหรับคุณ</h2>
+
+                        <small>จากเส้นทางเรียนหรือหลักสูตรใหม่</small>
+
+                    </div>
+
+                    <a href="{{ url_for('lms_bp.catalog') }}" class="lms-section-link">แคตตาล็อก</a>
+
+                </div>
+
+                <div class="lms-dash-card-body pt-2">
+
+                    {% if recommendations %}
+
+                    <div class="row g-3">
+
+                        {% for c in recommendations %}
+
+                        <div class="col-md-6">
+
+                            <div class="lms-dash-rec-card">
+
+                                <h3 class="lms-text-clamp-2">{{ c.title }}</h3>
+
+                                <a href="{{ url_for('lms_bp.course_detail', course_id=c.id) }}" class="lms-btn-primary lms-btn-sm">ดูรายละเอียด</a>
+
+                            </div>
+
+                        </div>
+
+                        {% endfor %}
+
+                    </div>
+
+                    {% else %}
+
+                    <p class="lms-dash-empty">ขณะนี้ไม่มีคำแนะนำเพิ่มเติม</p>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}
+

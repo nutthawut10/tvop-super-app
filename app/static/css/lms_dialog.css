@@ -1,0 +1,138 @@
+/* LMS Alert / Confirm Dialog */
+.lms-dialog-modal .modal-dialog {
+    max-width: 400px;
+}
+
+.lms-dialog-content {
+    border: 1px solid var(--lms-border, #e5e7eb);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.14);
+}
+
+.lms-dialog-body {
+    padding: 28px 24px 12px;
+}
+
+.lms-dialog-icon {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 14px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+}
+
+.lms-dialog-icon.is-info {
+    background: rgba(79, 70, 229, 0.1);
+    color: #4f46e5;
+}
+
+.lms-dialog-icon.is-success {
+    background: rgba(5, 150, 105, 0.1);
+    color: #059669;
+}
+
+.lms-dialog-icon.is-warning {
+    background: rgba(217, 119, 6, 0.1);
+    color: #d97706;
+}
+
+.lms-dialog-icon.is-danger {
+    background: rgba(220, 38, 38, 0.1);
+    color: #dc2626;
+}
+
+.lms-dialog-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--lms-text, #111827);
+    margin: 0 0 8px;
+    letter-spacing: -0.02em;
+}
+
+.lms-dialog-message {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--lms-text-secondary, #4b5563);
+    margin: 0;
+    word-break: break-word;
+}
+
+.lms-dialog-footer {
+    padding: 8px 20px 22px;
+    gap: 10px;
+}
+
+.lms-dialog-btn {
+    min-width: 108px;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.lms-dialog-btn:active {
+    transform: scale(0.98);
+}
+
+.lms-dialog-btn-cancel {
+    background: var(--lms-border-light, #f3f4f6);
+    color: var(--lms-text-secondary, #4b5563);
+    border: 1px solid var(--lms-border, #e5e7eb);
+}
+
+.lms-dialog-btn-cancel:hover {
+    background: var(--lms-border, #e5e7eb);
+    color: var(--lms-text, #111827);
+}
+
+.lms-dialog-btn-ok {
+    background: #4f46e5;
+    color: #fff;
+}
+
+.lms-dialog-btn-ok:hover {
+    background: #4338ca;
+    color: #fff;
+}
+
+.lms-dialog-btn-ok.is-danger {
+    background: #dc2626;
+}
+
+.lms-dialog-btn-ok.is-danger:hover {
+    background: #b91c1c;
+}
+
+.lms-dialog-btn-ok.is-success {
+    background: #059669;
+}
+
+.lms-dialog-btn-ok.is-success:hover {
+    background: #047857;
+}
+
+body.dark-mode .lms-dialog-content {
+    background: #1f2937;
+    border-color: #374151;
+}
+
+body.dark-mode .lms-dialog-title {
+    color: #f3f4f6;
+}
+
+body.dark-mode .lms-dialog-message {
+    color: #d1d5db;
+}
+
+body.dark-mode .lms-dialog-btn-cancel {
+    background: #374151;
+    border-color: #4b5563;
+    color: #e5e7eb;
+}

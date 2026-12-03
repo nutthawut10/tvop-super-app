@@ -1,0 +1,558 @@
+{% extends "base.html" %}
+{% block title %}วิเคราะห์แบบทดสอบ — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+<style>
+/* ══════════════════════════════════════════
+   Quiz Analytics — Modern Dashboard
+   ══════════════════════════════════════════ */
+:root {
+    --qa-primary: #6366f1; --qa-primary-light: rgba(99,102,241,.08);
+    --qa-success: #10b981; --qa-warning: #f59e0b; --qa-danger: #ef4444;
+    --qa-blue: #3b82f6; --qa-text: #0f172a; --qa-muted: #64748b;
+    --qa-border: #e8ecf1; --qa-bg: #f8fafc; --qa-card: #fff;
+}
+body.dark-mode {
+    --qa-text: #e0e0f0; --qa-muted: #8b8fa3; --qa-border: #2a2a4a;
+    --qa-bg: #0f0f23; --qa-card: #16213e;
+}
+
+.qa-page-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:14px; }
+.qa-page-header-left h1 { font-size:1.5rem; font-weight:800; margin:0; color:var(--qa-text); display:flex; align-items:center; gap:10px; }
+.qa-page-header-left h1 > i { width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg,#f59e0b,#d97706); display:flex; align-items:center; justify-content:center; color:#fff; font-size:1rem; }
+.qa-page-header-left p { margin:4px 0 0; font-size:.82rem; color:var(--qa-muted); }
+
+/* ── Searchable Dropdown ── */
+.qa-selector { position:relative; max-width:420px; margin-bottom:24px; }
+.qa-selector-btn {
+    width:100%; padding:11px 16px; border-radius:12px; font-size:.85rem; font-weight:600;
+    color:var(--qa-text); background:var(--qa-card); border:1.5px solid var(--qa-border);
+    cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px;
+    transition:all .2s;
+}
+.qa-selector-btn:hover, .qa-selector-btn.open { border-color:var(--qa-primary); box-shadow:0 0 0 3px rgba(99,102,241,.1); }
+.qa-selector-btn i.chevron { transition:transform .2s; font-size:.7rem; color:var(--qa-muted); }
+.qa-selector-btn.open i.chevron { transform:rotate(180deg); }
+.qa-selector-dropdown {
+    display:none; position:absolute; top:calc(100% + 6px); left:0; right:0;
+    background:var(--qa-card); border:1.5px solid var(--qa-border); border-radius:12px;
+    box-shadow:0 12px 32px rgba(0,0,0,.12); z-index:100; overflow:hidden; max-height:360px;
+}
+.qa-selector-dropdown.show { display:block; }
+.qa-selector-search {
+    width:100%; padding:10px 14px; border:none; border-bottom:1px solid var(--qa-border);
+    font-size:.82rem; background:var(--qa-bg); color:var(--qa-text); outline:none;
+    box-sizing:border-box;
+}
+.qa-selector-list { max-height:280px; overflow-y:auto; }
+.qa-selector-item {
+    padding:10px 16px; font-size:.82rem; cursor:pointer; display:flex; align-items:center; gap:10px;
+    transition:background .15s; color:var(--qa-text);
+}
+.qa-selector-item:hover { background:var(--qa-primary-light); }
+.qa-selector-item.active { background:var(--qa-primary-light); color:var(--qa-primary); font-weight:700; }
+.qa-selector-item i { width:18px; text-align:center; color:var(--qa-muted); font-size:.75rem; }
+.qa-selector-item.active i { color:var(--qa-primary); }
+.qa-selector-divider { padding:6px 16px; font-size:.65rem; font-weight:700; color:var(--qa-muted); text-transform:uppercase; letter-spacing:.5px; background:var(--qa-bg); }
+
+/* ── Overview & Cards ── */
+.qa-overview { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:14px; margin-bottom:24px; }
+.qa-ov-card { background:var(--qa-card); border-radius:14px; padding:18px; border:1px solid var(--qa-border); display:flex; align-items:center; gap:14px; transition:transform .2s,box-shadow .2s; }
+.qa-ov-card:hover { transform:translateY(-2px); box-shadow:0 4px 16px rgba(0,0,0,.06); }
+.qa-ov-icon { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0; }
+.qa-ov-icon.blue { background:rgba(59,130,246,.1); color:#3b82f6; }
+.qa-ov-icon.amber { background:rgba(245,158,11,.1); color:#f59e0b; }
+.qa-ov-icon.green { background:rgba(16,185,129,.1); color:#10b981; }
+.qa-ov-icon.purple { background:rgba(99,102,241,.1); color:#6366f1; }
+.qa-ov-icon.red { background:rgba(239,68,68,.1); color:#ef4444; }
+.qa-ov-val { font-size:1.4rem; font-weight:800; color:var(--qa-text); line-height:1; }
+.qa-ov-lbl { font-size:.68rem; color:var(--qa-muted); margin-top:3px; }
+
+/* ── Sub-tabs ── */
+.qa-sub-tabs { display:flex; gap:4px; margin-bottom:20px; background:var(--qa-bg); padding:4px; border-radius:10px; overflow-x:auto; }
+.qa-sub-tab { padding:8px 16px; border-radius:8px; font-size:.78rem; font-weight:600; cursor:pointer; transition:all .2s; color:var(--qa-muted); border:none; background:transparent; white-space:nowrap; }
+.qa-sub-tab.active { background:var(--qa-card); color:var(--qa-primary); box-shadow:0 1px 4px rgba(0,0,0,.06); }
+.qa-sub-tab:hover:not(.active) { color:var(--qa-text); }
+.qa-sub-content { display:none; }
+.qa-sub-content.active { display:block; }
+
+/* ── Test Panels ── */
+.qa-test-panels { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+.qa-test-panel { background:var(--qa-card); border-radius:14px; border:1px solid var(--qa-border); overflow:hidden; }
+.qa-tp-header { padding:14px 18px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--qa-border); }
+.qa-tp-badge { padding:4px 12px; border-radius:8px; font-size:.66rem; font-weight:700; text-transform:uppercase; letter-spacing:.8px; }
+.qa-tp-badge-pre { background:rgba(59,130,246,.1); color:#3b82f6; }
+.qa-tp-badge-post { background:rgba(245,158,11,.1); color:#d97706; }
+.qa-tp-title { font-size:.92rem; font-weight:700; color:var(--qa-text); }
+.qa-tp-body { padding:16px 18px; }
+
+.qa-mini-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+.qa-ms-item { text-align:center; padding:10px; border-radius:10px; background:var(--qa-bg); }
+.qa-ms-val { font-size:1.15rem; font-weight:800; color:var(--qa-text); }
+.qa-ms-lbl { font-size:.62rem; color:var(--qa-muted); margin-top:2px; }
+
+.qa-dist-row { display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+.qa-dist-label { width:50px; font-size:.68rem; font-weight:600; color:var(--qa-muted); text-align:right; flex-shrink:0; }
+.qa-dist-bar-bg { flex:1; height:18px; border-radius:5px; background:var(--qa-bg); overflow:hidden; position:relative; }
+.qa-dist-bar { height:100%; border-radius:5px; transition:width .6s ease; min-width:2px; }
+.qa-dist-count { position:absolute; right:6px; top:50%; transform:translateY(-50%); font-size:.65rem; font-weight:700; color:var(--qa-text); }
+
+/* ── Card / Table shared ── */
+.qa-card { background:var(--qa-card); border-radius:14px; border:1px solid var(--qa-border); overflow:hidden; margin-bottom:20px; }
+.qa-card-header { padding:14px 18px; border-bottom:1px solid var(--qa-border); display:flex; justify-content:space-between; align-items:center; }
+.qa-card-title { font-size:.86rem; font-weight:700; color:var(--qa-text); display:flex; align-items:center; gap:8px; }
+.qa-card-title i { color:var(--qa-primary); }
+.qa-card-body { padding:16px 18px; }
+
+/* ── Question Difficulty ── */
+.qa-diff-row { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--qa-border); }
+.qa-diff-row:last-child { border-bottom:none; }
+.qa-diff-num { width:26px; height:26px; border-radius:7px; background:var(--qa-primary-light); color:var(--qa-primary); font-weight:800; font-size:.68rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.qa-diff-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--qa-text); font-weight:500; font-size:.78rem; }
+.qa-diff-bar-outer { width:110px; height:7px; border-radius:4px; background:var(--qa-bg); flex-shrink:0; overflow:hidden; }
+.qa-diff-bar-inner { height:100%; border-radius:4px; transition:width .5s ease; }
+.qa-diff-pct { width:38px; text-align:right; font-weight:700; font-size:.75rem; flex-shrink:0; }
+.qa-diff-level { font-size:.58rem; font-weight:700; padding:2px 7px; border-radius:4px; flex-shrink:0; }
+
+/* ── Comparison bars ── */
+.qa-comp-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--qa-border); }
+.qa-comp-row:last-child { border-bottom:none; }
+.qa-comp-name { width:90px; font-weight:600; font-size:.78rem; color:var(--qa-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex-shrink:0; }
+.qa-comp-bars { flex:1; display:flex; flex-direction:column; gap:2px; }
+.qa-comp-bar-row { display:flex; align-items:center; gap:6px; }
+.qa-comp-bar-label { width:30px; font-size:.6rem; font-weight:700; text-align:right; flex-shrink:0; }
+.qa-comp-bar-bg { flex:1; height:10px; border-radius:4px; background:var(--qa-bg); overflow:hidden; }
+.qa-comp-bar { height:100%; border-radius:4px; transition:width .5s ease; }
+.qa-comp-score { width:34px; font-size:.7rem; font-weight:700; flex-shrink:0; }
+.qa-comp-delta { width:52px; text-align:center; font-weight:800; font-size:.75rem; flex-shrink:0; padding:3px 6px; border-radius:6px; }
+
+/* ── Table ── */
+.qa-table-wrap { overflow-x:auto; max-height:440px; overflow-y:auto; }
+.qa-table { width:100%; border-collapse:collapse; font-size:.8rem; }
+.qa-table th { padding:9px 14px; text-align:left; font-weight:700; color:var(--qa-muted); font-size:.66rem; text-transform:uppercase; letter-spacing:.5px; background:var(--qa-bg); position:sticky; top:0; z-index:1; border-bottom:1px solid var(--qa-border); }
+.qa-table td { padding:9px 14px; border-bottom:1px solid var(--qa-border); color:var(--qa-text); }
+.qa-table tr:hover td { background:var(--qa-primary-light); }
+.qa-badge { padding:3px 9px; border-radius:5px; font-size:.64rem; font-weight:700; display:inline-flex; align-items:center; gap:3px; }
+.qa-badge-pass { background:rgba(16,185,129,.1); color:#059669; }
+.qa-badge-fail { background:rgba(239,68,68,.1); color:#dc2626; }
+.qa-badge-pre { background:rgba(59,130,246,.08); color:#3b82f6; }
+.qa-badge-post { background:rgba(245,158,11,.08); color:#d97706; }
+
+/* ── Overall Course Table ── */
+.qa-course-table { width:100%; border-collapse:collapse; font-size:.82rem; }
+.qa-course-table th { padding:10px 14px; text-align:left; font-weight:700; color:var(--qa-muted); font-size:.66rem; text-transform:uppercase; background:var(--qa-bg); position:sticky; top:0; border-bottom:1px solid var(--qa-border); }
+.qa-course-table td { padding:10px 14px; border-bottom:1px solid var(--qa-border); color:var(--qa-text); }
+.qa-course-table tr:hover td { background:var(--qa-primary-light); }
+.qa-course-table .qa-course-link { color:var(--qa-primary); font-weight:600; text-decoration:none; cursor:pointer; }
+.qa-course-table .qa-course-link:hover { text-decoration:underline; }
+
+/* ── Empty State ── */
+.qa-empty { text-align:center; padding:40px 20px; color:var(--qa-muted); }
+.qa-empty i { font-size:2rem; margin-bottom:10px; display:block; opacity:.3; }
+.qa-loading { text-align:center; padding:50px 20px; color:var(--qa-muted); font-size:.88rem; }
+.qa-loading i { font-size:1.8rem; margin-bottom:10px; display:block; }
+
+@media (max-width:768px) {
+    .qa-test-panels { grid-template-columns:1fr; }
+    .qa-overview { grid-template-columns:repeat(2,1fr); }
+    .qa-selector { max-width:100%; }
+    .qa-comp-name { width:60px; }
+}
+@media (max-width:480px) { .qa-overview { grid-template-columns:1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main">
+        <div class="qa-page-header">
+            <div class="qa-page-header-left">
+                <h1><i class="fas fa-chart-bar"></i> วิเคราะห์แบบทดสอบ</h1>
+                <p>เปรียบเทียบผล Pre-Test & Post-Test แยกตามหลักสูตร</p>
+            </div>
+        </div>
+
+        <!-- Searchable Course Dropdown -->
+        <div class="qa-selector" id="courseSelector">
+            <div class="qa-selector-btn" onclick="toggleDropdown()">
+                <span id="selectorLabel"><i class="fas fa-globe" style="margin-right:6px;color:var(--qa-primary);"></i> ภาพรวมทั้งหมด</span>
+                <i class="fas fa-chevron-down chevron"></i>
+            </div>
+            <div class="qa-selector-dropdown" id="selectorDropdown">
+                <input type="text" class="qa-selector-search" id="courseSearch" placeholder="ค้นหาหลักสูตร..." oninput="filterCourses()">
+                <div class="qa-selector-list" id="courseList">
+                    <div class="qa-selector-divider">ภาพรวม</div>
+                    <div class="qa-selector-item active" data-id="overall" data-label="ภาพรวมทั้งหมด">
+                        <i class="fas fa-globe"></i> ภาพรวมทั้งหมด
+                    </div>
+                    <div class="qa-selector-divider">หลักสูตร</div>
+                    {% for c in courses %}
+                    <div class="qa-selector-item course-item" data-id="{{ c.id }}" data-name="{{ c.title|lower }}" data-label="{{ c.title }}">
+                        <i class="fas fa-book-open"></i> {{ c.title }}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Content Container -->
+        <div id="qaContent">
+            <div class="qa-loading" id="qaLoading">
+                <i class="fas fa-spinner fa-spin"></i>
+                กำลังโหลดข้อมูลวิเคราะห์...
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<script>
+const esc = (s) => {
+    const d = document.createElement('div');
+    d.textContent = s ?? '';
+    return d.innerHTML;
+};
+const escAttr = (s) => esc(s).replace(/"/g, '&quot;');
+const QA_OVERALL_URL = "{{ url_for('lms_bp.quiz_analytics_overall_api') }}";
+const QA_COURSE_URL_TEMPLATE = "{{ url_for('lms_bp.quiz_analytics_api', course_id=0) }}";
+function qaCourseUrl(courseId) {
+    return QA_COURSE_URL_TEMPLATE.replace('/0/', '/' + courseId + '/');
+}
+
+document.addEventListener('click', (e) => {
+    const link = e.target.closest('.js-qa-course-link');
+    if (link) { e.preventDefault(); selectCourseById(+link.dataset.id); }
+    const item = e.target.closest('.qa-selector-item[data-id]');
+    if (item && item.closest('#courseList')) {
+        selectOption(item.dataset.id, item.dataset.label || item.textContent.trim(), item);
+    }
+});
+
+// ══════════════════════════════════════════
+// Searchable Dropdown
+// ══════════════════════════════════════════
+function toggleDropdown() {
+    const dd = document.getElementById('selectorDropdown');
+    const btn = document.querySelector('.qa-selector-btn');
+    dd.classList.toggle('show');
+    btn.classList.toggle('open');
+    if (dd.classList.contains('show')) {
+        document.getElementById('courseSearch').focus();
+    }
+}
+function filterCourses() {
+    const q = document.getElementById('courseSearch').value.toLowerCase();
+    document.querySelectorAll('.course-item').forEach(el => {
+        el.style.display = el.dataset.name.includes(q) ? '' : 'none';
+    });
+}
+function selectOption(id, label, el) {
+    document.querySelectorAll('.qa-selector-item').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+    const labelEl = document.getElementById('selectorLabel');
+    labelEl.innerHTML = id === 'overall'
+        ? '<i class="fas fa-globe" style="margin-right:6px;color:var(--qa-primary);"></i> '
+        : '<i class="fas fa-book-open" style="margin-right:6px;color:var(--qa-primary);"></i> ';
+    labelEl.appendChild(document.createTextNode(label));
+    toggleDropdown();
+    if (id === 'overall') loadOverall(); else loadCourse(id);
+}
+// Close dropdown on outside click
+document.addEventListener('click', e => {
+    const sel = document.getElementById('courseSelector');
+    if (!sel.contains(e.target)) {
+        document.getElementById('selectorDropdown').classList.remove('show');
+        document.querySelector('.qa-selector-btn').classList.remove('open');
+    }
+});
+
+// ══════════════════════════════════════════
+// Data Loading
+// ══════════════════════════════════════════
+let cache = {};
+
+function loadOverall() {
+    const c = document.getElementById('qaContent');
+    if (cache['overall']) { renderOverall(cache['overall']); return; }
+    c.innerHTML = '<div class="qa-loading"><i class="fas fa-spinner fa-spin"></i> กำลังโหลดข้อมูลภาพรวม...</div>';
+    fetch(QA_OVERALL_URL)
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(d => { cache['overall'] = d; renderOverall(d); })
+        .catch(e => { c.innerHTML = `<div class="qa-empty"><i class="fas fa-exclamation-triangle"></i><p>โหลดข้อมูลไม่ได้: ${e.message}</p></div>`; });
+}
+
+function loadCourse(courseId) {
+    const c = document.getElementById('qaContent');
+    if (cache[courseId]) { renderCourse(cache[courseId]); return; }
+    c.innerHTML = '<div class="qa-loading"><i class="fas fa-spinner fa-spin"></i> กำลังโหลดข้อมูลวิเคราะห์...</div>';
+    fetch(qaCourseUrl(courseId))
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(d => { cache[courseId] = d; renderCourse(d); })
+        .catch(e => { c.innerHTML = `<div class="qa-empty"><i class="fas fa-exclamation-triangle"></i><p>โหลดข้อมูลไม่ได้: ${e.message}</p></div>`; });
+}
+
+// ══════════════════════════════════════════
+// Render: Overall Dashboard
+// ══════════════════════════════════════════
+function renderOverall(d) {
+    const c = document.getElementById('qaContent');
+    const impColor = d.avg_improvement >= 0 ? '#10b981' : '#ef4444';
+    const impIcon = d.avg_improvement >= 0 ? 'arrow-up' : 'arrow-down';
+    const impSign = d.avg_improvement >= 0 ? '+' : '';
+
+    let h = '';
+    // Cards
+    h += `<div class="qa-overview">
+        <div class="qa-ov-card"><div class="qa-ov-icon purple"><i class="fas fa-book-open"></i></div><div><div class="qa-ov-val">${d.total_courses}</div><div class="qa-ov-lbl">หลักสูตร</div></div></div>
+        <div class="qa-ov-card"><div class="qa-ov-icon blue"><i class="fas fa-clipboard-check"></i></div><div><div class="qa-ov-val">${d.avg_pre}%</div><div class="qa-ov-lbl">เฉลี่ย Pre-Test</div></div></div>
+        <div class="qa-ov-card"><div class="qa-ov-icon amber"><i class="fas fa-flag-checkered"></i></div><div><div class="qa-ov-val">${d.avg_post}%</div><div class="qa-ov-lbl">เฉลี่ย Post-Test</div></div></div>
+        <div class="qa-ov-card"><div class="qa-ov-icon ${d.avg_improvement >= 0 ? 'green' : 'red'}"><i class="fas fa-${impIcon}"></i></div><div><div class="qa-ov-val" style="color:${impColor}">${impSign}${d.avg_improvement}%</div><div class="qa-ov-lbl">พัฒนาการเฉลี่ย</div></div></div>
+        <div class="qa-ov-card"><div class="qa-ov-icon green"><i class="fas fa-check-double"></i></div><div><div class="qa-ov-val">${d.pass_rate}%</div><div class="qa-ov-lbl">อัตราผ่านรวม</div></div></div>
+        <div class="qa-ov-card"><div class="qa-ov-icon purple"><i class="fas fa-pen-alt"></i></div><div><div class="qa-ov-val">${d.total_attempts}</div><div class="qa-ov-lbl">ทำทั้งหมด (${d.total_users} คน)</div></div></div>
+    </div>`;
+
+    // Distribution Pre vs Post side by side
+    h += '<div class="qa-test-panels">';
+    h += renderDistPanel('Pre-Test', 'pre', d.dist_pre);
+    h += renderDistPanel('Post-Test', 'post', d.dist_post);
+    h += '</div>';
+
+    // Per-course summary table
+    h += `<div class="qa-card">
+        <div class="qa-card-header">
+            <div class="qa-card-title"><i class="fas fa-list-alt"></i> สรุปผลรายหลักสูตร</div>
+            <span style="font-size:.7rem;color:var(--qa-muted);background:var(--qa-bg);padding:3px 10px;border-radius:6px;">${d.courses.length} หลักสูตร</span>
+        </div>
+        <div class="qa-table-wrap"><table class="qa-course-table">
+            <thead><tr><th>หลักสูตร</th><th>Pre-Test เฉลี่ย</th><th>Post-Test เฉลี่ย</th><th>พัฒนาการ</th><th>อัตราผ่าน</th><th>จำนวนทำ</th></tr></thead>
+            <tbody>`;
+
+    if (d.courses.length === 0) {
+        h += '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--qa-muted);">ยังไม่มีข้อมูล</td></tr>';
+    } else {
+        d.courses.forEach(cr => {
+            const ic = cr.improvement >= 0 ? '#10b981' : '#ef4444';
+            const is = cr.improvement >= 0 ? '+' : '';
+            const preBg = cr.has_pre ? '' : 'color:var(--qa-muted);';
+            const postBg = cr.has_post ? '' : 'color:var(--qa-muted);';
+            h += `<tr>
+                <td><a class="qa-course-link js-qa-course-link" href="#" data-id="${cr.id}">${esc(cr.title)}</a></td>
+                <td style="${preBg}"><strong>${cr.has_pre ? cr.pre_avg + '%' : '—'}</strong></td>
+                <td style="${postBg}"><strong>${cr.has_post ? cr.post_avg + '%' : '—'}</strong></td>
+                <td><span style="color:${ic};font-weight:700;">${cr.has_pre && cr.has_post ? is + cr.improvement + '%' : '—'}</span></td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <div style="width:50px;height:5px;border-radius:3px;background:var(--qa-bg);overflow:hidden;">
+                            <div style="height:100%;width:${cr.pass_rate}%;background:${cr.pass_rate >= 60 ? '#10b981' : '#f59e0b'};border-radius:3px;"></div>
+                        </div>
+                        <span style="font-weight:700;font-size:.78rem;">${cr.pass_rate}%</span>
+                    </div>
+                </td>
+                <td style="color:var(--qa-muted);">${cr.attempts}</td>
+            </tr>`;
+        });
+    }
+    h += '</tbody></table></div></div>';
+    c.innerHTML = h;
+}
+
+function renderDistPanel(label, type, dist) {
+    const isPre = type === 'pre';
+    const badgeClass = isPre ? 'qa-tp-badge-pre' : 'qa-tp-badge-post';
+    const barColors = ['#ef4444', '#f59e0b', '#eab308', '#3b82f6', '#10b981'];
+    const labels = ['0-20%', '21-40%', '41-60%', '61-80%', '81-100%'];
+    const maxV = Math.max(...dist, 1);
+    const total = dist.reduce((a, b) => a + b, 0);
+
+    let h = `<div class="qa-test-panel">
+        <div class="qa-tp-header">
+            <span class="qa-tp-badge ${badgeClass}">${label}</span>
+            <span class="qa-tp-title">การกระจายคะแนน</span>
+        </div><div class="qa-tp-body">`;
+
+    if (total === 0) {
+        h += '<div class="qa-empty" style="padding:20px;"><i class="fas fa-inbox" style="font-size:1rem;"></i><p style="font-size:.8rem;">ยังไม่มีข้อมูล</p></div>';
+    } else {
+        dist.forEach((val, i) => {
+            h += `<div class="qa-dist-row">
+                <div class="qa-dist-label">${labels[i]}</div>
+                <div class="qa-dist-bar-bg">
+                    <div class="qa-dist-bar" style="width:${(val/maxV)*100}%;background:${barColors[i]};"></div>
+                    ${val > 0 ? `<div class="qa-dist-count">${val} คน</div>` : ''}
+                </div>
+            </div>`;
+        });
+        h += `<div style="text-align:center;margin-top:10px;font-size:.72rem;color:var(--qa-muted);">รวม ${total} ครั้ง</div>`;
+    }
+    h += '</div></div>';
+    return h;
+}
+
+function selectCourseById(id) {
+    const item = document.querySelector(`.qa-selector-item[data-id="${id}"]`);
+    if (item) {
+        const name = item.textContent.trim();
+        document.querySelectorAll('.qa-selector-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+        const labelEl = document.getElementById('selectorLabel');
+        labelEl.innerHTML = '<i class="fas fa-book-open" style="margin-right:6px;color:var(--qa-primary);"></i> ';
+        labelEl.appendChild(document.createTextNode(name));
+        loadCourse(id);
+    }
+}
+
+// ══════════════════════════════════════════
+// Render: Per-Course Dashboard
+// ══════════════════════════════════════════
+function renderCourse(data) {
+    const c = document.getElementById('qaContent');
+    const qs = data.quiz_stats || [];
+    const pre = qs.find(q => q.type === 'pre_test');
+    const post = qs.find(q => q.type === 'post_test');
+    const totalAttempts = data.attempts ? data.attempts.length : 0;
+    const uniqueUsers = new Set((data.attempts || []).map(a => a.user_name)).size;
+    const impColor = data.avg_improvement >= 0 ? '#10b981' : '#ef4444';
+    const impIcon = data.avg_improvement >= 0 ? 'arrow-up' : 'arrow-down';
+    const impSign = data.avg_improvement >= 0 ? '+' : '';
+
+    let h = '';
+
+    // Overview cards
+    h += `<div class="qa-overview">
+        <div class="qa-ov-card"><div class="qa-ov-icon blue"><i class="fas fa-clipboard-check"></i></div><div><div class="qa-ov-val">${data.avg_pre}%</div><div class="qa-ov-lbl">เฉลี่ย Pre-Test</div></div></div>
+        <div class="qa-ov-card"><div class="qa-ov-icon amber"><i class="fas fa-flag-checkered"></i></div><div><div class="qa-ov-val">${data.avg_post}%</div><div class="qa-ov-lbl">เฉลี่ย Post-Test</div></div></div>
+        <div class="qa-ov-card"><div class="qa-ov-icon ${data.avg_improvement >= 0 ? 'green' : 'red'}"><i class="fas fa-${impIcon}"></i></div><div><div class="qa-ov-val" style="color:${impColor};">${impSign}${data.avg_improvement}%</div><div class="qa-ov-lbl">พัฒนาการเฉลี่ย</div></div></div>
+        <div class="qa-ov-card"><div class="qa-ov-icon purple"><i class="fas fa-pen-alt"></i></div><div><div class="qa-ov-val">${totalAttempts}</div><div class="qa-ov-lbl">ทำทั้งหมด (${uniqueUsers} คน)</div></div></div>
+    </div>`;
+
+    // Sub-tabs
+    h += `<div class="qa-sub-tabs">
+        <button class="qa-sub-tab active" onclick="switchTab('overview',this)"><i class="fas fa-chart-pie" style="margin-right:4px;"></i> ภาพรวม</button>
+        <button class="qa-sub-tab" onclick="switchTab('questions',this)"><i class="fas fa-puzzle-piece" style="margin-right:4px;"></i> วิเคราะห์รายข้อ</button>
+        <button class="qa-sub-tab" onclick="switchTab('comparison',this)"><i class="fas fa-exchange-alt" style="margin-right:4px;"></i> เปรียบเทียบ Pre/Post</button>
+        <button class="qa-sub-tab" onclick="switchTab('attempts',this)"><i class="fas fa-user-graduate" style="margin-right:4px;"></i> ผลรายบุคคล</button>
+    </div>`;
+
+    // Tab: Overview
+    h += `<div class="qa-sub-content active" id="tab-overview">`;
+    h += '<div class="qa-test-panels">';
+    h += buildPanel(pre, 'pre'); h += buildPanel(post, 'post');
+    h += '</div></div>';
+
+    // Tab: Questions
+    h += `<div class="qa-sub-content" id="tab-questions">${buildQuestions(pre, post)}</div>`;
+
+    // Tab: Comparison
+    h += `<div class="qa-sub-content" id="tab-comparison">${buildComparison(data)}</div>`;
+
+    // Tab: Attempts
+    h += `<div class="qa-sub-content" id="tab-attempts">${buildAttempts(data)}</div>`;
+
+    c.innerHTML = h;
+}
+
+function switchTab(id, btn) {
+    document.querySelectorAll('.qa-sub-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.qa-sub-content').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    const el = document.getElementById('tab-' + id);
+    if (el) el.classList.add('active');
+}
+
+function buildPanel(quiz, type) {
+    const isPre = type === 'pre';
+    const label = isPre ? 'Pre-Test' : 'Post-Test';
+    const badgeClass = isPre ? 'qa-tp-badge-pre' : 'qa-tp-badge-post';
+    const barColors = ['#ef4444', '#f59e0b', '#eab308', '#3b82f6', '#10b981'];
+    const labels = ['0-20%', '21-40%', '41-60%', '61-80%', '81-100%'];
+
+    if (!quiz || quiz.total_attempts === 0) {
+        return `<div class="qa-test-panel"><div class="qa-tp-header"><span class="qa-tp-badge ${badgeClass}">${label}</span><span class="qa-tp-title">${quiz ? quiz.title : label}</span></div><div class="qa-tp-body"><div class="qa-empty" style="padding:24px;"><i class="fas fa-inbox" style="font-size:1.2rem;"></i><p style="font-size:.8rem;">ยังไม่มีข้อมูลการทำแบบทดสอบ</p></div></div></div>`;
+    }
+
+    const dist = quiz.distribution || [0,0,0,0,0];
+    const maxD = Math.max(...dist, 1);
+
+    let h = `<div class="qa-test-panel"><div class="qa-tp-header"><span class="qa-tp-badge ${badgeClass}">${label}</span><span class="qa-tp-title">${esc(quiz.title)}</span></div><div class="qa-tp-body">
+        <div class="qa-mini-stats">
+            <div class="qa-ms-item"><div class="qa-ms-val">${quiz.avg_score}%</div><div class="qa-ms-lbl">คะแนนเฉลี่ย</div></div>
+            <div class="qa-ms-item"><div class="qa-ms-val" style="color:${quiz.pass_rate >= 50 ? '#10b981' : '#ef4444'}">${quiz.pass_rate}%</div><div class="qa-ms-lbl">อัตราผ่าน</div></div>
+            <div class="qa-ms-item"><div class="qa-ms-val">${quiz.unique_users}</div><div class="qa-ms-lbl">ผู้ทำ (${quiz.total_attempts} ครั้ง)</div></div>
+        </div>
+        <div style="font-size:.68rem;font-weight:700;color:var(--qa-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;"><i class="fas fa-chart-bar" style="margin-right:3px;"></i> การกระจายคะแนน</div>`;
+
+    dist.forEach((val, i) => {
+        h += `<div class="qa-dist-row"><div class="qa-dist-label">${labels[i]}</div><div class="qa-dist-bar-bg"><div class="qa-dist-bar" style="width:${(val/maxD)*100}%;background:${barColors[i]};"></div>${val > 0 ? `<div class="qa-dist-count">${val} คน</div>` : ''}</div></div>`;
+    });
+
+    h += `<div style="display:flex;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--qa-border);font-size:.72rem;">
+        <span style="color:var(--qa-muted);">สูงสุด: <strong style="color:#10b981;">${quiz.highest}%</strong></span>
+        <span style="color:var(--qa-muted);">ต่ำสุด: <strong style="color:#ef4444;">${quiz.lowest}%</strong></span>
+    </div></div></div>`;
+    return h;
+}
+
+function buildQuestions(pre, post) {
+    let h = '';
+    [{quiz:pre,type:'pre',label:'Pre-Test'},{quiz:post,type:'post',label:'Post-Test'}].forEach(({quiz,type,label}) => {
+        const bc = type === 'pre' ? 'qa-tp-badge-pre' : 'qa-tp-badge-post';
+        h += `<div class="qa-card"><div class="qa-card-header"><div class="qa-card-title"><span class="qa-tp-badge ${bc}" style="font-size:.58rem;">${label}</span> ${esc(quiz ? quiz.title : label)} — ความยากง่ายรายข้อ</div></div><div class="qa-card-body">`;
+        if (!quiz || !quiz.questions || quiz.questions.length === 0) {
+            h += '<div class="qa-empty" style="padding:16px;"><i class="fas fa-info-circle" style="font-size:.9rem;"></i><p style="font-size:.8rem;">ยังไม่มีข้อมูล</p></div>';
+        } else {
+            quiz.questions.forEach((q, i) => {
+                const r = q.correct_rate;
+                let col, lbl, bg;
+                if (r >= 80) { col='#10b981'; lbl='ง่าย'; bg='rgba(16,185,129,.1)'; }
+                else if (r >= 60) { col='#3b82f6'; lbl='ปานกลาง'; bg='rgba(59,130,246,.1)'; }
+                else if (r >= 40) { col='#f59e0b'; lbl='ยาก'; bg='rgba(245,158,11,.1)'; }
+                else { col='#ef4444'; lbl='ยากมาก'; bg='rgba(239,68,68,.1)'; }
+                h += `<div class="qa-diff-row"><div class="qa-diff-num">${i+1}</div><div class="qa-diff-text" title="${escAttr(q.text)}">${esc(q.text)}</div><div class="qa-diff-bar-outer"><div class="qa-diff-bar-inner" style="width:${r}%;background:${col};"></div></div><div class="qa-diff-pct" style="color:${col};">${r}%</div><div class="qa-diff-level" style="background:${bg};color:${col};">${lbl}</div></div>`;
+            });
+        }
+        h += '</div></div>';
+    });
+    return h;
+}
+
+function buildComparison(data) {
+    if (!data.comparison || data.comparison.length === 0) {
+        return `<div class="qa-card"><div class="qa-card-body"><div class="qa-empty" style="padding:24px;"><i class="fas fa-exchange-alt" style="font-size:1.3rem;"></i><p>ยังไม่มีผู้เรียนที่ทำทั้ง Pre-Test และ Post-Test</p></div></div></div>`;
+    }
+    let h = `<div class="qa-card"><div class="qa-card-header"><div class="qa-card-title"><i class="fas fa-exchange-alt"></i> เปรียบเทียบคะแนน Pre-Test vs Post-Test</div><span style="font-size:.7rem;color:var(--qa-muted);">${data.comparison.length} คน</span></div><div class="qa-card-body">`;
+    data.comparison.forEach(u => {
+        const ic = u.improvement >= 0 ? '#10b981' : '#ef4444';
+        const ib = u.improvement >= 0 ? 'rgba(16,185,129,.1)' : 'rgba(239,68,68,.1)';
+        const is = u.improvement >= 0 ? '+' : '';
+        h += `<div class="qa-comp-row"><div class="qa-comp-name" title="${escAttr(u.user_name)}">${esc(u.user_name)}</div><div class="qa-comp-bars"><div class="qa-comp-bar-row"><div class="qa-comp-bar-label" style="color:#3b82f6;">Pre</div><div class="qa-comp-bar-bg"><div class="qa-comp-bar" style="width:${u.pre_score}%;background:rgba(59,130,246,.6);"></div></div><div class="qa-comp-score" style="color:#3b82f6;">${u.pre_score}%</div></div><div class="qa-comp-bar-row"><div class="qa-comp-bar-label" style="color:#d97706;">Post</div><div class="qa-comp-bar-bg"><div class="qa-comp-bar" style="width:${u.post_score}%;background:rgba(245,158,11,.6);"></div></div><div class="qa-comp-score" style="color:#d97706;">${u.post_score}%</div></div></div><div class="qa-comp-delta" style="color:${ic};background:${ib};">${is}${u.improvement}%</div></div>`;
+    });
+    h += '</div></div>';
+    return h;
+}
+
+function buildAttempts(data) {
+    const a = data.attempts || [];
+    let h = `<div class="qa-card"><div class="qa-card-header"><div class="qa-card-title"><i class="fas fa-user-graduate"></i> ผลการทำแบบทดสอบทั้งหมด</div><span style="font-size:.7rem;color:var(--qa-muted);background:var(--qa-bg);padding:3px 10px;border-radius:6px;">${a.length} รายการ</span></div>`;
+    if (a.length === 0) {
+        h += '<div class="qa-card-body"><div class="qa-empty" style="padding:16px;"><i class="fas fa-inbox" style="font-size:.9rem;"></i><p style="font-size:.8rem;">ยังไม่มีข้อมูล</p></div></div>';
+    } else {
+        h += '<div class="qa-table-wrap"><table class="qa-table"><thead><tr><th>#</th><th>ผู้เรียน</th><th>แบบทดสอบ</th><th>คะแนน</th><th>เปอร์เซ็น</th><th>ผล</th><th>วันที่</th></tr></thead><tbody>';
+        a.forEach((at, i) => {
+            const tb = at.quiz_type === 'pre_test' ? '<span class="qa-badge qa-badge-pre">Pre</span>' : '<span class="qa-badge qa-badge-post">Post</span>';
+            const pb = at.passed ? '<span class="qa-badge qa-badge-pass"><i class="fas fa-check"></i> ผ่าน</span>' : '<span class="qa-badge qa-badge-fail"><i class="fas fa-times"></i> ไม่ผ่าน</span>';
+            const bc = at.score_percent >= 80 ? '#10b981' : at.score_percent >= 60 ? '#3b82f6' : at.score_percent >= 40 ? '#f59e0b' : '#ef4444';
+            h += `<tr><td style="color:var(--qa-muted);font-size:.72rem;">${i+1}</td><td style="font-weight:600;">${esc(at.user_name)}</td><td>${tb}</td><td><strong>${at.score}/${at.total}</strong></td><td><div style="display:flex;align-items:center;gap:6px;"><div style="flex:1;height:5px;border-radius:3px;background:var(--qa-bg);overflow:hidden;min-width:40px;"><div style="height:100%;width:${at.score_percent}%;background:${bc};border-radius:3px;"></div></div><span style="font-weight:700;font-size:.75rem;color:${bc};">${at.score_percent}%</span></div></td><td>${pb}</td><td style="font-size:.72rem;color:var(--qa-muted);">${esc(at.completed_at)}</td></tr>`;
+        });
+        h += '</tbody></table></div>';
+    }
+    h += '</div>';
+    return h;
+}
+
+// Auto-load overall on page load
+document.addEventListener('DOMContentLoaded', () => { loadOverall(); });
+</script>
+{% endblock %}

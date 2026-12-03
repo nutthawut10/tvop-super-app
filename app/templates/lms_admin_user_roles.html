@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}บทบาท LMS — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-user-shield me-2"></i>บทบาท LMS เสริม</h1>
+                <p class="lms-page-subtitle">กำหนด author / HR viewer / instructor และการไม่เข้ากระดานผู้นำ</p>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}{% endif %}
+        {% endwith %}
+
+        <div class="lms-card lms-animate-in">
+            <div class="lms-card-header">
+                <h2 class="lms-card-title">ผู้ใช้ที่ใช้งานอยู่ (สูงสุด 300 คนตามคำขอจากระบบ)</h2>
+            </div>
+            <div class="lms-card-body p-0">
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th>ผู้ใช้</th>
+                                <th>แผนก</th>
+                                <th>บทบาท LMS ย่อย</th>
+                                <th class="text-center">ไม่แสดงบน leaderboard</th>
+                                <th class="text-center">บันทึก</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for u in users %}
+                            <tr>
+                                <td>
+                                    <strong>{{ u.name }}</strong>
+                                    <div class="small text-muted font-monospace">{{ u.employee_id }}</div>
+                                </td>
+                                <td>{{ u.department }}</td>
+                                <td style="min-width: 220px;">
+                                    <form method="POST" action="{{ url_for('lms_bp.admin_lms_user_roles') }}" id="form-role-{{ u.id }}" class="d-flex flex-column gap-2">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="user_id" value="{{ u.id }}">
+                                        <select name="lms_sub_role" class="form-select form-select-sm lms-form-control">
+                                            <option value="" {% if not u.lms_sub_role %}selected{% endif %}>— ไม่กำหนด —</option>
+                                            <option value="author" {% if u.lms_sub_role == 'author' %}selected{% endif %}>Author — ผู้จัดทำเนื้อหา</option>
+                                            <option value="hr_viewer" {% if u.lms_sub_role == 'hr_viewer' %}selected{% endif %}>HR viewer — ดูรายงาน HR</option>
+                                            <option value="instructor" {% if u.lms_sub_role == 'instructor' %}selected{% endif %}>Instructor — ผู้สอน</option>
+                                        </select>
+                                        <div class="form-check form-switch">
+                                            <input class="form-check-input" type="checkbox" role="switch" name="leaderboard_opt_out"
+                                                id="lo-{{ u.id }}" {% if u.leaderboard_opt_out %}checked{% endif %}>
+                                            <label class="form-check-label small" for="lo-{{ u.id }}">ไม่ร่วมอันดับ</label>
+                                        </div>
+                                    </form>
+                                </td>
+                                <td class="text-center align-middle">
+                                    {% if u.leaderboard_opt_out %}<span class="badge bg-secondary">ซ่อน</span>{% else %}<span class="badge bg-success">แสดง</span>{% endif %}
+                                </td>
+                                <td class="text-center align-middle">
+                                    <button type="submit" form="form-role-{{ u.id }}" class="btn btn-sm btn-primary">
+                                        <i class="fas fa-save"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not users %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-5">ไม่พบผู้ใช้</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="lms-card-body border-top bg-light-subtle">
+                    <p class="small text-muted mb-0">
+                        ผู้มีสิทธิ์ LMS เต็มรูปแบบ (superadmin/admin ที่ได้รับงาน LMS) ยังคงใช้ความสามารถจากบทบาทหลักของระบบโดยอัตโนมัติ
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

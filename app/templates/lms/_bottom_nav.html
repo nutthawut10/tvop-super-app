@@ -1,0 +1,22 @@
+<nav class="app-module-nav app-bottom-tabbar app-module-nav--lms" aria-label="{{ _('tab.lms.menu') }}">
+    <a href="{{ url_for('lms_bp.catalog') }}" class="app-module-nav-item{% if request.endpoint == 'lms_bp.catalog' %} active{% endif %}">
+        <i class="fas fa-book-open"></i><span>{{ _('tab.lms.catalog') }}</span>
+    </a>
+    <a href="{{ url_for('lms_bp.learner_dashboard') }}" class="app-module-nav-item{% if request.endpoint == 'lms_bp.learner_dashboard' %} active{% endif %}">
+        <i class="fas fa-chart-line"></i><span>{{ _('tab.lms.dash') }}</span>
+    </a>
+    <a href="{{ url_for('lms_bp.my_courses') }}" class="app-module-nav-item{% if request.endpoint == 'lms_bp.my_courses' %} active{% endif %}">
+        <i class="fas fa-graduation-cap"></i><span>{{ _('tab.lms.courses') }}</span>
+    </a>
+    <a href="{{ url_for('lms_bp.learning_paths') }}" class="app-module-nav-item{% if request.endpoint == 'lms_bp.learning_paths' %} active{% endif %}">
+        <i class="fas fa-route"></i><span>{{ _('tab.lms.paths') }}</span>
+    </a>
+    <a href="{{ url_for('lms_bp.leaderboard') }}" class="app-module-nav-item{% if request.endpoint == 'lms_bp.leaderboard' %} active{% endif %}">
+        <i class="fas fa-trophy"></i><span>{{ _('tab.lms.rank') }}</span>
+    </a>
+    {% if current_user.is_authenticated and current_user.has_lms_access %}
+    <a href="{{ url_for('lms_bp.admin_dashboard') }}" class="app-module-nav-item app-module-nav-admin">
+        <i class="fas fa-shield-halved"></i><span>{{ _('tab.manage') }}</span>
+    </a>
+    {% endif %}
+</nav>

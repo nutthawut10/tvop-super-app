@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}คลัง Job Description{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set has_filter = q or filter_line or filter_unit or filter_dept or filter_jl or filter_track or filter_status %}
+<div class="sk-app sk-admin">
+    {% include 'skill/_admin_nav.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>JD Index</p>
+            <h1>คลังใบกำหนดหน้าที่งาน</h1>
+            <p>{{ total }} ตำแหน่งในมุมมองนี้ · จัดกลุ่มตามหน่วยงาน · เพิ่ม แก้ไข ลบได้ หรือนำเข้าจาก Excel</p>
+        </div>
+        <div class="sk-hero-actions">
+            <a class="sk-btn" href="{{ url_for('skill_bp.admin_jd_new') }}"><i class="fas fa-plus"></i> เพิ่ม JD</a>
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_import', **qs) }}"><i class="fas fa-file-import"></i> นำเข้า Excel</a>
+        </div>
+    </section>
+
+    <form class="sk-toolbar sk-jd-filters" method="get" id="skJdFilter">
+        {% include 'skill/_qs_hidden.html' %}
+        <input class="sk-input sk-jd-q" name="q" value="{{ q }}" placeholder="ค้นหา JD ID / ตำแหน่ง / แผนก / ชื่อพนักงาน" autocomplete="off">
+        <select class="sk-select" name="dept" data-autosubmit>
+            <option value="">ทุกหน่วยงาน</option>
+            {% for name in departments %}<option value="{{ name }}" {{ 'selected' if filter_dept==name else '' }}>{{ name }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="jl" data-autosubmit>
+            <option value="">ทุก JL</option>
+            {% for j in jls %}<option value="{{ j }}" {{ 'selected' if filter_jl==j else '' }}>{{ j }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="track" data-autosubmit>
+            <option value="">ทุก Track</option>
+            {% for t in tracks %}<option value="{{ t }}" {{ 'selected' if filter_track==t else '' }}>{{ t }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="status" data-autosubmit>
+            <option value="">ทุกสถานะ</option>
+            {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if filter_status==s else '' }}>{{ s }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="line" data-autosubmit>
+            <option value="">Line</option>
+            {% for c in lines %}<option value="{{ c }}" {{ 'selected' if filter_line==c else '' }}>{{ c }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="unit" data-autosubmit>
+            <option value="">Unit</option>
+            {% for c in units %}<option value="{{ c }}" {{ 'selected' if filter_unit==c else '' }}>{{ c }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="sort" data-autosubmit>
+            <option value="code" {{ 'selected' if sort=='code' else '' }}>เรียงตามรหัส</option>
+            <option value="position" {{ 'selected' if sort=='position' else '' }}>เรียงตามตำแหน่ง</option>
+            <option value="jl" {{ 'selected' if sort=='jl' else '' }}>เรียงตาม JL</option>
+            <option value="track" {{ 'selected' if sort=='track' else '' }}>เรียงตาม Track</option>
+            <option value="status" {{ 'selected' if sort=='status' else '' }}>เรียงตามสถานะ</option>
+            <option value="dept" {{ 'selected' if sort=='dept' else '' }}>เรียงตามหน่วยงาน</option>
+        </select>
+        <select class="sk-select" name="dir" data-autosubmit>
+            <option value="asc" {{ 'selected' if direction=='asc' else '' }}>A → Z</option>
+            <option value="desc" {{ 'selected' if direction=='desc' else '' }}>Z → A</option>
+        </select>
+        <button class="sk-btn-lite" type="submit"><i class="fas fa-magnifying-glass"></i> ค้นหา</button>
+        {% if has_filter %}
+        <a class="sk-btn-lite" href="{{ jd_link(q='', line='', unit='', dept='', jl='', track='', status='') }}">ล้างตัวกรอง</a>
+        {% endif %}
+    </form>
+
+    <div class="sk-jd-lib">
+        <aside class="sk-jd-rail" aria-label="หน่วยงาน">
+            <div class="sk-jd-rail-head">หน่วยงาน</div>
+            <a class="sk-jd-cat {{ 'is-on' if not filter_dept }}" href="{{ jd_link(dept='') }}">
+                <strong>ทั้งหมด</strong><span class="cnt">{{ pool_total }}</span>
+            </a>
+            {% for name, n in dept_counts %}
+            <a class="sk-jd-cat {{ 'is-on' if filter_dept==name }}" href="{{ jd_link(dept=name) }}" title="{{ name }}">
+                <strong>{{ name }}</strong><span class="cnt">{{ n }}</span>
+            </a>
+            {% endfor %}
+        </aside>
+
+        <div class="sk-jd-main">
+            <div class="sk-jd-live">
+                <i class="fas fa-filter" aria-hidden="true"></i>
+                <input id="skJdLive" type="search" placeholder="กรองในผลลัพธ์นี้ทันที — รหัส ตำแหน่ง JL Track…" aria-label="กรองรายการ JD ในหน้านี้" autocomplete="off">
+                <span class="sk-tiny" id="skJdLiveHint">{{ total }} รายการ</span>
+            </div>
+
+            {# ลิงก์เรียงคำนวณครั้งเดียว ไม่ใช่ทุกกลุ่ม (เดิม url_for ×5 ต่อกลุ่ม) #}
+            {% set sort_cols = [('code', 'JD ID'), ('position', 'ตำแหน่ง'), ('jl', 'JL'), ('track', 'Track'), ('status', 'สถานะ')] %}
+            {% set ns = namespace(head=[]) %}
+            {% for key, label in sort_cols %}
+                {% set _ = ns.head.append((key, label, jd_link(sort=key, dir='desc' if sort==key and direction=='asc' else 'asc'))) %}
+            {% endfor %}
+            {% for name, rows in groups %}
+            <section class="sk-jd-group sk-card" data-group>
+                <header class="sk-jd-group-head">
+                    <h2>{{ name }}</h2>
+                    <span class="sk-jd-group-n" data-group-count>{{ rows|length }}</span>
+                </header>
+                <div class="sk-table-wrap">
+                    <table class="sk-table">
+                        <thead>
+                            <tr>
+                                {% for key, label, href in ns.head %}
+                                <th scope="col"><a class="sk-sort {{ 'is-on' if sort==key }}" href="{{ href }}">{{ label }}{% if sort==key %} {{ '↓' if direction=='desc' else '↑' }}{% endif %}</a></th>
+                                {% endfor %}
+                                <th scope="col">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for j in rows %}
+                        {% set view_url = jd_urls.view[0] ~ j.id ~ jd_urls.view[1] %}
+                        <tr data-jd-row data-hay="{{ (j.jd_code ~ ' ' ~ (j.position or '') ~ ' ' ~ (j.jl_uc or '') ~ ' ' ~ (j.track or '') ~ ' ' ~ (j.approval_status or '') ~ ' ' ~ (j.structure_status or '') ~ ' ' ~ name)|e }}">
+                            <td><a href="{{ view_url }}">{{ j.jd_code }}</a></td>
+                            <td>
+                                {{ j.position }}
+                                {% set r_list = recruit_req_map.get(j.jd_code, []) if recruit_req_map is defined else [] %}
+                                {% if r_list %}
+                                <a href="{{ url_for('recruit_bp.pipeline', req=r_list[0].id) }}" class="sk-badge" style="margin-left:6px;background:#dcfce7;color:#166534;text-decoration:none;font-size:0.72rem" title="กำลังเปิดรับสมัครใน Smart Recruit ({{ r_list[0].req_no }})">
+                                    <i class="fas fa-user-check"></i> เปิดรับสมัคร ({{ r_list|length }})
+                                </a>
+                                {% endif %}
+                            </td>
+                            <td>{{ j.jl_uc or '—' }}</td>
+                            <td>{{ j.track or '—' }}</td>
+                            <td>{{ j.approval_status or j.structure_status or '—' }}</td>
+                            <td class="sk-jd-actions">
+                                <div class="sk-act" role="group" aria-label="จัดการ {{ j.jd_code }}">
+                                    <a class="sk-act-btn" href="{{ view_url }}" title="ดู" aria-label="ดู"><i class="fas fa-eye" aria-hidden="true"></i></a>
+                                    <a class="sk-act-btn" href="{{ url_for('recruit_bp.requisition_form', jd_code=j.jd_code) }}" title="เปิดรับสมัครตำแหน่งนี้ใน Smart Recruit" aria-label="เปิดรับสมัคร {{ j.jd_code }}"><i class="fas fa-user-plus" aria-hidden="true"></i></a>
+                                    <a class="sk-act-btn" href="{{ jd_urls.edit[0] ~ j.id ~ jd_urls.edit[1] }}" title="แก้ไข" aria-label="แก้ไข"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                                    <a class="sk-act-btn" href="{{ jd_urls.excel[0] ~ j.id ~ jd_urls.excel[1] }}" title="Excel" aria-label="ส่งออก Excel"><i class="fas fa-file-excel" aria-hidden="true"></i></a>
+                                    <a class="sk-act-btn" href="{{ jd_urls.pdf[0] ~ j.id ~ jd_urls.pdf[1] }}" title="PDF" aria-label="ส่งออก PDF"><i class="fas fa-file-pdf" aria-hidden="true"></i></a>
+                                    <button class="sk-act-btn is-danger" type="button" title="ลบ" aria-label="ลบ {{ j.jd_code }}"
+                                            data-jd-delete="{{ jd_urls.delete[0] ~ j.id ~ jd_urls.delete[1] }}" data-jd-code="{{ j.jd_code }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            {% else %}
+            <div class="sk-card">
+                <p class="sk-sub" style="margin:0">ไม่พบ JD ตามตัวกรองนี้ — ลองล้างตัวกรองหรือค้นหาด้วยคำอื่น</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {# ฟอร์มลบใบเดียวทั้งหน้า — ไม่ต้องฝัง csrf + form ซ้ำทุกแถว (200+ แถว) #}
+    <form id="skJdDeleteForm" method="post" hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+</div>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var form = document.getElementById('skJdFilter');
+    if (form) {
+        form.querySelectorAll('[data-autosubmit]').forEach(function (el) {
+            el.addEventListener('change', function () { form.submit(); });
+        });
+    }
+    var del = document.getElementById('skJdDeleteForm');
+    if (del) {
+        document.addEventListener('click', function (ev) {
+            var btn = ev.target.closest('[data-jd-delete]');
+            if (!btn) return;
+            var code = btn.getAttribute('data-jd-code') || '';
+            if (!window.confirm('ลบ ' + code + ' ? ลบได้เมื่อไม่มีพนักงานผูก JD นี้')) return;
+            del.action = btn.getAttribute('data-jd-delete');
+            del.submit();
+        });
+    }
+    var live = document.getElementById('skJdLive');
+    var hint = document.getElementById('skJdLiveHint');
+    if (!live) return;
+    var timer = null;
+    function applyLive() {
+        var q = (live.value || '').trim().toLowerCase();
+        var shown = 0;
+        document.querySelectorAll('[data-group]').forEach(function (group) {
+            var n = 0;
+            group.querySelectorAll('[data-jd-row]').forEach(function (row) {
+                var ok = !q || (row.getAttribute('data-hay') || '').toLowerCase().indexOf(q) >= 0;
+                row.hidden = !ok;
+                if (ok) n += 1;
+            });
+            group.hidden = n === 0;
+            var badge = group.querySelector('[data-group-count]');
+            if (badge) badge.textContent = n;
+            shown += n;
+        });
+        if (hint) hint.textContent = shown + ' รายการ';
+    }
+    live.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(applyLive, 80);
+    });
+})();
+</script>
+{% endblock %}

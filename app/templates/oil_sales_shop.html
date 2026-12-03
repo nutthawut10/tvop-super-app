@@ -1,0 +1,2209 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('page.os_shop') }}{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="os-app">
+    <!-- Header -->
+    <div class="os-header">
+        <div class="os-header-left">
+            <a href="{{ url_for('main.index') }}" class="os-back"><i class="fas fa-arrow-left"></i></a>
+            <div>
+                <p class="os-label">{{ _('os.welfare') }}</p>
+                <h1 class="os-title">{{ _('page.os_shop') }}</h1>
+                {% if period %}
+                <p class="os-period-info"><i class="fas fa-calendar-alt"></i> {{ _('os.round', title=period.title) }}</p>
+                {% else %}
+                <p class="os-period-info os-period-closed"><i class="fas fa-pause-circle"></i> {{ _('os.no_round') }}</p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="os-header-right">
+            <div class="os-user-badge">
+                <i class="fas fa-user-circle"></i>
+                <span>{{ current_user.name }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="os-tabs">
+        <button class="os-tab active" data-tab="shop" id="tabShop">
+            <i class="fas fa-store"></i> {{ _('os.tab_shop') }}
+        </button>
+        <button class="os-tab" data-tab="orders" id="tabOrders">
+            <i class="fas fa-receipt"></i> {{ _('os.tab_orders') }}
+            <span class="os-tab-badge" id="orderBadge" style="display:none">0</span>
+        </button>
+    </div>
+
+    <!-- ═══════ SHOP TAB ═══════ -->
+    <div class="os-panel" id="panelShop">
+        {% if not period %}
+        <div class="os-empty-state">
+            <div class="os-empty-icon"><i class="fas fa-store-slash"></i></div>
+            <h3>{{ _('os.no_round') }}</h3>
+            <p>{{ _('os.wait') }}</p>
+        </div>
+        {% elif not products and not packages and not (box_mode_enabled and box_products) %}
+        <div class="os-empty-state">
+            <div class="os-empty-icon"><i class="fas fa-box-open"></i></div>
+            <h3>ยังไม่มีสินค้า</h3>
+            <p>ผู้ดูแลระบบยังไม่ได้เพิ่มสินค้า</p>
+        </div>
+        {% else %}
+
+        <!-- QR Code Section -->
+        {% if period and period.qr_image_path %}
+        <div class="os-qr-section">
+            <div class="os-qr-card">
+                <div class="os-qr-info">
+                    <h3><i class="fas fa-qrcode"></i> สแกนจ่ายเงิน</h3>
+                    <p>สแกน QR Code เพื่อชำระเงินหลังสั่งซื้อ<br>จากนั้นอัพโหลดสลิปที่หน้า "คำสั่งซื้อของฉัน"</p>
+                </div>
+                <div class="os-qr-img" onclick="showQRModal()">
+                    <img loading="lazy" decoding="async" src="{{ url_for('static', filename=period.qr_image_path) }}" alt="QR Payment">
+                    <span class="os-qr-zoom"><i class="fas fa-search-plus"></i></span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Quota Full Warning -->
+        {% if bottles_remaining <= 0 %}
+        <div class="os-quota-full-banner">
+            <div class="os-quota-full-icon"><i class="fas fa-exclamation-circle"></i></div>
+            <div>
+                <strong>โควต้าเต็มแล้ว!</strong>
+                <p>คุณใช้สิทธิ์ครบ {{ bottle_limit }} ขวด/เดือนแล้ว ไม่สามารถสั่งซื้อขวดเพิ่มได้ในเดือนนี้</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if sales_mode == 'package' or sales_mode == 'both' %}
+        <!-- ═══ Package Mode ═══ -->
+        <div class="os-pkg-section-title">
+            <i class="fas fa-gift"></i> เลือกแพ็กเกจน้ำมัน <span class="os-pkg-size-badge"><i class="fas fa-ruler-vertical"></i> ขนาด 1 ลิตร · 6 ขวด</span>
+        </div>
+        <div class="os-pkg-grid">
+            {% for pkg in packages %}
+            <div class="os-pkg-card {% if bottles_remaining <= 0 %}os-pkg-locked{% endif %}" data-pkg-id="{{ pkg.id }}" {% if bottles_remaining > 0 %}onclick="selectPackage(this)"{% endif %}>
+                <div class="os-pkg-radio"><div class="os-pkg-radio-dot"></div></div>
+                <div class="os-pkg-num">{{ loop.index }}</div>
+                <div class="os-pkg-body">
+                    <div class="os-pkg-name">{{ pkg.name }}</div>
+                    {% if pkg.description %}
+                    <div class="os-pkg-desc">{{ pkg.description }}</div>
+                    {% endif %}
+                </div>
+                <div class="os-pkg-price">฿{{ "%.0f"|format(pkg.price) }}<span>.-</span></div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Order Button (fixed bottom) — now removed, unified bar below -->
+
+        {% endif %}
+
+        <!-- ═══ Box Order Section (สั่งซื้อน้ำมันหีบ) ═══ -->
+        {% if box_mode_enabled and box_products %}
+        <div class="os-box-section">
+            <div class="os-pkg-section-title os-box-title">
+                <i class="fas fa-box"></i> สั่งซื้อน้ำมันหีบ <span class="os-pkg-size-badge os-box-badge"><i class="fas fa-lock"></i> ล็อกชนิด+ขนาด</span>
+            </div>
+            {% if boxes_remaining <= 0 %}
+            <div class="os-quota-full-banner">
+                <div class="os-quota-full-icon"><i class="fas fa-exclamation-circle"></i></div>
+                <div>
+                    <strong>โควต้าหีบเต็มแล้ว!</strong>
+                    <p>คุณใช้สิทธิ์ครบ {{ box_limit }} หีบ/เดือนแล้ว ไม่สามารถสั่งซื้อเพิ่มได้ในเดือนนี้</p>
+                </div>
+            </div>
+            {% else %}
+            <div class="os-box-quota-info">
+                <i class="fas fa-info-circle"></i> เหลือโควต้าอีก <strong>{{ boxes_remaining }}/{{ box_limit }}</strong> หีบ ในเดือนนี้
+            </div>
+            {% endif %}
+            <div class="os-pkg-grid">
+                {% for bp in box_products %}
+                <div class="os-pkg-card os-box-card {% if boxes_remaining <= 0 %}os-pkg-locked{% endif %}" data-bpid="{{ bp.id }}" data-price="{{ bp.price_per_box }}">
+                    <div class="os-pkg-num os-box-num">{{ loop.index }}</div>
+                    <div class="os-pkg-body">
+                        <div class="os-pkg-name">{{ bp.name }}</div>
+                        <div class="os-pkg-desc">{{ bp.unit }}ละ {{ "%.2f"|format(bp.price_per_box) }} บาท</div>
+                    </div>
+                    <div class="os-box-card-right">
+                        <div class="os-box-qty-wrap">
+                            <button class="os-box-qty-btn" onclick="event.stopPropagation();changeBoxQty(this, -1)"><i class="fas fa-minus"></i></button>
+                            <input type="number" class="os-box-qty-input" value="0" min="0" max="99" readonly>
+                            <button class="os-box-qty-btn os-box-qty-plus" onclick="event.stopPropagation();changeBoxQty(this, 1)"><i class="fas fa-plus"></i></button>
+                        </div>
+                        <div class="os-box-card-subtotal">
+                            <span class="os-box-card-subtotal-val">฿<span class="box-subtotal-val">0</span></span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ═══ Unified Order Bar (Package + Box combined) ═══ -->
+        <div class="os-order-bar" id="unifiedOrderBar" style="display:none">
+            <div class="os-order-bar-info">
+                <div id="unifiedOrderSummary" style="display:flex;flex-direction:column;gap:2px;">
+                    <span class="os-order-bar-pkg" id="orderSummaryText"></span>
+                </div>
+                <span class="os-order-bar-price">฿<span id="unifiedTotalPrice">0</span>.-</span>
+            </div>
+            <button class="os-btn-order" id="btnUnifiedOrder" onclick="placeUnifiedOrder()">
+                <i class="fas fa-paper-plane"></i> สั่งซื้อ
+            </button>
+        </div>
+
+        {% if sales_mode == 'both' %}
+        <div style="margin:24px 0;border-top:2px dashed #e2e8f0;position:relative">
+            <span style="position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:#f8fafc;padding:0 16px;font-size:.75rem;color:#94a3b8;font-weight:600">หรือ เลือกซื้อแบบรายตัว</span>
+        </div>
+        {% endif %}
+
+        {% if sales_mode == 'product' or sales_mode == 'both' %}
+        <!-- ═══ Product Mode (Original) ═══ -->
+        <div class="os-products">
+            {% for p in products %}
+            {% set _dv = p.variants|selectattr('is_default')|first if p.variants|length > 0 else none %}
+            <div class="os-pcard {% if not p.is_selling %}os-pcard-paused{% endif %}" data-product-id="{{ p.id }}" data-price-bottle="{{ _dv.price_per_bottle if _dv else p.price_per_bottle }}" data-price-box="{{ _dv.price_per_box if _dv else p.price_per_box }}" data-bottles-per-box="{{ p.bottles_per_box }}" data-bottle-ok="{{ 'true' if p.bottle_enabled else 'false' }}" data-box-ok="{{ 'true' if p.box_enabled else 'false' }}" data-auto-lock="{{ 'true' if p.auto_lock_qty else 'false' }}" data-selling="{{ 'true' if p.is_selling else 'false' }}">
+                {% if not p.is_selling %}
+                <div class="os-paused-overlay">
+                    <i class="fas fa-ban"></i>
+                    <span>หยุดขายชั่วคราว</span>
+                </div>
+                {% endif %}
+                <div class="os-pcard-img">
+                    {% if p.image_url %}
+                    <img loading="lazy" decoding="async" src="{{ url_for('static', filename=p.image_url) }}" alt="{{ p.name }}">
+                    {% else %}
+                    <div class="os-pcard-placeholder">
+                        <svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="18" y="20" width="28" height="36" rx="4" fill="#dbeafe" stroke="#3b82f6" stroke-width="2"/>
+                            <rect x="22" y="14" width="20" height="8" rx="2" fill="#93c5fd" stroke="#3b82f6" stroke-width="1.5"/>
+                            <rect x="28" y="8" width="8" height="8" rx="2" fill="#60a5fa" stroke="#3b82f6" stroke-width="1.5"/>
+                            <circle cx="32" cy="38" r="8" fill="#fbbf24" opacity=".6"/>
+                            <text x="32" y="50" text-anchor="middle" font-size="6" fill="#3b82f6" font-weight="600">OIL</text>
+                        </svg>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="os-pcard-body">
+                    <h3 class="os-pcard-name">{{ p.name }}{% if p.bottle_size %} <span class="os-size-badge"><i class="fas fa-ruler-vertical"></i> {{ p.bottle_size }}</span>{% endif %}</h3>
+                    {% if p.description %}
+                    <p class="os-pcard-desc">{{ p.description }}</p>
+                    {% endif %}
+
+                    <div class="os-size-tabs">
+                        {% if p.bottle_enabled %}
+                        <button class="os-size-tab active" data-mode="bottle" onclick="switchSizeTab(this)">
+                            <i class="fas fa-wine-bottle"></i> ขวด
+                        </button>
+                        {% endif %}
+                        {% if p.box_enabled %}
+                        <button class="os-size-tab {% if not p.bottle_enabled %}active{% endif %}" data-mode="box" onclick="switchSizeTab(this)">
+                            <i class="fas fa-box"></i> หีบ
+                        </button>
+                        {% endif %}
+                    </div>
+
+                    {% if p.variants|length > 0 %}
+                    <div class="os-variant-selector">
+                        <select class="os-variant-select" onchange="switchVariant(this)" {% if p.locked_variant_id %}disabled title="ขนาดถูกกำหนดโดยผู้ดูแลระบบ"{% endif %}>
+                            {% for v in p.variants %}
+                            <option value="{{ v.id }}" data-ppb="{{ v.price_per_bottle }}" data-ppx="{{ v.price_per_box }}" data-size="{{ v.size_label }}" {{ 'selected' if (p.locked_variant_id and p.locked_variant_id == v.id) or (not p.locked_variant_id and v.is_default) }}>{{ v.size_label }} — ฿{{ "%.0f"|format(v.price_per_bottle if p.bottle_enabled else v.price_per_box) }}/{{ 'ขวด' if p.bottle_enabled else 'หีบ' }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if p.locked_variant_id %}<div style="font-size:.6rem;color:#8b5cf6;margin-top:2px;"><i class="fas fa-lock"></i> ขนาดถูกล็อกโดยผู้ดูแลระบบ</div>{% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="os-pcard-price-area">
+                        {% set def_var = p.variants|selectattr('is_default')|first if p.variants|length > 0 else none %}
+                        {% set show_bottle_price = def_var.price_per_bottle if def_var else p.price_per_bottle %}
+                        {% set show_box_price = def_var.price_per_box if def_var else p.price_per_box %}
+                        {% if p.bottle_enabled %}
+                        <div class="os-price-display" data-for="bottle">
+                            <span class="os-price-big">฿{{ "%.0f"|format(show_bottle_price) }}</span>
+                            <span class="os-price-unit">/ขวด</span>
+                            <span class="os-quota-info"><i class="fas fa-info-circle"></i> เหลือ {{ bottles_remaining }}/{{ bottle_limit }} ขวด</span>
+                        </div>
+                        {% endif %}
+                        {% if p.box_enabled %}
+                        <div class="os-price-display {% if p.bottle_enabled %}hidden{% endif %}" data-for="box">
+                            <span class="os-price-big">฿{{ "%.0f"|format(show_box_price) }}</span>
+                            <span class="os-price-unit">/หีบ <small>({{ p.bottles_per_box }} ขวด)</small></span>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="os-pcard-qty">
+                        <button class="os-qty-btn" onclick="changeQty2(this, -1)"><i class="fas fa-minus"></i></button>
+                        <input type="number" class="os-qty-input os-qty-main" value="0" min="0" readonly>
+                        <button class="os-qty-btn os-qty-plus" onclick="changeQty2(this, 1)"><i class="fas fa-plus"></i></button>
+                    </div>
+                    <div class="os-qty-locked-hint" style="display:none">
+                        <i class="fas fa-lock"></i> จำนวนถูกกำหนดไว้ตามโควต้า
+                    </div>
+
+                    <input type="hidden" class="qty-bottles" value="0">
+                    <input type="hidden" class="qty-boxes" value="0">
+                    <input type="hidden" class="selected-variant-id" value="{{ (p.variants|selectattr('is_default')|first).id if p.variants|selectattr('is_default')|first else '' }}">
+
+                    <div class="os-pcard-subtotal">
+                        <span>ยอดรวม</span>
+                        <span class="os-pcard-subtotal-val">฿<span class="subtotal-value">0</span></span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Cart Summary (sticky bottom) -->
+        <div class="os-cart-bar" id="cartBar" style="display:none">
+            <div class="os-cart-info">
+                <span class="os-cart-count"><i class="fas fa-shopping-cart"></i> <span id="cartCount">0</span> รายการ</span>
+                <span class="os-cart-total">รวม ฿<span id="cartTotal">0</span></span>
+            </div>
+            <button class="os-btn-order" id="btnPlaceOrderOld" onclick="placeOrderProduct()">
+                <i class="fas fa-paper-plane"></i> สั่งซื้อ
+            </button>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+
+    <!-- ═══════ ORDERS TAB ═══════ -->
+    <div class="os-panel" id="panelOrders" style="display:none">
+        <div class="os-orders-list" id="ordersList">
+            <!-- Populated by JS -->
+        </div>
+    </div>
+</div>
+
+<!-- Order Success Modal -->
+<div class="os-modal-overlay" id="successModal" style="display:none">
+    <div class="os-modal">
+        <div class="os-modal-icon success"><i class="fas fa-check-circle"></i></div>
+        <h3>สั่งซื้อสำเร็จ!</h3>
+        <p id="successMsg"></p>
+        <div class="os-modal-actions">
+            <button class="os-btn-secondary" onclick="closeModal()">ปิด</button>
+            <button class="os-btn-primary" onclick="showOrders()">ดูคำสั่งซื้อ</button>
+        </div>
+    </div>
+</div>
+
+<!-- QR Zoom Modal -->
+{% if period and period.qr_image_path %}
+<div class="os-modal-overlay" id="qrModal" style="display:none" onclick="this.style.display='none'">
+    <div class="os-modal os-modal-qr" onclick="event.stopPropagation()">
+        <div class="os-qr-modal-header">
+            <h3><i class="fas fa-qrcode"></i> QR Code ชำระเงิน</h3>
+            <button class="os-modal-close-btn" onclick="document.getElementById('qrModal').style.display='none'"><i class="fas fa-times"></i></button>
+        </div>
+        <img loading="lazy" decoding="async" src="{{ url_for('static', filename=period.qr_image_path) }}" alt="QR Payment" class="os-qr-full">
+        <p class="os-qr-modal-note">สแกน QR Code แล้วอัพโหลดสลิปที่หน้า "คำสั่งซื้อของฉัน"</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Slip Preview Modal -->
+<div class="os-modal-overlay" id="slipModal" style="display:none" onclick="this.style.display='none'">
+    <div class="os-modal os-modal-qr" onclick="event.stopPropagation()">
+        <div class="os-qr-modal-header">
+            <h3><i class="fas fa-receipt"></i> สลิปการชำระเงิน</h3>
+            <button class="os-modal-close-btn" onclick="document.getElementById('slipModal').style.display='none'"><i class="fas fa-times"></i></button>
+        </div>
+        <img loading="lazy" decoding="async" id="slipPreviewImg" src="" alt="Slip" class="os-qr-full">
+    </div>
+</div>
+
+<!-- Cancel Order Modal -->
+<div class="os-modal-overlay" id="cancelModal" style="display:none">
+    <div class="os-modal os-modal-cancel">
+        <div class="os-modal-icon os-modal-icon-warn"><i class="fas fa-exclamation-triangle"></i></div>
+        <h3>ยกเลิกคำสั่งซื้อ?</h3>
+        <p>คำสั่งซื้อ <strong id="cancelOrderNo"></strong> จะถูกยกเลิก<br>การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>
+        <div class="os-cancel-reason-group">
+            <label><i class="fas fa-comment-alt"></i> เหตุผล (ถ้ามี)</label>
+            <input type="text" id="cancelReason" placeholder="เช่น เปลี่ยนใจ, สั่งผิด..." maxlength="200">
+        </div>
+        <input type="hidden" id="cancelOrderId" value="">
+        <div class="os-modal-actions">
+            <button class="os-btn-secondary" onclick="closeCancelModal()">ไม่ใช่ ปิดไป</button>
+            <button class="os-btn-danger-full" id="btnConfirmCancel" onclick="executeCancelOrder()"><i class="fas fa-times-circle"></i> ยืนยันยกเลิก</button>
+        </div>
+    </div>
+</div>
+
+<!-- Receipt Modal (Bank-style) -->
+<div class="os-modal-overlay" id="receiptModal" style="display:none" onclick="if(event.target===this)this.style.display='none'">
+    <div class="os-receipt-wrap">
+        <button class="os-receipt-close" onclick="document.getElementById('receiptModal').style.display='none'"><i class="fas fa-times"></i></button>
+        <div id="receiptContent">
+            <div class="os-receipt">
+                <!-- Header -->
+                <div class="os-receipt-header">
+                    <div class="os-receipt-logo">
+                        <div class="os-receipt-logo-icon"><i class="fas fa-oil-can"></i></div>
+                        <div>
+                            <div class="os-receipt-brand">OIL SALES</div>
+                            <div class="os-receipt-brand-sub">สวัสดิการน้ำมันพืช</div>
+                        </div>
+                    </div>
+                    <div class="os-receipt-status-badge"><i class="fas fa-check-circle"></i> สำเร็จ</div>
+                </div>
+                <!-- Divider -->
+                <div class="os-receipt-divider"><span>ใบเสร็จรับน้ำมัน</span></div>
+                <!-- Info rows -->
+                <div class="os-receipt-info">
+                    <div class="os-receipt-row"><span>เลขที่คำสั่งซื้อ</span><strong id="rcptOrderNo"></strong></div>
+                    <div class="os-receipt-row"><span>วันที่สั่งซื้อ</span><span id="rcptDate"></span></div>
+                    <div class="os-receipt-row"><span>ชื่อผู้รับ</span><span id="rcptUser">{{ current_user.display_name or current_user.username }}</span></div>
+                </div>
+                <!-- Items -->
+                <div class="os-receipt-items-label"><i class="fas fa-box"></i> รายการสินค้า</div>
+                <div class="os-receipt-items" id="rcptItems"></div>
+                <!-- Total -->
+                <div class="os-receipt-total">
+                    <span>ยอดรวมทั้งสิ้น</span>
+                    <span id="rcptTotal"></span>
+                </div>
+                <!-- Pickup info -->
+                <div class="os-receipt-pickup" id="rcptPickup" style="display:none">
+                    <div class="os-receipt-row"><span><i class="fas fa-truck-loading"></i> รอบรับของ</span><span id="rcptPickupText"></span></div>
+                </div>
+                <!-- Footer -->
+                <div class="os-receipt-footer">
+                    <div class="os-receipt-ref">Ref: <span id="rcptRef"></span></div>
+                    <div class="os-receipt-timestamp" id="rcptTimestamp"></div>
+                    <div class="os-receipt-thanks">ขอบคุณที่ใช้บริการ 💛</div>
+                </div>
+            </div>
+        </div>
+        <!-- Action buttons -->
+        <div class="os-receipt-actions">
+            <button class="os-receipt-btn os-receipt-btn-download" onclick="downloadReceipt()"><i class="fas fa-download"></i> บันทึกรูป</button>
+            <button class="os-receipt-btn os-receipt-btn-share" onclick="shareReceipt()"><i class="fas fa-share-alt"></i> แชร์</button>
+        </div>
+    </div>
+</div>
+
+<!-- Pickup QR Modal -->
+<div class="os-modal-overlay" id="pickupQRModal" style="display:none">
+    <div class="os-modal os-modal-pickup">
+        <div class="os-pickup-header">
+            <i class="fas fa-shield-alt"></i>
+            <h3>รับน้ำมัน</h3>
+        </div>
+        <p class="os-pickup-subtitle">แสดง QR Code นี้ให้เจ้าหน้าที่สแกน เพื่อยืนยันรับน้ำมัน</p>
+        <div id="pickupQRContainer" class="os-pickup-qr-container">
+            <div class="os-pickup-loading"><i class="fas fa-spinner fa-spin"></i></div>
+        </div>
+        <div class="os-pickup-info">
+            <p id="pickupOrderNo" class="os-pickup-order-no"></p>
+            <p id="pickupExpires" class="os-pickup-expires"></p>
+        </div>
+        <div class="os-pickup-warning">
+            <i class="fas fa-exclamation-triangle"></i> QR Code ใช้ได้ครั้งเดียวเท่านั้น ห้ามแชร์หรือแจกจ่าย
+        </div>
+        <div class="os-modal-actions">
+            <button class="os-btn-secondary" onclick="document.getElementById('pickupQRModal').style.display='none'">ปิด</button>
+        </div>
+    </div>
+</div>
+
+<style>
+/* ══════════════════════════════════════════
+   Oil Sales Shop — Premium E-Commerce 2.0
+   ══════════════════════════════════════════ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+.os-app {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 24px 120px;
+    font-family: 'Inter', 'Prompt', -apple-system, sans-serif;
+}
+
+/* ── Header ── */
+.os-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 28px 0 22px;
+    border-bottom: none;
+    margin-bottom: 0;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: relative;
+}
+.os-header::after {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, #4361ee, #818cf8, #c7d2fe, #818cf8, #4361ee);
+    border-radius: 2px;
+}
+.os-header-left { display: flex; align-items: center; gap: 14px; }
+.os-back {
+    width: 42px; height: 42px; border-radius: 14px;
+    background: linear-gradient(135deg, #eef2ff, #e0e7ff); border: 1px solid #c7d2fe;
+    display: flex; align-items: center; justify-content: center;
+    color: #4361ee; text-decoration: none; font-size: 1rem; transition: all .25s;
+}
+.os-back:hover { background: linear-gradient(135deg, #4361ee, #3f37c9); color: #fff; border-color: #4361ee; transform: translateX(-2px); }
+.os-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: #4361ee; margin: 0; }
+.os-title { font-size: 1.55rem; font-weight: 800; color: #0f172a; margin: 4px 0 0; letter-spacing: -.5px; }
+.os-period-info { font-size: .85rem; color: #10b981; margin: 4px 0 0; font-weight: 500; }
+.os-period-info i { margin-right: 4px; }
+.os-period-closed { color: #ef4444; }
+
+.os-header-right { display: flex; align-items: center; }
+.os-user-badge {
+    display: flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, #eef2ff, #e0e7ff); border: 1px solid #c7d2fe;
+    border-radius: 24px; padding: 8px 18px 8px 12px;
+    font-size: .82rem; color: #3730a3; font-weight: 600;
+}
+.os-user-badge i { color: #4361ee; font-size: 1.2rem; }
+
+/* ── Tabs ── */
+.os-tabs {
+    display: flex; gap: 4px; padding: 16px 0 0;
+    border-bottom: 2px solid #f1f5f9;
+}
+.os-tab {
+    padding: 10px 20px; border: none; background: none; color: #94a3b8; font-weight: 600;
+    font-size: .9rem; cursor: pointer; border-bottom: 2px solid transparent;
+    margin-bottom: -2px; transition: all .2s; display: flex; align-items: center; gap: 6px;
+    border-radius: 8px 8px 0 0;
+}
+.os-tab:hover { color: #4361ee; background: rgba(67,97,238,.04); }
+.os-tab.active { color: #4361ee; border-bottom-color: #4361ee; background: rgba(67,97,238,.06); }
+.os-tab-badge {
+    background: #ef4444; color: #fff; font-size: .65rem; font-weight: 700;
+    padding: 1px 7px; border-radius: 10px; min-width: 18px; text-align: center;
+}
+
+/* ── QR Section ── */
+.os-qr-section { padding: 20px 0 4px; }
+.os-qr-card {
+    display: flex; align-items: center; gap: 20px;
+    background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 50%, #c7d2fe 100%);
+    border-radius: 16px; padding: 20px 24px; border: 1px solid rgba(67,97,238,.15);
+}
+.os-qr-info { flex: 1; }
+.os-qr-info h3 { margin: 0 0 6px; font-size: 1rem; font-weight: 700; color: #1e293b; }
+.os-qr-info h3 i { margin-right: 6px; }
+.os-qr-info p { margin: 0; font-size: .82rem; color: #475569; line-height: 1.5; }
+.os-qr-img {
+    width: 100px; height: 100px; border-radius: 12px; overflow: hidden;
+    border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,.1);
+    cursor: pointer; position: relative; flex-shrink: 0;
+}
+.os-qr-img img { width: 100%; height: 100%; object-fit: cover; }
+.os-qr-zoom {
+    position: absolute; bottom: 4px; right: 4px; width: 24px; height: 24px;
+    background: rgba(0,0,0,.5); color: #fff; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center; font-size: .6rem;
+}
+
+/* ── Product Card Grid ── */
+.os-products {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 12px 0;
+}
+.os-pcard {
+    background: #fff; border-radius: 12px; border: 1px solid #e8ecf1;
+    box-shadow: 0 1px 4px rgba(0,0,0,.03); overflow: hidden; transition: all .25s;
+    display: flex; flex-direction: row; position: relative;
+}
+.os-pcard:hover { border-color: #c7d2fe; box-shadow: 0 4px 16px rgba(67,97,238,.08); transform: translateY(-1px); }
+.os-pcard-img {
+    width: 80px; min-width: 80px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%); overflow: hidden;
+}
+.os-pcard-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+.os-pcard:hover .os-pcard-img img { transform: scale(1.04); }
+.os-pcard-placeholder { display:flex;align-items:center;justify-content:center;width:100%;height:100%;background:linear-gradient(135deg,#f0f7ff 0%,#e8f0fe 100%);border-radius:12px;min-height:80px; }
+.os-pcard-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.os-pcard-name { font-size: .85rem; font-weight: 700; color: #0f172a; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.8; padding-top: 2px; }
+.os-pcard-desc { font-size: .68rem; color: #94a3b8; margin: 0; line-height: 1.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Size Tabs */
+.os-size-tabs { display: flex; gap: 4px; }
+.os-size-tab {
+    flex: 1; padding: 4px 6px; border-radius: 6px; border: 1px solid #e2e8f0;
+    background: #f8fafc; color: #64748b; font-size: .65rem; font-weight: 600;
+    cursor: pointer; transition: all .2s; display: flex; align-items: center;
+    justify-content: center; gap: 3px;
+}
+.os-size-tab i { font-size: .55rem; }
+.os-size-tab:hover { border-color: #c7d2fe; color: #4361ee; }
+.os-size-tab.active {
+    background: linear-gradient(135deg, #eef2ff, #e0e7ff); border-color: #4361ee;
+    color: #3730a3; box-shadow: 0 1px 4px rgba(67,97,238,.1);
+}
+
+/* Quota Full Banner */
+.os-quota-full-banner {
+    display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:16px;
+    background:linear-gradient(135deg,#fef3c7,#fde68a);border:1px solid #f59e0b;
+    border-radius:12px;color:#92400e;
+}
+.os-quota-full-banner strong { font-size:.88rem; }
+.os-quota-full-banner p { font-size:.75rem;margin:2px 0 0;color:#a16207;line-height:1.6; }
+.os-quota-full-icon { font-size:1.5rem;color:#f59e0b; }
+
+/* Quota Toast */
+.os-quota-toast {
+    position:fixed;left:0;right:0;top:50%;margin:0 auto;
+    width:fit-content;max-width:85vw;
+    background:linear-gradient(135deg,#1e40af,#3b82f6);color:#fff;
+    padding:18px 28px;border-radius:16px;font-size:.88rem;font-weight:700;
+    box-shadow:0 12px 40px rgba(30,64,175,.4);z-index:10001;
+    display:flex;align-items:center;gap:12px;text-align:center;
+    opacity:0;pointer-events:none;
+    -webkit-transform:translateY(-50%) scale(.8);
+    transform:translateY(-50%) scale(.8);
+    -webkit-transition:opacity .3s ease, transform .3s ease;
+    transition:opacity .3s ease, transform .3s ease;
+}
+.os-quota-toast.show {
+    opacity:1;pointer-events:auto;
+    -webkit-transform:translateY(-50%) scale(1);
+    transform:translateY(-50%) scale(1);
+}
+.os-quota-toast i { font-size:1.4rem;flex-shrink:0; }
+.os-quota-toast-overlay {
+    position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:10000;
+    opacity:0;pointer-events:none;
+    -webkit-transition:opacity .3s ease;transition:opacity .3s ease;
+}
+.os-quota-toast-overlay.show { opacity:1;pointer-events:auto; }
+
+/* Price Display */
+.os-pcard-price-area { min-height: 26px; }
+.os-price-display { display: flex; align-items: baseline; gap: 3px; flex-wrap: wrap; }
+.os-price-display.hidden { display: none; }
+.os-price-big { font-size: 1.1rem; font-weight: 800; color: #4361ee; }
+.os-price-unit { font-size: .7rem; font-weight: 500; color: #475569; }
+.os-price-unit small { font-size: .6rem; color: #94a3b8; }
+.os-quota-info {
+    width: 100%; font-size: .6rem; color: #94a3b8; display: flex;
+    align-items: center; gap: 3px; margin-top: 1px;
+}
+.os-quota-info i { font-size: .5rem; }
+
+/* Quantity Control */
+.os-pcard-qty {
+    display: flex; align-items: center; justify-content: center; gap: 0;
+}
+.os-pcard-qty .os-qty-btn {
+    width: 28px; height: 28px; border: 1px solid #e2e8f0; background: #f8fafc;
+    color: #64748b; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: .65rem; transition: all .15s;
+}
+.os-pcard-qty .os-qty-btn:first-child { border-radius: 6px 0 0 6px; }
+.os-pcard-qty .os-qty-btn:last-child { border-radius: 0 6px 6px 0; }
+.os-pcard-qty .os-qty-btn:hover { background: #4361ee; color: #fff; border-color: #4361ee; }
+.os-pcard-qty .os-qty-plus { background: #eef2ff; color: #4361ee; border-color: #c7d2fe; }
+.os-pcard-qty .os-qty-plus:hover { background: #4361ee; color: #fff; }
+.os-pcard-qty .os-qty-input {
+    width: 36px; height: 28px; text-align: center; border: 1px solid #e2e8f0;
+    border-left: none; border-right: none; font-size: .8rem; font-weight: 700;
+    color: #0f172a; background: #fff; outline: none;
+}
+
+/* Subtotal */
+.os-pcard-subtotal {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 8px; border-radius: 6px;
+    background: linear-gradient(90deg, rgba(67,97,238,.03), rgba(67,97,238,.08));
+    border: 1px solid rgba(67,97,238,.1);
+}
+.os-pcard-subtotal span:first-child { font-size: .68rem; font-weight: 500; color: #475569; }
+.os-pcard-subtotal-val { font-size: .88rem; font-weight: 800; color: #4361ee; }
+
+/* Variant Size Selector */
+.os-variant-selector { margin-bottom: 2px; }
+.os-variant-select {
+    width: 100%; padding: 4px 8px; border: 1px solid #c7d2fe; border-radius: 6px;
+    font-size: .72rem; font-weight: 600; color: #3730a3; background: #eef2ff;
+    cursor: pointer; outline: none; transition: border-color .2s;
+}
+.os-variant-select:focus { border-color: #4361ee; box-shadow: 0 0 0 2px rgba(67,97,238,.12); }
+body.dark-mode .os-variant-select { background: #1a2050; color: #818cf8; border-color: #3a3a8a; }
+
+/* ── Responsive Product Grid ── */
+@media (max-width: 640px) {
+    .os-products { grid-template-columns: 1fr; gap: 8px; }
+    .os-pcard-img { width: 70px; min-width: 70px; }
+    .os-pcard-body { padding: 8px 10px; gap: 5px; }
+    .os-price-big { font-size: 1rem; }
+}
+
+/* ── Dark Mode (Products) ── */
+body.dark-mode .os-pcard { background: #16213e; border-color: #2a2a4a; }
+body.dark-mode .os-pcard:hover { border-color: #4361ee50; box-shadow: 0 8px 30px rgba(67,97,238,.08); }
+body.dark-mode .os-pcard-img { background: linear-gradient(135deg, #1a1a35, #1e1e3a); }
+body.dark-mode .os-pcard-name { color: #f0f0f0; }
+body.dark-mode .os-pcard-desc { color: #6b6f83; }
+body.dark-mode .os-size-tab { background: #1e1e3a; border-color: #2a2a4a; color: #8b8fa3; }
+body.dark-mode .os-size-tab.active { background: linear-gradient(135deg, #1a2050, #252a60); border-color: #4361ee; color: #818cf8; }
+body.dark-mode .os-pcard-qty .os-qty-btn { background: #1e1e3a; border-color: #2a2a4a; color: #8b8fa3; }
+body.dark-mode .os-pcard-qty .os-qty-plus { background: #1a2050; color: #818cf8; border-color: #3a3a8a; }
+body.dark-mode .os-pcard-qty .os-qty-input { background: #16213e; border-color: #2a2a4a; color: #f0f0f0; }
+body.dark-mode .os-pcard-subtotal { background: linear-gradient(90deg, rgba(67,97,238,.05), rgba(67,97,238,.12)); border-color: #3a3a8a; }
+
+/* ── Cart Bar ── */
+.os-cart-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+    background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
+    padding: 16px 28px; display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 -6px 30px rgba(0,0,0,.18);
+    animation: slideUp .3s ease; backdrop-filter: blur(10px);
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.os-cart-info { display: flex; align-items: center; gap: 18px; color: #fff; }
+.os-cart-count { font-size: .85rem; font-weight: 500; opacity: .9; }
+.os-cart-count i { margin-right: 5px; }
+.os-cart-total { font-size: 1.3rem; font-weight: 800; }
+.os-btn-order {
+    background: #fff; color: #4361ee; border: none; padding: 11px 28px;
+    border-radius: 14px; font-weight: 800; font-size: .9rem; cursor: pointer;
+    transition: all .2s; display: flex; align-items: center; gap: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.1);
+}
+.os-btn-order:hover { background: #eef2ff; transform: scale(1.03); box-shadow: 0 4px 16px rgba(0,0,0,.15); }
+.os-btn-order:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Push floating buttons above cart bar when it's visible */
+body.cart-active .floating-actions {
+    bottom: 90px !important;
+    transition: bottom .3s ease;
+}
+
+/* ── Orders List ── */
+.os-orders-list { padding: 16px 0; display: flex; flex-direction: column; gap: 12px; }
+.os-order-card {
+    background: #fff; border-radius: 14px; border: 1px solid #e8ecf1;
+    box-shadow: 0 1px 4px rgba(0,0,0,.03); padding: 18px 20px;
+    transition: all .2s;
+}
+.os-order-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.06); }
+.os-order-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.os-order-no { font-size: .95rem; font-weight: 700; color: #0f172a; }
+.os-order-date { font-size: .78rem; color: #94a3b8; }
+.os-status {
+    font-size: .72rem; font-weight: 600; padding: 3px 12px; border-radius: 20px;
+    display: inline-flex; align-items: center; gap: 4px;
+}
+.os-status i { font-size: .5rem; }
+.os-status-pending { color: #f59e0b; background: rgba(245,158,11,.08); }
+.os-status-review { color: #8b5cf6; background: rgba(139,92,246,.08); }
+.os-status-paid { color: #3b82f6; background: rgba(59,130,246,.08); }
+.os-status-received { color: #10b981; background: rgba(16,185,129,.08); }
+.os-status-cancelled { color: #94a3b8; background: #f1f5f9; }
+
+.os-order-items { border-top: 1px solid #f1f5f9; padding-top: 10px; }
+.os-order-item {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: .85rem; padding: 4px 0; color: #475569;
+}
+.os-order-item-name { font-weight: 500; }
+.os-order-item-qty { color: #94a3b8; font-size: .78rem; }
+.os-order-total-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9;
+}
+.os-order-total-label { font-size: .85rem; color: #64748b; font-weight: 500; }
+.os-order-total-value { font-size: 1.1rem; font-weight: 700; color: #4361ee; }
+.os-order-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.os-btn-cancel {
+    background: none; border: 1px solid #fca5a5; color: #ef4444; padding: 6px 14px;
+    border-radius: 8px; font-size: .78rem; font-weight: 600; cursor: pointer; transition: all .15s;
+}
+.os-btn-cancel:hover { background: #fef2f2; }
+
+/* Pickup QR Button */
+.os-btn-pickup-qr {
+    background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: #fff; border: none;
+    padding: 6px 14px; border-radius: 8px; font-size: .78rem; font-weight: 600;
+    cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 4px;
+    animation: pickupPulse 2s infinite;
+}
+.os-btn-pickup-qr:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(139,92,246,.3); }
+@keyframes pickupPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(139,92,246,.4); }
+    50% { box-shadow: 0 0 0 6px rgba(139,92,246,0); }
+}
+
+/* Pickup QR Modal */
+.os-modal-pickup { max-width: 380px; padding: 28px; text-align: center; }
+.os-pickup-header { margin-bottom: 8px; }
+.os-pickup-header i { font-size: 2rem; color: #8b5cf6; display: block; margin-bottom: 8px; }
+.os-pickup-header h3 { margin: 0; font-size: 1.2rem; font-weight: 700; color: #0f172a; }
+.os-pickup-subtitle { font-size: .82rem; color: #64748b; margin: 0 0 16px; }
+.os-pickup-qr-container {
+    background: #fff; border: 2px solid #e2e8f0; border-radius: 16px;
+    padding: 20px; display: inline-block; margin: 0 auto 12px;
+}
+.os-pickup-loading { padding: 40px; font-size: 1.5rem; color: #94a3b8; }
+.os-pickup-info { margin: 8px 0; }
+.os-pickup-order-no { font-weight: 700; color: #0f172a; font-size: .95rem; margin: 0 0 4px; }
+.os-pickup-expires { font-size: .72rem; color: #94a3b8; margin: 0; }
+.os-pickup-warning {
+    background: rgba(67,97,238,.05); border: 1px solid rgba(67,97,238,.15);
+    border-radius: 10px; padding: 8px 14px; font-size: .72rem; color: #4361ee;
+    margin: 12px 0; display: flex; align-items: center; gap: 6px;
+}
+.os-pickup-warning i { flex-shrink: 0; }
+body.dark-mode .os-modal-pickup { background: #16213e; }
+body.dark-mode .os-pickup-header h3 { color: #f0f0f0; }
+body.dark-mode .os-pickup-subtitle { color: #8b8fa3; }
+body.dark-mode .os-pickup-qr-container { background: #fff; border-color: #4a4a8a; }
+body.dark-mode .os-pickup-order-no { color: #f0f0f0; }
+body.dark-mode .os-pickup-warning { background: rgba(67,97,238,.1); border-color: rgba(67,97,238,.2); }
+
+/* Cancel Modal */
+.os-modal-cancel { max-width: 420px; padding: 32px; }
+.os-modal-icon-warn { background: rgba(239,68,68,.1); color: #ef4444; }
+.os-cancel-reason-group { text-align: left; margin: 16px 0 8px; }
+.os-cancel-reason-group label {
+    display: block; font-size: .78rem; font-weight: 600; color: #64748b; margin-bottom: 6px;
+}
+.os-cancel-reason-group label i { margin-right: 4px; color: #94a3b8; }
+.os-cancel-reason-group input {
+    width: 100%; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 10px;
+    font-size: .85rem; color: #0f172a; outline: none; transition: border-color .2s; box-sizing: border-box;
+}
+.os-cancel-reason-group input:focus { border-color: #ef4444; }
+.os-btn-danger-full {
+    background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; border: none;
+    padding: 10px 20px; border-radius: 10px; font-weight: 600; font-size: .85rem;
+    cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+}
+.os-btn-danger-full:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(239,68,68,.3); }
+.os-btn-danger-full:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+body.dark-mode .os-modal-cancel { background: #16213e; }
+body.dark-mode .os-modal-cancel h3 { color: #f0f0f0; }
+body.dark-mode .os-modal-cancel p { color: #8b8fa3; }
+body.dark-mode .os-cancel-reason-group label { color: #b0b4c8; }
+body.dark-mode .os-cancel-reason-group input { background: #1e1e3a; border-color: #2a2a4a; color: #e0e0e0; }
+
+/* ── Slip Upload ── */
+.os-btn-upload-slip {
+    background: rgba(59,130,246,.08); border: 1px solid #93c5fd; color: #3b82f6;
+    padding: 6px 14px; border-radius: 8px; font-size: .78rem; font-weight: 600;
+    cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 4px;
+}
+.os-btn-upload-slip:hover { background: #3b82f6; color: #fff; }
+.os-slip-thumb {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    background: rgba(16,185,129,.08); border: 1px solid #6ee7b7; color: #059669;
+    padding: 4px 12px; border-radius: 8px; font-size: .72rem; font-weight: 600;
+    transition: all .15s;
+}
+.os-slip-thumb:hover { background: rgba(16,185,129,.15); }
+.os-btn-reupload { background: rgba(67,97,238,.08) !important; border-color: #818cf8 !important; color: #4361ee !important; }
+.os-btn-reupload:hover { background: #4361ee !important; color: #fff !important; }
+.os-slip-thumb img { width: 24px; height: 24px; border-radius: 4px; object-fit: cover; }
+.os-order-qr-hint {
+    display: flex; align-items: center; gap: 6px; font-size: .72rem; color: #4361ee;
+    background: rgba(67,97,238,.05); padding: 6px 12px; border-radius: 8px;
+    margin-top: 8px; cursor: pointer;
+}
+.os-order-qr-hint:hover { background: rgba(67,97,238,.1); }
+.os-order-qr-hint i { font-size: .7rem; }
+
+/* ── Empty State ── */
+.os-empty-state {
+    text-align: center; padding: 60px 20px; color: #94a3b8;
+}
+.os-empty-icon {
+    width: 80px; height: 80px; border-radius: 50%; background: #eef2ff;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 20px; font-size: 2rem; color: #4361ee;
+}
+.os-empty-state h3 { color: #475569; margin: 0 0 8px; font-size: 1.1rem; }
+.os-empty-state p { margin: 0; font-size: .9rem; }
+
+.os-orders-empty {
+    text-align: center; padding: 40px 20px; color: #94a3b8;
+}
+.os-orders-empty i { font-size: 2.5rem; margin-bottom: 12px; display: block; opacity: .4; }
+.os-orders-empty p { margin: 0; font-size: .9rem; }
+
+/* ── Modal ── */
+.os-modal-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 9999;
+    background: rgba(0,0,0,.4); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.os-modal {
+    background: #fff; border-radius: 20px; padding: 32px; text-align: center;
+    max-width: 400px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.15);
+    animation: modalIn .3s ease;
+}
+.os-modal-qr { max-width: 360px; padding: 0; overflow: hidden; text-align: center; }
+.os-qr-modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px; border-bottom: 1px solid #f1f5f9;
+}
+.os-qr-modal-header h3 { margin: 0; font-size: .95rem; font-weight: 700; color: #0f172a; }
+.os-modal-close-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: 1px solid #e2e8f0;
+    background: #f8fafc; color: #94a3b8; display: flex; align-items: center;
+    justify-content: center; cursor: pointer; font-size: .8rem; transition: all .15s;
+}
+.os-modal-close-btn:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
+.os-qr-full { width: 100%; max-height: 400px; object-fit: contain; display: block; }
+.os-qr-modal-note { padding: 12px 20px; font-size: .78rem; color: #64748b; margin: 0; }
+
+@keyframes modalIn { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
+.os-modal-icon { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+.os-modal-icon.success { background: rgba(16,185,129,.1); color: #10b981; }
+.os-modal h3 { margin: 0 0 8px; color: #0f172a; font-size: 1.2rem; }
+.os-modal p { margin: 0 0 20px; color: #64748b; font-size: .9rem; }
+.os-modal-actions { display: flex; gap: 10px; justify-content: center; }
+.os-btn-secondary {
+    background: #f1f5f9; color: #475569; border: none; padding: 10px 20px;
+    border-radius: 10px; font-weight: 600; font-size: .85rem; cursor: pointer; transition: all .15s;
+}
+.os-btn-secondary:hover { background: #e2e8f0; }
+.os-btn-primary {
+    background: linear-gradient(135deg, #4361ee, #3f37c9); color: #fff; border: none;
+    padding: 10px 20px; border-radius: 10px; font-weight: 600; font-size: .85rem;
+    cursor: pointer; transition: all .15s;
+}
+.os-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(67,97,238,.3); }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+    .os-product-card { grid-template-columns: 1fr; }
+    .os-product-img { width: 100%; height: 140px; }
+    .os-product-actions { border-left: none; border-top: 1px solid #f1f5f9; flex-direction: row; flex-wrap: wrap; }
+    .os-header { flex-direction: column; text-align: center; }
+    .os-header-left { flex-direction: column; }
+    .os-back { position: absolute; left: 20px; top: 80px; }
+    .os-title { font-size: 1.2rem; }
+    .os-cart-bar { padding: 12px 16px; }
+    .os-cart-total { font-size: 1rem; }
+    .os-qr-card { flex-direction: column; text-align: center; }
+}
+
+/* ── Dark Mode ── */
+body.dark-mode .os-app { color: #e0e0e0; }
+body.dark-mode .os-title { color: #f0f0f0; }
+body.dark-mode .os-back { background: #1e1e3a; border-color: #2a2a4a; color: #818cf8; }
+body.dark-mode .os-header { border-bottom-color: #2a2a4a; }
+body.dark-mode .os-user-badge { background: #1e1e3a; border-color: #2a2a4a; color: #d0d4e8; }
+body.dark-mode .os-tabs { border-bottom-color: #2a2a4a; }
+body.dark-mode .os-tab { color: #8b8fa3; }
+body.dark-mode .os-tab:hover { background: rgba(67,97,238,.08); }
+body.dark-mode .os-tab.active { background: rgba(67,97,238,.12); }
+body.dark-mode .os-product-name { color: #f0f0f0; }
+body.dark-mode .os-product-desc { color: #8b8fa3; }
+body.dark-mode .os-order-card { background: #16213e; border-color: #2a2a4a; }
+body.dark-mode .os-order-no { color: #f0f0f0; }
+body.dark-mode .os-order-items, body.dark-mode .os-order-total-row { border-top-color: #2a2a4a; }
+body.dark-mode .os-order-item { color: #d0d4e8; }
+body.dark-mode .os-modal { background: #16213e; }
+body.dark-mode .os-modal h3 { color: #f0f0f0; }
+body.dark-mode .os-modal p { color: #8b8fa3; }
+body.dark-mode .os-btn-secondary { background: #1e1e3a; color: #d0d4e8; }
+body.dark-mode .os-empty-icon { background: rgba(67,97,238,.15); color: #818cf8; }
+body.dark-mode .os-qr-card { background: linear-gradient(135deg, #1a2050 0%, #1e1e3a 100%); border-color: #3a3a8a; }
+body.dark-mode .os-qr-info h3 { color: #c7d2fe; }
+body.dark-mode .os-qr-info p { color: #8b8fa3; }
+
+/* ── Receipt Modal (Bank-style) ── */
+.os-receipt-wrap { position:relative;max-width:420px;width:90vw;margin:auto; }
+.os-receipt-close { position:absolute;top:-12px;right:-12px;width:32px;height:32px;border-radius:50%;border:none;background:#fff;color:#64748b;font-size:.9rem;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15);z-index:10;transition:all .2s; }
+.os-receipt-close:hover { background:#f1f5f9;transform:scale(1.1); }
+.os-receipt { background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.2); }
+.os-receipt-header { background:linear-gradient(135deg,#1e40af 0%,#3b82f6 50%,#60a5fa 100%);padding:20px 22px;display:flex;align-items:center;justify-content:space-between; }
+.os-receipt-logo { display:flex;align-items:center;gap:10px; }
+.os-receipt-logo-icon { width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;font-size:1.1rem;color:#fff; }
+.os-receipt-brand { font-size:.85rem;font-weight:800;color:#fff;letter-spacing:1px; }
+.os-receipt-brand-sub { font-size:.6rem;color:rgba(255,255,255,.7);letter-spacing:.5px; }
+.os-receipt-status-badge { background:rgba(16,185,129,.9);color:#fff;padding:4px 12px;border-radius:20px;font-size:.68rem;font-weight:600; }
+.os-receipt-divider { text-align:center;border-top:2px dashed #e2e8f0;margin:0 20px;padding:14px 0 6px;position:relative; }
+.os-receipt-divider span { background:#fff;padding:0 14px;font-size:.75rem;font-weight:700;color:#1e40af;letter-spacing:.5px; }
+.os-receipt-info { padding:6px 22px 12px; }
+.os-receipt-row { display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:.78rem;color:#475569;border-bottom:1px solid #f1f5f9;line-height:1.7; }
+.os-receipt-row:last-child { border-bottom:none; }
+.os-receipt-row strong { color:#1e293b;font-size:.82rem; }
+.os-receipt-items-label { padding:8px 22px 4px;font-size:.7rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.5px; }
+.os-receipt-items { padding:0 22px 10px; }
+.os-receipt-item { display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:8px;margin-bottom:4px;font-size:.78rem;line-height:1.7; }
+.os-receipt-item:nth-child(odd) { background:#f8fafc; }
+.os-receipt-item-name { color:#334155;font-weight:500;flex:1; }
+.os-receipt-item-qty { color:#64748b;margin-right:10px;white-space:nowrap; }
+.os-receipt-item-price { color:#1e293b;font-weight:700;white-space:nowrap; }
+.os-receipt-total { margin:4px 22px 0;padding:14px 16px;background:linear-gradient(135deg,#1e40af,#3b82f6);border-radius:12px;display:flex;justify-content:space-between;align-items:center;color:#fff; }
+.os-receipt-total span:first-child { font-size:.82rem;font-weight:600; }
+.os-receipt-total span:last-child { font-size:1.2rem;font-weight:800;letter-spacing:.5px; }
+.os-receipt-pickup { padding:8px 22px;border-top:1px dashed #e2e8f0;margin-top:10px; }
+.os-receipt-footer { padding:14px 22px 18px;text-align:center;border-top:2px dashed #e2e8f0;margin-top:10px; }
+.os-receipt-ref { font-size:.62rem;color:#94a3b8;font-family:monospace;letter-spacing:1px; }
+.os-receipt-timestamp { font-size:.6rem;color:#cbd5e1;margin-top:2px; }
+.os-receipt-thanks { font-size:.78rem;color:#3b82f6;font-weight:600;margin-top:6px; }
+.os-receipt-actions { display:flex;gap:10px;justify-content:center;margin-top:14px;padding-bottom:10px; }
+.os-receipt-btn { padding:10px 22px;border-radius:12px;border:none;font-size:.82rem;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px; }
+.os-receipt-btn-download { background:#fff;color:#1e40af;box-shadow:0 2px 10px rgba(0,0,0,.1); }
+.os-receipt-btn-download:hover { transform:translateY(-1px);box-shadow:0 4px 16px rgba(0,0,0,.15); }
+.os-receipt-btn-share { background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 10px rgba(16,185,129,.3); }
+.os-receipt-btn-share:hover { transform:translateY(-1px);box-shadow:0 4px 16px rgba(16,185,129,.4); }
+.os-btn-receipt { background:linear-gradient(135deg,#1e40af,#3b82f6);color:#fff;border:none;padding:6px 14px;border-radius:8px;font-size:.72rem;font-weight:600;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:5px; }
+.os-btn-receipt:hover { transform:translateY(-1px);box-shadow:0 4px 12px rgba(59,130,246,.3); }
+body.dark-mode .os-qr-modal-header { border-bottom-color: #2a2a4a; }
+body.dark-mode .os-qr-modal-header h3 { color: #f0f0f0; }
+body.dark-mode .os-qr-modal-note { color: #8b8fa3; }
+body.dark-mode .os-modal-close-btn { background: #1e1e3a; border-color: #2a2a4a; color: #8b8fa3; }
+body.dark-mode .os-order-qr-hint { background: rgba(67,97,238,.1); }
+
+/* Pickup Round */
+.os-pickup-round-info { display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin:8px 0;background:linear-gradient(135deg,#eef2ff,#e0e7ff);border-radius:10px;border:1px solid #c7d2fe;font-size:.8rem;color:#1e293b; }
+.os-pickup-round-info > i { font-size:1.1rem;color:#4361ee;margin-top:2px; }
+.os-pickup-round-info div { flex:1; }
+.os-pickup-round-info strong { color:#3f37c9; }
+.os-pickup-round-info small { color:#475569; }
+.os-btn-change-round { background:none;border:none;color:#4361ee;cursor:pointer;font-size:1rem;padding:4px; }
+.os-btn-change-round:hover { color:#3f37c9; }
+.os-pickup-round-select { display:flex;align-items:center;gap:8px;padding:10px 14px;margin:8px 0;background:linear-gradient(135deg,#eef2ff,#f0f9ff);border:1.5px dashed #818cf8;border-radius:10px;font-size:.82rem;color:#4361ee;font-weight:600;cursor:pointer;transition:all .2s; }
+.os-pickup-round-select:hover { background:linear-gradient(135deg,#e0e7ff,#dbeafe);border-color:#4361ee; }
+.os-pickup-round-select i { font-size:1rem; }
+
+/* Pickup Round Modal */
+.os-pr-modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1100;display:flex;align-items:center;justify-content:center;padding:16px; }
+.os-pr-modal { background:#fff;border-radius:16px;width:100%;max-width:440px;max-height:80vh;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.2);display:flex;flex-direction:column; }
+.os-pr-modal-header { padding:16px 20px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between; }
+.os-pr-modal-header h3 { margin:0;font-size:1rem;color:#1e293b; }
+.os-pr-modal-body { padding:12px 20px;overflow-y:auto;flex:1; }
+.os-pr-round-card { padding:12px 14px;border:1.5px solid #e2e8f0;border-radius:10px;margin-bottom:10px;cursor:pointer;transition:all .2s; }
+.os-pr-round-card:hover { border-color:#4361ee;background:#f8faff; }
+.os-pr-round-card.is-full { opacity:.5;cursor:not-allowed;background:#f1f5f9; }
+.os-pr-round-title { font-weight:600;color:#1e293b;font-size:.9rem; }
+.os-pr-round-detail { font-size:.78rem;color:#475569;margin-top:4px;line-height:1.5; }
+.os-pr-round-slots { font-size:.72rem;margin-top:4px; }
+.os-pr-round-slots .available { color:#059669;font-weight:600; }
+.os-pr-round-slots .full { color:#ef4444;font-weight:600; }
+.os-pr-empty { text-align:center;padding:30px 0;color:#94a3b8;font-size:.85rem; }
+.os-pr-modal-footer { padding:12px 20px;border-top:1px solid #e2e8f0;text-align:right; }
+.os-pr-modal-footer button { padding:8px 20px;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;font-size:.85rem;cursor:pointer; }
+
+body.dark-mode .os-pickup-round-info { background:linear-gradient(135deg,rgba(67,97,238,.1),rgba(67,97,238,.05));border-color:rgba(67,97,238,.2);color:#e2e8f0; }
+body.dark-mode .os-pickup-round-info strong { color:#818cf8; }
+body.dark-mode .os-pickup-round-info small { color:#94a3b8; }
+body.dark-mode .os-pickup-round-select { background:rgba(67,97,238,.08);border-color:rgba(67,97,238,.3);color:#818cf8; }
+body.dark-mode .os-pickup-round-select:hover { background:rgba(67,97,238,.15); }
+body.dark-mode .os-pr-modal { background:#1e1e3a;color:#e2e8f0; }
+body.dark-mode .os-pr-modal-header { border-color:#2a2a4a; }
+body.dark-mode .os-pr-modal-header h3 { color:#e2e8f0; }
+body.dark-mode .os-pr-round-card { border-color:#2a2a4a;background:#1a1a35; }
+body.dark-mode .os-pr-round-card:hover { border-color:#4361ee;background:rgba(67,97,238,.08); }
+body.dark-mode .os-pr-round-title { color:#e2e8f0; }
+body.dark-mode .os-pr-round-detail { color:#94a3b8; }
+body.dark-mode .os-pr-modal-footer { border-color:#2a2a4a; }
+body.dark-mode .os-pr-modal-footer button { background:#2a2a4a;border-color:#3a3a5a;color:#94a3b8; }
+
+/* ── QR Warning Messages ── */
+.os-qr-warning {
+    display: flex; align-items: center; gap: 8px;
+    font-size: .78rem; font-weight: 600; padding: 8px 14px;
+    border-radius: 10px; width: 100%;
+}
+.os-qr-warning i { flex-shrink: 0; font-size: .85rem; }
+.os-qr-warning-round {
+    color: #d97706; background: rgba(245,158,11,.08);
+    border: 1px solid rgba(245,158,11,.2);
+}
+.os-qr-warning-date {
+    color: #6366f1; background: rgba(99,102,241,.06);
+    border: 1px solid rgba(99,102,241,.15);
+}
+body.dark-mode .os-qr-warning-round {
+    color: #fbbf24; background: rgba(245,158,11,.12);
+    border-color: rgba(245,158,11,.25);
+}
+body.dark-mode .os-qr-warning-date {
+    color: #a5b4fc; background: rgba(99,102,241,.12);
+    border-color: rgba(99,102,241,.2);
+}
+
+/* ── Quantity Lock ── */
+.os-qty-locked-hint {
+    display: flex; align-items: center; gap: 6px;
+    font-size: .72rem; font-weight: 600; color: #d97706;
+    margin-top: 6px; padding: 4px 10px; border-radius: 6px;
+    background: rgba(245,158,11,.06); border: 1px solid rgba(245,158,11,.12);
+}
+.os-qty-locked-hint i { font-size: .65rem; }
+.os-pcard-qty.os-qty-locked .os-qty-btn { opacity: .3; cursor: not-allowed; pointer-events: none; }
+.os-pcard-qty.os-qty-locked .os-qty-main { color: #d97706; font-weight: 800; }
+body.dark-mode .os-qty-locked-hint { color: #fbbf24; background: rgba(245,158,11,.1); border-color: rgba(245,158,11,.2); }
+
+/* ── Paused Product (หยุดขาย) ── */
+.os-pcard-paused { position: relative; opacity: .55; filter: grayscale(.6); pointer-events: none; }
+.os-paused-overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(255,255,255,.5); backdrop-filter: blur(2px); border-radius: 12px;
+    pointer-events: auto; cursor: default;
+}
+.os-paused-overlay i { font-size: 1.1rem; color: #ef4444; }
+.os-paused-overlay span {
+    font-size: .7rem; font-weight: 700; color: #ef4444;
+    background: rgba(239,68,68,.08); padding: 3px 10px; border-radius: 4px;
+}
+body.dark-mode .os-paused-overlay { background: rgba(30,30,40,.55); }
+body.dark-mode .os-paused-overlay i, body.dark-mode .os-paused-overlay span { color: #f87171; }
+
+/* ── Bottle Size Badge ── */
+.os-size-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: .68rem; font-weight: 600; color: #8b5cf6;
+    background: rgba(139,92,246,.06); padding: 2px 8px; border-radius: 5px;
+    vertical-align: middle; margin-left: 4px;
+}
+.os-size-badge i { font-size: .6rem; }
+body.dark-mode .os-size-badge { color: #a78bfa; background: rgba(139,92,246,.15); }
+
+/* ═══ Package Selection Cards ═══ */
+.os-pkg-section-title {
+    display: flex; align-items: center; gap: 8px; padding: 18px 0 10px;
+    font-size: 1rem; font-weight: 700; color: #0f172a;
+}
+.os-pkg-section-title i { color: #4361ee; }
+.os-pkg-size-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: .68rem; font-weight: 600; color: #8b5cf6;
+    background: rgba(139,92,246,.08); padding: 3px 10px; border-radius: 20px;
+    margin-left: auto;
+}
+.os-pkg-grid { display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; }
+.os-pkg-card {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 20px; border-radius: 14px;
+    border: 2px solid #e8ecf1; background: #fff;
+    cursor: pointer; transition: all .25s ease;
+    position: relative; user-select: none;
+}
+.os-pkg-card.os-pkg-locked {
+    opacity: .45; pointer-events: none; cursor: not-allowed;
+    background: #f1f5f9; border-color: #e2e8f0;
+}
+.os-pkg-card:hover {
+    border-color: #c7d2fe; background: #fafbff;
+    box-shadow: 0 4px 16px rgba(67,97,238,.08);
+    transform: translateY(-1px);
+}
+.os-pkg-card.selected {
+    border-color: #4361ee; background: linear-gradient(135deg, #eef2ff, #e0e7ff);
+    box-shadow: 0 4px 20px rgba(67,97,238,.15);
+}
+.os-pkg-radio {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid #cbd5e1; display: flex;
+    align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all .2s;
+}
+.os-pkg-card.selected .os-pkg-radio {
+    border-color: #4361ee; background: #4361ee;
+}
+.os-pkg-radio-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: transparent; transition: all .2s;
+}
+.os-pkg-card.selected .os-pkg-radio-dot { background: #fff; }
+.os-pkg-num {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .82rem; font-weight: 800; color: #64748b;
+    flex-shrink: 0; transition: all .2s;
+}
+.os-pkg-card.selected .os-pkg-num {
+    background: linear-gradient(135deg, #4361ee, #3b82f6);
+    color: #fff;
+}
+.os-pkg-body { flex: 1; min-width: 0; }
+.os-pkg-name { font-size: .92rem; font-weight: 700; color: #0f172a; }
+.os-pkg-desc { font-size: .72rem; color: #94a3b8; margin-top: 2px; }
+.os-pkg-price {
+    font-size: 1.15rem; font-weight: 800; color: #4361ee;
+    white-space: nowrap; flex-shrink: 0;
+}
+.os-pkg-price span { font-size: .8rem; font-weight: 600; }
+
+/* Order Bar */
+.os-order-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+    background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
+    padding: 16px 28px; display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 -6px 30px rgba(0,0,0,.18);
+    animation: slideUp .3s ease;
+}
+.os-order-bar-info { display: flex; flex-direction: column; gap: 2px; color: #fff; }
+.os-order-bar-pkg { font-size: .82rem; font-weight: 500; opacity: .9; }
+.os-order-bar-price { font-size: 1.3rem; font-weight: 800; }
+
+/* Dark Mode (Packages) */
+body.dark-mode .os-pkg-section-title { color: #f0f0f0; }
+body.dark-mode .os-pkg-card { background: #16213e; border-color: #2a2a4a; }
+body.dark-mode .os-pkg-card:hover { border-color: #4361ee50; background: #1a2050; }
+body.dark-mode .os-pkg-card.selected {
+    border-color: #4361ee; background: linear-gradient(135deg, #1a2050, #252a60);
+}
+body.dark-mode .os-pkg-name { color: #f0f0f0; }
+body.dark-mode .os-pkg-desc { color: #6b6f83; }
+body.dark-mode .os-pkg-num { background: linear-gradient(135deg, #1e1e3a, #2a2a4a); color: #8b8fa3; }
+body.dark-mode .os-pkg-card.selected .os-pkg-num { background: linear-gradient(135deg, #4361ee, #3b82f6); color: #fff; }
+body.dark-mode .os-pkg-radio { border-color: #3a3a6a; }
+
+@media (max-width: 640px) {
+    .os-pkg-card { padding: 12px 16px; gap: 10px; }
+    .os-pkg-name { font-size: .85rem; }
+    .os-pkg-price { font-size: 1rem; }
+    .os-pkg-section-title { flex-wrap: wrap; }
+    
+    /* Box card mobile: wrap to 2-row layout */
+    .os-box-card {
+        flex-wrap: wrap; padding: 12px 14px; gap: 8px;
+    }
+    .os-box-card .os-pkg-num {
+        width: 28px; height: 28px; font-size: .75rem;
+        flex-shrink: 0;
+    }
+    .os-box-card .os-pkg-body {
+        flex: 1; min-width: 0;
+    }
+    .os-box-card .os-pkg-name { font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .os-box-card .os-pkg-desc { font-size: .72rem; }
+    .os-box-card-right {
+        flex-direction: row; width: 100%;
+        justify-content: space-between; align-items: center;
+        padding-left: 36px; gap: 8px;
+    }
+    .os-box-qty-btn { width: 30px; height: 30px; }
+    .os-box-qty-input { width: 32px; font-size: .85rem; }
+    .os-box-card-subtotal-val { font-size: .9rem; }
+}
+
+/* ═══ Box Order Section (extends package card styles) ═══ */
+.os-box-section { margin: 24px 0 0; }
+.os-box-title { border-left-color: #f59e0b !important; }
+.os-box-title i { color: #f59e0b !important; }
+.os-box-badge { background: rgba(245,158,11,.08) !important; color: #d97706 !important; }
+
+/* Box card overrides — reuses .os-pkg-card base */
+.os-box-card { cursor: default; }
+.os-box-card:hover { border-color: #fde68a; background: #fffbeb; }
+.os-box-num { background: linear-gradient(135deg, #fef3c7, #fde68a) !important; color: #92400e !important; }
+.os-box-card .os-pkg-desc { color: #d97706; }
+
+/* Qty controls inside card */
+.os-box-card-right {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    flex-shrink: 0; margin-left: auto;
+}
+.os-box-qty-wrap {
+    display: flex; align-items: center; gap: 0;
+    background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; overflow: hidden;
+}
+.os-box-qty-btn {
+    width: 34px; height: 34px; border: none; background: transparent;
+    color: #94a3b8; font-size: .8rem; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; transition: all .15s;
+}
+.os-box-qty-btn:hover { background: rgba(245,158,11,.12); color: #f59e0b; }
+.os-box-qty-btn:active { transform: scale(.92); }
+.os-box-qty-plus { color: #f59e0b; font-weight: 700; }
+.os-box-qty-input {
+    width: 40px; text-align: center; border: none; background: transparent;
+    font-size: .95rem; font-weight: 700; color: #0f172a;
+    -moz-appearance: textfield; appearance: textfield;
+}
+.os-box-qty-input::-webkit-inner-spin-button,
+.os-box-qty-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* Subtotal inside card */
+.os-box-card-subtotal { text-align: right; }
+.os-box-card-subtotal-val { font-size: 1.05rem; font-weight: 800; color: #f59e0b; }
+
+/* Box Quota Info Badge */
+.os-box-quota-info {
+    display:flex;align-items:center;gap:8px;padding:10px 16px;margin-bottom:12px;
+    background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #93c5fd;
+    border-radius:10px;font-size:.82rem;font-weight:500;color:#1e40af;
+}
+.os-box-quota-info i { color:#3b82f6; }
+.os-box-quota-info strong { color:#1e3a8a; }
+body.dark-mode .os-box-quota-info { background:linear-gradient(135deg,#1a2050,#1e2a5a);border-color:#3b5998;color:#93c5fd; }
+body.dark-mode .os-box-quota-info strong { color:#bfdbfe; }
+
+/* Box Order Bar — reuses .os-order-bar base */
+.os-box-order-bar { border-color: #f59e0b; background: linear-gradient(135deg, #fffbeb, #fef3c7); }
+.os-box-order-bar .os-order-bar-price { color: #f59e0b; }
+.os-box-order-bar .os-btn-order {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    box-shadow: 0 4px 14px rgba(245,158,11,.3);
+}
+
+/* Dark mode */
+body.dark-mode .os-box-card:hover { background: #1a2744; border-color: #f59e0b44; }
+body.dark-mode .os-box-num { background: linear-gradient(135deg, #44350a, #5c4a0e) !important; color: #fde68a !important; }
+body.dark-mode .os-box-qty-wrap { background: #0f172a; border-color: #1e293b; }
+body.dark-mode .os-box-qty-input { color: #f0f0f0; }
+body.dark-mode .os-box-order-bar { background: linear-gradient(135deg, #1a1a3e, #1e293b); border-color: #f59e0b; }
+
+@media (max-width: 640px) {
+    .os-box-card-right { flex-direction: row; align-items: center; gap: 10px; width: 100%; justify-content: space-between; margin-top: 4px; }
+}
+</style>
+
+<script>
+const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+let cachedQrUrl = null;
+
+// ── Tab Switching ──
+document.querySelectorAll('.os-tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+        document.querySelectorAll('.os-tab').forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+        const target = this.dataset.tab;
+        document.getElementById('panelShop').style.display = target === 'shop' ? '' : 'none';
+        document.getElementById('panelOrders').style.display = target === 'orders' ? '' : 'none';
+        if (target === 'orders') loadMyOrders();
+        localStorage.setItem('oilShop_tab', target);
+    });
+});
+// Restore saved tab
+(function() {
+    const saved = localStorage.getItem('oilShop_tab');
+    if (saved) {
+        const btn = document.querySelector(`.os-tab[data-tab="${saved}"]`);
+        if (btn) btn.click();
+    }
+})();
+
+const BOTTLE_REMAINING = {{ bottles_remaining }};
+const BOTTLE_LIMIT = {{ bottle_limit }};
+const BOX_REMAINING = {{ boxes_remaining }};
+const BOX_LIMIT = {{ box_limit }};
+
+// ── Quota Toast Notification ──
+function showQuotaToast() {
+    let overlay = document.getElementById('quotaOverlay');
+    let toast = document.getElementById('quotaToast');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'quotaOverlay';
+        overlay.className = 'os-quota-toast-overlay';
+        overlay.onclick = hideQuotaToast;
+        document.body.appendChild(overlay);
+    }
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'quotaToast';
+        toast.className = 'os-quota-toast';
+        toast.innerHTML = '<i class="fas fa-ban"></i> <span></span>';
+        document.body.appendChild(toast);
+    }
+    const msg = BOTTLE_REMAINING <= 0
+        ? `โควต้าเต็ม! ใช้ครบ ${BOTTLE_LIMIT} ขวดแล้ว`
+        : `เหลืออีก ${BOTTLE_REMAINING} ขวดเท่านั้น`;
+    toast.querySelector('span').textContent = msg;
+    overlay.classList.add('show');
+    toast.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(hideQuotaToast, 2500);
+}
+function hideQuotaToast() {
+    const o = document.getElementById('quotaOverlay');
+    const t = document.getElementById('quotaToast');
+    if (o) o.classList.remove('show');
+    if (t) t.classList.remove('show');
+}
+
+// ── Variant Switching ──
+function switchVariant(select) {
+    const card = select.closest('.os-pcard');
+    const opt = select.options[select.selectedIndex];
+    const ppb = parseFloat(opt.dataset.ppb) || 0;
+    const ppx = parseFloat(opt.dataset.ppx) || 0;
+    const sizeLabel = opt.dataset.size || '';
+    // Update data attributes
+    card.dataset.priceBottle = ppb;
+    card.dataset.priceBox = ppx;
+    // Update hidden variant_id
+    const varInput = card.querySelector('.selected-variant-id');
+    if (varInput) varInput.value = select.value;
+    // Update size badge
+    const sizeBadge = card.querySelector('.os-size-badge');
+    if (sizeBadge && sizeLabel) {
+        sizeBadge.innerHTML = '<i class="fas fa-ruler-vertical"></i> ' + sizeLabel;
+    }
+    // Update price displays
+    const bottleDisplay = card.querySelector('.os-price-display[data-for="bottle"] .os-price-big');
+    const boxDisplay = card.querySelector('.os-price-display[data-for="box"] .os-price-big');
+    if (bottleDisplay) bottleDisplay.textContent = '฿' + Math.round(ppb);
+    if (boxDisplay) boxDisplay.textContent = '฿' + Math.round(ppx);
+    // Recalculate subtotal & cart
+    updateSubtotal(card);
+    updateCart();
+}
+
+// ── Size Tab Switching ──
+function switchSizeTab(btn) {
+    const card = btn.closest('.os-pcard');
+    card.querySelectorAll('.os-size-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    const mode = btn.dataset.mode;
+    card.querySelectorAll('.os-price-display').forEach(d => {
+        d.classList.toggle('hidden', d.dataset.for !== mode);
+    });
+
+    // Update variant dropdown text based on mode
+    const variantSelect = card.querySelector('.os-variant-select');
+    if (variantSelect) {
+        Array.from(variantSelect.options).forEach(opt => {
+            const size = opt.dataset.size || '';
+            if (mode === 'box') {
+                const ppx = parseFloat(opt.dataset.ppx) || 0;
+                opt.textContent = size + ' — ฿' + Math.round(ppx) + '/หีบ';
+            } else {
+                const ppb = parseFloat(opt.dataset.ppb) || 0;
+                opt.textContent = size + ' — ฿' + Math.round(ppb) + '/ขวด';
+            }
+        });
+    }
+
+    const qtyWrap = card.querySelector('.os-pcard-qty');
+    const hint = card.querySelector('.os-qty-locked-hint');
+    const autoLock = card.dataset.autoLock === 'true';
+
+    if (mode === 'bottle' && autoLock) {
+        // Lock to remaining quota
+        card.querySelector('.os-qty-main').value = BOTTLE_REMAINING;
+        card.querySelector('.qty-bottles').value = BOTTLE_REMAINING;
+        card.querySelector('.qty-boxes').value = 0;
+        qtyWrap.classList.add('os-qty-locked');
+        if (hint) hint.style.display = '';
+    } else {
+        // Unlock for box mode or non-locked bottle
+        card.querySelector('.os-qty-main').value = 0;
+        card.querySelector('.qty-bottles').value = 0;
+        card.querySelector('.qty-boxes').value = 0;
+        qtyWrap.classList.remove('os-qty-locked');
+        if (hint) hint.style.display = 'none';
+    }
+    updateSubtotal(card);
+    updateCart();
+}
+
+function getActiveMode(card) {
+    const activeTab = card.querySelector('.os-size-tab.active');
+    return activeTab ? activeTab.dataset.mode : 'bottle';
+}
+
+// ── Quantity Controls ──
+function getTotalBottlesInCart() {
+    let total = 0;
+    document.querySelectorAll('.qty-bottles').forEach(inp => total += parseInt(inp.value) || 0);
+    return total;
+}
+
+function changeQty2(btn, delta) {
+    const card = btn.closest('.os-pcard');
+    const mainInput = card.querySelector('.os-qty-main');
+    const mode = getActiveMode(card);
+    const autoLock = card.dataset.autoLock === 'true';
+
+    // Immediate quota check when pressing +
+    if (delta > 0 && mode === 'bottle' && BOTTLE_REMAINING <= 0) {
+        showQuotaToast();
+        return;
+    }
+
+    // In bottle mode with auto-lock, quantity is locked
+    if (mode === 'bottle' && autoLock) {
+        showQuotaToast();
+        return;
+    }
+
+    let val = parseInt(mainInput.value) + delta;
+    if (val < 0) val = 0;
+
+    if (mode === 'bottle') {
+        const currentTotal = getTotalBottlesInCart() - parseInt(card.querySelector('.qty-bottles').value) + val;
+        if (currentTotal > BOTTLE_REMAINING) {
+            showQuotaToast();
+            return;
+        }
+        card.querySelector('.qty-bottles').value = val;
+        card.querySelector('.qty-boxes').value = 0;
+    } else {
+        card.querySelector('.qty-boxes').value = val;
+        card.querySelector('.qty-bottles').value = 0;
+    }
+    mainInput.value = val;
+    updateSubtotal(card);
+    updateCart();
+}
+
+function updateSubtotal(card) {
+    const priceBottle = parseFloat(card.dataset.priceBottle);
+    const priceBox = parseFloat(card.dataset.priceBox);
+    const qtyBottles = parseInt(card.querySelector('.qty-bottles').value);
+    const qtyBoxes = parseInt(card.querySelector('.qty-boxes').value);
+    const sub = (qtyBottles * priceBottle) + (qtyBoxes * priceBox);
+    card.querySelector('.subtotal-value').textContent = sub.toLocaleString();
+}
+
+function updateCart() {
+    let total = 0, count = 0;
+    document.querySelectorAll('.os-pcard').forEach(card => {
+        const qb = parseInt(card.querySelector('.qty-bottles').value);
+        const qx = parseInt(card.querySelector('.qty-boxes').value);
+        const pb = parseFloat(card.dataset.priceBottle);
+        const px = parseFloat(card.dataset.priceBox);
+        if (qb > 0 || qx > 0) {
+            count++;
+            total += (qb * pb) + (qx * px);
+        }
+    });
+    const bar = document.getElementById('cartBar');
+    if (bar) {
+        bar.style.display = count > 0 ? '' : 'none';
+        document.getElementById('cartCount').textContent = count;
+        document.getElementById('cartTotal').textContent = total.toLocaleString();
+        document.body.classList.toggle('cart-active', count > 0);
+    }
+}
+
+// ── Package Selection ──
+let selectedPkgId = null;
+function selectPackage(el) {
+    // Deselect other package cards only (not box cards)
+    document.querySelectorAll('.os-pkg-card:not(.os-box-card)').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    selectedPkgId = parseInt(el.dataset.pkgId);
+    selectedPkgName = el.querySelector('.os-pkg-name').textContent;
+    selectedPkgPrice = parseInt(el.querySelector('.os-pkg-price').textContent.replace(/[^0-9]/g, ''));
+    updateUnifiedOrderBar();
+}
+
+let selectedPkgName = '';
+let selectedPkgPrice = 0;
+
+function getBoxOrderData() {
+    let totalQty = 0, totalPrice = 0;
+    const items = [];
+    document.querySelectorAll('.os-box-card').forEach(card => {
+        const qty = parseInt(card.querySelector('.os-box-qty-input').value) || 0;
+        if (qty > 0) {
+            const price = parseFloat(card.dataset.price) || 0;
+            totalQty += qty;
+            totalPrice += qty * price;
+            items.push({
+                box_product_id: parseInt(card.dataset.bpid),
+                quantity_boxes: qty,
+                quantity_bottles: 0,
+                unit_type: 'box'
+            });
+        }
+    });
+    return { totalQty, totalPrice, items };
+}
+
+function updateUnifiedOrderBar() {
+    const bar = document.getElementById('unifiedOrderBar');
+    const box = getBoxOrderData();
+    const hasPkg = !!selectedPkgId;
+    const hasBox = box.totalQty > 0;
+
+    if (!hasPkg && !hasBox) {
+        bar.style.display = 'none';
+        document.body.classList.remove('cart-active');
+        return;
+    }
+
+    // Build summary text
+    let summaryParts = [];
+    let totalPrice = 0;
+    if (hasPkg) {
+        summaryParts.push('<i class="fas fa-gift"></i> ' + selectedPkgName);
+        totalPrice += selectedPkgPrice;
+    }
+    if (hasBox) {
+        summaryParts.push('<i class="fas fa-box"></i> น้ำมันหีบ ' + box.totalQty + ' หีบ');
+        totalPrice += box.totalPrice;
+    }
+    document.getElementById('orderSummaryText').innerHTML = summaryParts.join(' + ');
+    document.getElementById('unifiedTotalPrice').textContent = totalPrice.toLocaleString();
+    bar.style.display = '';
+    document.body.classList.add('cart-active');
+}
+
+// ── Place Unified Order (Package + Box combined) ──
+async function placeUnifiedOrder() {
+    const box = getBoxOrderData();
+    const hasPkg = !!selectedPkgId;
+    const hasBox = box.items.length > 0;
+
+    if (!hasPkg && !hasBox) {
+        alert('กรุณาเลือกแพ็กเกจ หรือระบุจำนวนหีบที่ต้องการสั่งซื้อ');
+        return;
+    }
+
+    const btn = document.getElementById('btnUnifiedOrder');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสั่งซื้อ...';
+
+    const apiUrl = '{{ url_for("oil_sales_bp.place_order") }}';
+    const headers = { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN };
+    let results = [];
+    let errors = [];
+
+    try {
+        // ── Bill 1: Package order (แพ็กเกจขวด) ──
+        if (hasPkg) {
+            try {
+                const resp = await fetch(apiUrl, {
+                    method: 'POST', headers,
+                    body: JSON.stringify({ package_id: selectedPkgId })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    results.push('🎁 ' + data.message);
+                } else {
+                    errors.push('แพ็กเกจ: ' + (data.message || 'เกิดข้อผิดพลาด'));
+                }
+            } catch(e) {
+                errors.push('แพ็กเกจ: ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+            }
+        }
+
+        // ── Bill 2: Box order (น้ำมันหีบ) ──
+        if (hasBox) {
+            try {
+                const resp = await fetch(apiUrl, {
+                    method: 'POST', headers,
+                    body: JSON.stringify({ items: box.items })
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    results.push('📦 ' + data.message);
+                } else {
+                    errors.push('หีบ: ' + (data.message || 'เกิดข้อผิดพลาด'));
+                }
+            } catch(e) {
+                errors.push('หีบ: ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+            }
+        }
+
+        // Show results
+        if (results.length > 0) {
+            let msg = results.join('<br>');
+            if (results.length > 1) {
+                msg = '<div style="font-size:.85rem;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px;margin-bottom:8px"><i class="fas fa-info-circle"></i> สร้าง 2 บิลแยกสำเร็จ</div>' + msg;
+            }
+            if (errors.length > 0) {
+                msg += '<br><div style="color:#dc2626;margin-top:6px">' + errors.join('<br>') + '</div>';
+            }
+            document.getElementById('successMsg').innerHTML = msg;
+            document.getElementById('successModal').style.display = '';
+            // Reset all selections
+            document.querySelectorAll('.os-pkg-card').forEach(c => c.classList.remove('selected'));
+            selectedPkgId = null; selectedPkgName = ''; selectedPkgPrice = 0;
+            document.querySelectorAll('.os-box-card').forEach(card => {
+                card.querySelector('.os-box-qty-input').value = 0;
+                card.querySelector('.box-subtotal-val').textContent = '0';
+            });
+            updateUnifiedOrderBar();
+        } else {
+            alert(errors.join('\n') || 'เกิดข้อผิดพลาด');
+        }
+    } catch(e) {
+        alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-paper-plane"></i> สั่งซื้อ';
+}
+
+// ── Place Order (Product-based, legacy) ──
+async function placeOrderProduct() {
+    const btn = document.getElementById('btnPlaceOrderOld');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสั่งซื้อ...';
+
+    const items = [];
+    document.querySelectorAll('.os-pcard').forEach(card => {
+        const qb = parseInt(card.querySelector('.qty-bottles').value);
+        const qx = parseInt(card.querySelector('.qty-boxes').value);
+        if (qb > 0 || qx > 0) {
+            items.push({
+                product_id: parseInt(card.dataset.productId),
+                quantity_bottles: qb,
+                quantity_boxes: qx,
+                variant_id: (card.querySelector('.selected-variant-id') || {}).value || null
+            });
+        }
+    });
+
+    if (items.length === 0) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> สั่งซื้อ';
+        return;
+    }
+
+    try {
+        const resp = await fetch('{{ url_for("oil_sales_bp.place_order") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+            body: JSON.stringify({ items })
+        });
+        const data = await resp.json();
+        if (data.success) {
+            document.getElementById('successMsg').textContent = data.message;
+            document.getElementById('successModal').style.display = '';
+            document.querySelectorAll('.qty-bottles, .qty-boxes, .os-qty-main').forEach(i => i.value = 0);
+            document.querySelectorAll('.subtotal-value').forEach(s => s.textContent = '0');
+            updateCart();
+        } else {
+            alert(data.message || 'เกิดข้อผิดพลาด');
+        }
+    } catch(e) {
+        alert('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-paper-plane"></i> สั่งซื้อ';
+}
+
+function closeModal() { document.getElementById('successModal').style.display = 'none'; }
+function showOrders() {
+    closeModal();
+    document.getElementById('tabOrders').click();
+}
+
+function showQRModal() {
+    const modal = document.getElementById('qrModal');
+    if (modal) modal.style.display = '';
+}
+
+function showSlipPreview(url) {
+    document.getElementById('slipPreviewImg').src = url;
+    document.getElementById('slipModal').style.display = '';
+}
+
+// ── Load My Orders ──
+async function loadMyOrders() {
+    const container = document.getElementById('ordersList');
+    container.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin me-2"></i> กำลังโหลด...</div>';
+
+    try {
+        const resp = await fetch('{{ url_for("oil_sales_bp.my_orders_api") }}');
+        const data = await resp.json();
+
+        if (data.qr_url) cachedQrUrl = data.qr_url;
+
+        if (data.success && data.orders.length > 0) {
+            // Update badge
+            const pending = data.orders.filter(o => o.status === 'pending').length;
+            const badge = document.getElementById('orderBadge');
+            if (pending > 0) { badge.textContent = pending; badge.style.display = ''; }
+            else { badge.style.display = 'none'; }
+
+            container.innerHTML = data.orders.map(o => renderOrderCard(o)).join('');
+        } else {
+            container.innerHTML = `<div class="os-orders-empty"><i class="fas fa-receipt"></i><p>ยังไม่มีคำสั่งซื้อ</p></div>`;
+        }
+    } catch(e) {
+        container.innerHTML = '<div class="text-center text-danger py-4">ไม่สามารถโหลดข้อมูลได้</div>';
+    }
+}
+
+const STATUS_MAP = {
+    pending: { label: t('os.status.pending', 'รอชำระเงิน'), cls: 'os-status-pending', icon: 'fas fa-clock' },
+    pending_review: { label: t('os.status.review', 'รอตรวจสอบ'), cls: 'os-status-review', icon: 'fas fa-search' },
+    reviewing: { label: t('os.status.review', 'รอตรวจสอบ'), cls: 'os-status-review', icon: 'fas fa-search' },
+    paid: { label: t('os.status.paid', 'ชำระเงินแล้ว'), cls: 'os-status-paid', icon: 'fas fa-credit-card' },
+    received: { label: t('os.status.received', 'รับน้ำมันแล้ว'), cls: 'os-status-received', icon: 'fas fa-check-circle' },
+    cancelled: { label: t('os.status.cancelled', 'ยกเลิก'), cls: 'os-status-cancelled', icon: 'fas fa-times-circle' }
+};
+
+function renderOrderCard(o) {
+    const statusKey = (o.status === 'pending' && o.slip_image_url) ? 'pending_review' : o.status;
+    const s = STATUS_MAP[statusKey] || STATUS_MAP.pending;
+    let itemsHTML = o.items.map(it => {
+        const sizeText = (it.size_label && it.size_label !== it.product_name) ? ` (${it.size_label})` : '';
+        const icon = it.quantity_boxes > 0 ? '<i class="fas fa-box" style="color:#f59e0b;margin-right:4px;font-size:.7rem"></i>' : '<i class="fas fa-wine-bottle" style="color:#6366f1;margin-right:4px;font-size:.7rem"></i>';
+        let qtyText = '';
+        if (it.quantity_bottles > 0) qtyText += it.quantity_bottles + ' ' + t('os.bottles', 'ขวด');
+        if (it.quantity_bottles > 0 && it.quantity_boxes > 0) qtyText += ' + ';
+        if (it.quantity_boxes > 0) qtyText += it.quantity_boxes + ' ' + t('os.boxes', 'หีบ');
+        return `<div class="os-order-item">
+            <span class="os-order-item-name">${icon}${it.product_name}${sizeText}</span>
+            <span class="os-order-item-qty">${qtyText} — ฿${it.subtotal.toLocaleString()}</span>
+        </div>`;
+    }).join('');
+
+    let actionsHTML = '';
+    if (o.status === 'pending') {
+        // Show slip upload or uploaded slip + re-upload option
+        if (o.slip_image_url) {
+            actionsHTML += `<span class="os-slip-thumb" onclick="showSlipPreview('${o.slip_image_url}')">
+                <img loading="lazy" decoding="async" src="${o.slip_image_url}" alt="slip"> สลิปแนบแล้ว <i class="fas fa-check"></i>
+            </span>`;
+            actionsHTML += `<label class="os-btn-upload-slip os-btn-reupload">
+                <i class="fas fa-redo"></i> อัพโหลดใหม่
+                <input type="file" accept="image/*" style="display:none" onchange="uploadSlip(${o.id}, this)">
+            </label>`;
+        } else {
+            actionsHTML += `<label class="os-btn-upload-slip">
+                <i class="fas fa-camera"></i> อัพโหลดสลิป
+                <input type="file" accept="image/*" style="display:none" onchange="uploadSlip(${o.id}, this)">
+            </label>`;
+        }
+        actionsHTML += `<button class="os-btn-cancel" onclick="cancelOrder(${o.id}, '${o.order_no}')"><i class="fas fa-times"></i> ยกเลิก</button>`;
+    } else if (o.status === 'paid') {
+        // Show pickup QR button for paid orders — with round/date validation
+        if (o.has_pickup_qr) {
+            actionsHTML += `<button class="os-btn-pickup-qr" onclick="showPickupQR(${o.id}, '${o.order_no}')"><i class="fas fa-qrcode"></i> แสดง QR รับน้ำมัน</button>`;
+        } else if (o.pickup_round_required) {
+            actionsHTML += `<div class="os-qr-warning os-qr-warning-round"><i class="fas fa-exclamation-triangle"></i> กรุณาเลือกรอบรับของก่อน จึงจะแสดง QR รับน้ำมันได้</div>`;
+        } else if (o.pickup_round_not_started) {
+            const rd = o.pickup_round;
+            actionsHTML += `<div class="os-qr-warning os-qr-warning-date"><i class="fas fa-clock"></i> ยังไม่ถึงรอบรับของ — เริ่ม ${rd ? rd.date : ''} ${rd ? rd.start_time : ''}</div>`;
+        }
+        if (o.slip_image_url) {
+            actionsHTML += `<span class="os-slip-thumb" onclick="showSlipPreview('${o.slip_image_url}')">
+                <img loading="lazy" decoding="async" src="${o.slip_image_url}" alt="slip"> ดูสลิป
+            </span>`;
+        }
+    } else if (o.status === 'received') {
+        actionsHTML += `<button class="os-btn-receipt" onclick='showReceipt(${JSON.stringify(o)})'><i class="fas fa-receipt"></i> ใบเสร็จรับน้ำมัน</button>`;
+        if (o.slip_image_url) {
+            actionsHTML += `<span class="os-slip-thumb" onclick="showSlipPreview('${o.slip_image_url}')">
+                <img loading="lazy" decoding="async" src="${o.slip_image_url}" alt="slip"> ดูสลิป
+            </span>`;
+        }
+    } else if (o.slip_image_url) {
+        actionsHTML += `<span class="os-slip-thumb" onclick="showSlipPreview('${o.slip_image_url}')">
+            <img loading="lazy" decoding="async" src="${o.slip_image_url}" alt="slip"> ดูสลิป
+        </span>`;
+    }
+
+    // QR hint for pending orders
+    let qrHintHTML = '';
+    if (o.status === 'pending' && cachedQrUrl) {
+        qrHintHTML = `<div class="os-order-qr-hint" onclick="showQRModal()">
+            <i class="fas fa-qrcode"></i> กดดู QR Code เพื่อชำระเงิน
+        </div>`;
+    }
+
+    // Pickup round info
+    let pickupRoundHTML = '';
+    if (o.status === 'pending' || o.status === 'paid') {
+        if (o.pickup_round) {
+            pickupRoundHTML = `<div class="os-pickup-round-info">
+                <i class="fas fa-truck-loading"></i>
+                <div>
+                    <strong>${o.pickup_round.title}</strong><br>
+                    <small><i class="fas fa-calendar-day"></i> ${o.pickup_round.date} &nbsp; <i class="fas fa-clock"></i> ${o.pickup_round.start_time}-${o.pickup_round.end_time}</small>
+                    ${o.pickup_round.location ? `<br><small><i class="fas fa-map-marker-alt"></i> ${o.pickup_round.location}</small>` : ''}
+                </div>
+                <button class="os-btn-change-round" onclick="openPickupRoundModal(${o.id})" title="เปลี่ยนรอบ"><i class="fas fa-exchange-alt"></i></button>
+            </div>`;
+        } else {
+            pickupRoundHTML = `<div class="os-pickup-round-select" onclick="openPickupRoundModal(${o.id})">
+                <i class="fas fa-truck-loading"></i> เลือกรอบรับของ
+            </div>`;
+        }
+    } else if (o.pickup_round) {
+        pickupRoundHTML = `<div class="os-pickup-round-info">
+            <i class="fas fa-truck-loading"></i>
+            <div>
+                <strong>${o.pickup_round.title}</strong><br>
+                <small><i class="fas fa-calendar-day"></i> ${o.pickup_round.date} &nbsp; <i class="fas fa-clock"></i> ${o.pickup_round.start_time}-${o.pickup_round.end_time}</small>
+                ${o.pickup_round.location ? `<br><small><i class="fas fa-map-marker-alt"></i> ${o.pickup_round.location}</small>` : ''}
+            </div>
+        </div>`;
+    }
+    // Order type badge
+    let typeBadge = '';
+    if (o.order_type === 'box') {
+        typeBadge = '<span style="display:inline-block;background:#fef3c7;color:#92400e;font-size:.68rem;font-weight:600;padding:2px 8px;border-radius:4px;margin-left:6px"><i class="fas fa-box"></i> น้ำมันหีบ</span>';
+    } else if (o.order_type === 'mixed') {
+        typeBadge = '<span style="display:inline-block;background:#e0e7ff;color:#4338ca;font-size:.68rem;font-weight:600;padding:2px 8px;border-radius:4px;margin-left:6px"><i class="fas fa-layer-group"></i> แพ็กเกจ + หีบ</span>';
+    } else if (o.package_name) {
+        typeBadge = '<span style="display:inline-block;background:#ede9fe;color:#6d28d9;font-size:.68rem;font-weight:600;padding:2px 8px;border-radius:4px;margin-left:6px"><i class="fas fa-gift"></i> ' + o.package_name + '</span>';
+    }
+
+    return `<div class="os-order-card">
+        <div class="os-order-top">
+            <div><span class="os-order-no">${o.order_no}</span>${typeBadge}<br><span class="os-order-date">${o.created_at}</span></div>
+            <span class="os-status ${s.cls}"><i class="${s.icon}"></i> ${s.label}</span>
+        </div>
+        <div class="os-order-items">${itemsHTML}</div>
+        <div class="os-order-total-row">
+            <span class="os-order-total-label">รวมทั้งหมด</span>
+            <span class="os-order-total-value">฿${o.total_amount.toLocaleString()}</span>
+        </div>
+        ${pickupRoundHTML}
+        ${qrHintHTML}
+        <div class="os-order-actions">${actionsHTML}</div>
+    </div>`;
+}
+
+// ── Upload Slip ──
+async function uploadSlip(orderId, input) {
+    if (!input.files || !input.files[0]) return;
+    const formData = new FormData();
+    formData.append('slip', input.files[0]);
+
+    try {
+        const resp = await fetch(`{{ url_for('oil_sales_bp.shop') }}api/upload-slip/${orderId}`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': CSRF_TOKEN },
+            body: formData
+        });
+        const data = await resp.json();
+        if (data.success) {
+            alert('อัพโหลดสลิปเรียบร้อย ✅');
+            loadMyOrders();
+        } else {
+            alert(data.message || 'เกิดข้อผิดพลาด');
+        }
+    } catch(e) {
+        alert('ไม่สามารถอัพโหลดได้');
+    }
+}
+
+function cancelOrder(orderId, orderNo) {
+    document.getElementById('cancelOrderId').value = orderId;
+    document.getElementById('cancelOrderNo').textContent = orderNo || '#' + orderId;
+    document.getElementById('cancelReason').value = '';
+    document.getElementById('cancelModal').style.display = '';
+}
+function closeCancelModal() { document.getElementById('cancelModal').style.display = 'none'; }
+
+// ── Receipt Modal ──
+function showReceipt(o) {
+    document.getElementById('rcptOrderNo').textContent = o.order_no;
+    document.getElementById('rcptDate').textContent = o.created_at;
+    document.getElementById('rcptUser').textContent = o.user_name || '{{ current_user.name or current_user.username }}';
+    document.getElementById('rcptRef').textContent = 'OIL-' + o.order_no.replace(/[^0-9]/g, '') + '-' + Date.now().toString(36).toUpperCase();
+    document.getElementById('rcptTimestamp').textContent = new Date().toLocaleString('th-TH');
+    document.getElementById('rcptTotal').textContent = '฿' + o.total_amount.toLocaleString();
+
+    // Items
+    const itemsEl = document.getElementById('rcptItems');
+    itemsEl.innerHTML = o.items.map(it => {
+        let qtyText = '';
+        if (it.quantity_bottles > 0) qtyText += it.quantity_bottles + ' ' + t('os.bottles', 'ขวด');
+        if (it.quantity_bottles > 0 && it.quantity_boxes > 0) qtyText += ' + ';
+        if (it.quantity_boxes > 0) qtyText += it.quantity_boxes + ' ' + t('os.boxes', 'หีบ');
+        const sizeText = (it.size_label && it.size_label !== it.product_name) ? ` (${it.size_label})` : '';
+        return `<div class="os-receipt-item">
+            <span class="os-receipt-item-name">${it.product_name}${sizeText}</span>
+            <span class="os-receipt-item-qty">${qtyText}</span>
+            <span class="os-receipt-item-price">฿${it.subtotal.toLocaleString()}</span>
+        </div>`;
+    }).join('');
+
+    // Pickup round
+    const pickupEl = document.getElementById('rcptPickup');
+    if (o.pickup_round) {
+        pickupEl.style.display = '';
+        document.getElementById('rcptPickupText').textContent = o.pickup_round.title + ' — ' + o.pickup_round.date;
+    } else {
+        pickupEl.style.display = 'none';
+    }
+
+    document.getElementById('receiptModal').style.display = '';
+}
+
+// Load html2canvas for download
+if (!window.html2canvas) {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    document.head.appendChild(s);
+}
+
+async function downloadReceipt() {
+    const el = document.getElementById('receiptContent');
+    try {
+        const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#fff' });
+        const link = document.createElement('a');
+        link.download = 'receipt_' + (document.getElementById('rcptOrderNo').textContent || 'order') + '.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    } catch(e) { alert('ไม่สามารถบันทึกรูปได้'); }
+}
+
+async function shareReceipt() {
+    const el = document.getElementById('receiptContent');
+    try {
+        const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: '#fff' });
+        canvas.toBlob(async (blob) => {
+            const file = new File([blob], 'receipt.png', { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ title: 'ใบเสร็จรับน้ำมัน', files: [file] });
+            } else {
+                // Fallback: download
+                const link = document.createElement('a');
+                link.download = 'receipt.png';
+                link.href = URL.createObjectURL(blob);
+                link.click();
+            }
+        }, 'image/png');
+    } catch(e) { alert('ไม่สามารถแชร์ได้'); }
+}
+
+async function executeCancelOrder() {
+    const orderId = document.getElementById('cancelOrderId').value;
+    const reason = document.getElementById('cancelReason').value || 'ยกเลิกโดยผู้ใช้';
+    const btn = document.getElementById('btnConfirmCancel');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังยกเลิก...';
+    try {
+        const resp = await fetch(`{{ url_for("oil_sales_bp.shop") }}api/cancel-order/${orderId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+            body: JSON.stringify({ reason })
+        });
+        const data = await resp.json();
+        closeCancelModal();
+        if (data.success) {
+            document.getElementById('successMsg').textContent = data.message;
+            document.getElementById('successModal').querySelector('.os-modal-icon').className = 'os-modal-icon';
+            document.getElementById('successModal').querySelector('.os-modal-icon').innerHTML = '<i class="fas fa-check-circle" style="color:#10b981"></i>';
+            document.getElementById('successModal').querySelector('h3').textContent = 'ยกเลิกแล้ว';
+            document.getElementById('successModal').style.display = '';
+        } else {
+            alert(data.message || 'เกิดข้อผิดพลาด');
+        }
+        loadMyOrders();
+    } catch(e) { alert('เกิดข้อผิดพลาด'); closeCancelModal(); }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-times-circle"></i> ยืนยันยกเลิก';
+}
+
+// ── Pickup QR ──
+async function showPickupQR(orderId, orderNo) {
+    document.getElementById('pickupOrderNo').textContent = orderNo;
+    document.getElementById('pickupExpires').textContent = '';
+    document.getElementById('pickupQRContainer').innerHTML = '<div class="os-pickup-loading"><i class="fas fa-spinner fa-spin"></i></div>';
+    document.getElementById('pickupQRModal').style.display = '';
+
+    try {
+        const resp = await fetch(`{{ url_for('oil_sales_bp.shop') }}api/my-pickup-qr/${orderId}`);
+        const data = await resp.json();
+        if (data.success) {
+            // Generate QR code
+            const qr = qrcode(0, 'M');
+            qr.addData(data.pickup_url);
+            qr.make();
+            document.getElementById('pickupQRContainer').innerHTML = qr.createImgTag(6, 8);
+            if (data.expires) {
+                document.getElementById('pickupExpires').textContent = `หมดอายุ: ${data.expires}`;
+            }
+        } else {
+            document.getElementById('pickupQRContainer').innerHTML = `<p style="color:#ef4444;padding:20px">${data.message}</p>`;
+        }
+    } catch(e) {
+        document.getElementById('pickupQRContainer').innerHTML = '<p style="color:#ef4444;padding:20px">ไม่สามารถโหลด QR ได้</p>';
+    }
+}
+
+// Load orders count on page load
+document.addEventListener('DOMContentLoaded', () => {
+    fetch('{{ url_for("oil_sales_bp.my_orders_api") }}')
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                if (data.qr_url) cachedQrUrl = data.qr_url;
+                const pending = data.orders.filter(o => o.status === 'pending').length;
+                const badge = document.getElementById('orderBadge');
+                if (pending > 0) { badge.textContent = pending; badge.style.display = ''; }
+            }
+        }).catch(() => {});
+});
+
+// ── Pickup Round Selection ──
+let _prOrderId = null;
+
+async function openPickupRoundModal(orderId) {
+    _prOrderId = orderId;
+    // Create modal if not exists
+    let overlay = document.getElementById('pickupRoundSelectModal');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'pickupRoundSelectModal';
+        overlay.className = 'os-pr-modal-overlay';
+        overlay.innerHTML = `
+            <div class="os-pr-modal">
+                <div class="os-pr-modal-header">
+                    <h3><i class="fas fa-truck-loading" style="margin-right:6px"></i> เลือกรอบรับของ</h3>
+                    <button onclick="closePickupRoundSelectModal()" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#94a3b8">&times;</button>
+                </div>
+                <div class="os-pr-modal-body" id="prRoundsList">
+                    <div class="os-pr-empty"><i class="fas fa-spinner fa-spin"></i> กำลังโหลด...</div>
+                </div>
+                <div class="os-pr-modal-footer">
+                    <button onclick="closePickupRoundSelectModal()">ปิด</button>
+                </div>
+            </div>`;
+        document.body.appendChild(overlay);
+        overlay.addEventListener('click', e => { if (e.target === overlay) closePickupRoundSelectModal(); });
+    }
+    overlay.style.display = 'flex';
+
+    // Fetch rounds
+    try {
+        const res = await fetch('{{ url_for("oil_sales_bp.user_pickup_rounds_api") }}');
+        const data = await res.json();
+        const container = document.getElementById('prRoundsList');
+        if (!data.success || data.rounds.length === 0) {
+            container.innerHTML = '<div class="os-pr-empty"><i class="fas fa-calendar-times" style="font-size:2rem;display:block;margin-bottom:8px"></i>ยังไม่มีรอบรับของเปิดให้เลือก</div>';
+            return;
+        }
+        container.innerHTML = data.rounds.map(r => {
+            const isFull = r.is_full;
+            const slotsText = r.max_slots > 0
+                ? (isFull ? '<span class="full">เต็มแล้ว</span>' : `<span class="available">เหลือ ${r.slots_left} ที่</span> / ${r.max_slots} ที่`)
+                : '<span class="available">ไม่จำกัดจำนวน</span>';
+            return `<div class="os-pr-round-card ${isFull ? 'is-full' : ''}" onclick="${isFull ? '' : 'selectPickupRound(' + r.id + ')'}">
+                <div class="os-pr-round-title">${r.title}</div>
+                <div class="os-pr-round-detail">
+                    <i class="fas fa-calendar-day"></i> ${r.pickup_date} &nbsp; <i class="fas fa-clock"></i> ${r.start_time} - ${r.end_time}
+                    ${r.location ? '<br><i class="fas fa-map-marker-alt" style="color:#ef4444"></i> ' + r.location : ''}
+                </div>
+                <div class="os-pr-round-slots">${slotsText}</div>
+            </div>`;
+        }).join('');
+    } catch (e) {
+        document.getElementById('prRoundsList').innerHTML = '<div class="os-pr-empty" style="color:#ef4444">เกิดข้อผิดพลาด</div>';
+    }
+}
+
+function closePickupRoundSelectModal() {
+    const m = document.getElementById('pickupRoundSelectModal');
+    if (m) m.style.display = 'none';
+}
+
+async function selectPickupRound(roundId) {
+    if (!_prOrderId) return;
+    try {
+        const res = await fetch(`{{ url_for('oil_sales_bp.shop') }}api/select-pickup-round/${_prOrderId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+            body: JSON.stringify({ round_id: roundId })
+        });
+        const result = await res.json();
+        if (result.success) {
+            closePickupRoundSelectModal();
+            loadMyOrders(); // Refresh orders
+            alert(result.message);
+        } else {
+            alert(result.message || 'เกิดข้อผิดพลาด');
+        }
+    } catch (e) {
+        alert('เกิดข้อผิดพลาดในการเชื่อมต่อ');
+    }
+}
+
+// ── Init Bottle Lock on page load ──
+function initBottleLock() {
+    if (BOTTLE_REMAINING <= 0) return;
+    document.querySelectorAll('.os-pcard').forEach(card => {
+        const mode = getActiveMode(card);
+        const autoLock = card.dataset.autoLock === 'true';
+        if (mode === 'bottle' && autoLock) {
+            card.querySelector('.os-qty-main').value = BOTTLE_REMAINING;
+            card.querySelector('.qty-bottles').value = BOTTLE_REMAINING;
+            card.querySelector('.os-pcard-qty').classList.add('os-qty-locked');
+            const hint = card.querySelector('.os-qty-locked-hint');
+            if (hint) hint.style.display = '';
+            updateSubtotal(card);
+        }
+    });
+    updateCart();
+}
+
+document.addEventListener('DOMContentLoaded', initBottleLock);
+
+// ── Box Qty Change (updates unified order bar) ──
+function getTotalBoxesInCart() {
+    let total = 0;
+    document.querySelectorAll('.os-box-card .os-box-qty-input').forEach(inp => total += parseInt(inp.value) || 0);
+    return total;
+}
+
+function showBoxQuotaToast() {
+    let overlay = document.getElementById('quotaOverlay');
+    let toast = document.getElementById('quotaToast');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'quotaOverlay';
+        overlay.className = 'os-quota-toast-overlay';
+        overlay.onclick = hideQuotaToast;
+        document.body.appendChild(overlay);
+    }
+    if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'quotaToast';
+        toast.className = 'os-quota-toast';
+        toast.innerHTML = '<i class="fas fa-ban"></i> <span></span>';
+        document.body.appendChild(toast);
+    }
+    const msg = BOX_REMAINING <= 0
+        ? `โควต้าหีบเต็ม! ใช้ครบ ${BOX_LIMIT} หีบแล้ว`
+        : `เหลืออีก ${BOX_REMAINING} หีบเท่านั้น (จำกัด ${BOX_LIMIT} หีบ/เดือน)`;
+    toast.querySelector('span').textContent = msg;
+    toast.style.background = 'linear-gradient(135deg, #92400e, #d97706)';
+    overlay.classList.add('show');
+    toast.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(hideQuotaToast, 2500);
+}
+
+function changeBoxQty(btn, delta) {
+    const card = btn.closest('.os-box-card');
+    const input = card.querySelector('.os-box-qty-input');
+    let val = parseInt(input.value) || 0;
+    let newVal = val + delta;
+    if (newVal < 0) newVal = 0;
+
+    // Enforce box limit
+    if (delta > 0) {
+        const currentTotal = getTotalBoxesInCart();
+        if (currentTotal >= BOX_REMAINING) {
+            showBoxQuotaToast();
+            return;
+        }
+    }
+
+    input.value = newVal;
+    // Update subtotal on card
+    const price = parseFloat(card.dataset.price) || 0;
+    card.querySelector('.box-subtotal-val').textContent = (newVal * price).toLocaleString();
+    // Refresh unified order bar
+    updateUnifiedOrderBar();
+}
+
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}ดูบทสนทนา{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}">
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+        <div class="ai-admin-head">
+            <div>
+                <h1>{{ conv.title or 'บทสนทนา' }}</h1>
+                <p>{{ conv.user.name if conv.user else conv.user_id }} · {{ conv.created_at.strftime('%d/%m/%Y %H:%M') if conv.created_at else '' }}</p>
+            </div>
+            <a class="ai-btn ai-btn-ghost" href="{{ url_for('ai_bp.admin_conversations') }}"><i class="fas fa-arrow-left"></i> กลับ</a>
+        </div>
+        <div class="ai-card">
+            {% if truncated %}
+            <p style="color:var(--muted);font-size:.82rem;margin:0 0 12px">แสดง 200 ข้อความล่าสุดของบทสนทนานี้</p>
+            {% endif %}
+            {% for m in messages %}
+            <div class="ai-msg-admin is-{{ m.role }}">
+                <div class="role">{{ m.role }} · {{ m.created_at.strftime('%H:%M') if m.created_at else '' }}</div>
+                <div class="body">{{ m.content }}</div>
+                {% if m.provider %}
+                <div class="meta">{{ m.provider }} / {{ m.model }} · {{ m.latency_ms }} ms</div>
+                {% endif %}
+            </div>
+            {% else %}
+            <p style="color:var(--muted)">ไม่มีข้อความในบทสนทนานี้</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

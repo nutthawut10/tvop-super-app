@@ -1,0 +1,14 @@
+<nav class="app-module-nav app-bottom-tabbar app-module-nav--oil" aria-label="{{ _('tab.oil.menu') }}">
+    <a href="{{ url_for('main.user_dashboard') }}" class="app-module-nav-item app-module-nav-fab{% if request.endpoint == 'main.user_dashboard' %} active{% endif %}">
+        <i class="fas fa-qrcode"></i><span>{{ _('tab.oil.claim') }}</span>
+    </a>
+    <a href="{{ url_for('main.user_dashboard') }}#oil-history" class="app-module-nav-item{% if false %} active{% endif %}">
+        <i class="fas fa-clock-rotate-left"></i><span>{{ _('tab.oil.history') }}</span>
+    </a>
+    <a href="{{ url_for('oil_sales_bp.shop') }}" class="app-module-nav-item{% if request.endpoint == 'oil_sales_bp.shop' %} active{% endif %}">
+        <i class="fas fa-store"></i><span>{{ _('tab.oil.shop') }}</span>
+    </a>
+    <a href="{{ url_for('main.index') }}" class="app-module-nav-item">
+        <i class="fas fa-house"></i><span>{{ _('tab.portal') }}</span>
+    </a>
+</nav>

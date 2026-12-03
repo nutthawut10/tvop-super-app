@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}รายงาน Skill Matrix{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app sk-admin">
+    {% include 'skill/_admin_nav.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+    {% set r = report %}
+    <section class="sk-hero">
+        <div>
+            <p>Management Report</p>
+            <h1>รายงานองค์กรแบบแดชบอร์ด Excel</h1>
+            <p>พร้อมส่งออก CSV ตาม คะแนนประเมิน / IDP / Promotion</p>
+        </div>
+        <div class="sk-hero-actions">
+            <a class="sk-btn" href="{{ url_for('skill_bp.admin_export', kind='assessment', **qs) }}">Assessment</a>
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_export', kind='idp', **qs) }}">IDP</a>
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_export', kind='promotion', **qs) }}">Promotion</a>
+        </div>
+    </section>
+    <form class="sk-toolbar" method="get">
+        {% include 'skill/_qs_hidden.html' %}
+        <select class="sk-select" name="unit" onchange="this.form.submit()">
+            <option value="">ทุกหน่วย</option>
+            {% for u in r.filters.units %}<option value="{{ u }}" {{ 'selected' if request.args.get('unit')==u else '' }}>{{ r.filters.unit_labels[u].label if r.filters.unit_labels.get(u) else u }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="department" onchange="this.form.submit()">
+            <option value="">ทุกแผนก</option>
+            {% for d in r.filters.departments %}<option value="{{ d }}" {{ 'selected' if request.args.get('department')==d else '' }}>{{ d }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="jl" onchange="this.form.submit()">
+            <option value="">ทุก JL</option>
+            {% for j in r.filters.jls %}<option value="{{ j }}" {{ 'selected' if request.args.get('jl')==j else '' }}>{{ j }}</option>{% endfor %}
+        </select>
+    </form>
+    <div class="sk-grid">
+        <div class="sk-card">
+            <h2>กำลังคนตามหน่วย</h2>
+            <p class="sk-sub">กดจำนวนเพื่อดูรายชื่อและเข้าหน้า Skill ของแต่ละคน</p>
+            <table class="sk-table sk-table-auto">
+                {% for k,v in r.units %}
+                {% set ul = r.filters.unit_labels.get(k) if r.filters.unit_labels else none %}
+                {% set ukey = k if k and k != '—' else '_blank' %}
+                <tr>
+                    <td>
+                        <button type="button" class="sk-drill-name" data-sk-people="unit" data-key="{{ ukey }}">
+                            <div class="sk-unit-name">
+                                <b>{{ k or '—' }}</b>
+                                {% if ul and ul.th %}<small>{{ ul.th }}</small>
+                                {% elif ul and ul.en %}<small>{{ ul.en }}</small>{% endif %}
+                            </div>
+                        </button>
+                    </td>
+                    <td><button type="button" class="sk-count-link" data-sk-people="unit" data-key="{{ ukey }}">{{ v }}</button></td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+        <div class="sk-card">
+            <h2>ตาม Job Level</h2>
+            <p class="sk-sub">กดจำนวนเพื่อดูรายชื่อและเข้าหน้า Skill ของแต่ละคน</p>
+            <table class="sk-table sk-table-auto">
+                {% for k,v in r.jls %}
+                {% set jkey = k if k and k != '—' else '_blank' %}
+                <tr>
+                    <td><button type="button" class="sk-drill-name" data-sk-people="jl" data-key="{{ jkey }}">{{ k }}</button></td>
+                    <td><button type="button" class="sk-count-link" data-sk-people="jl" data-key="{{ jkey }}">{{ v }}</button></td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+    <div class="sk-modal" id="skPeopleModal" hidden>
+        <div class="sk-modal-panel sk-people-panel" role="dialog" aria-modal="true" aria-labelledby="skPeopleTitle">
+            <div class="sk-modal-head">
+                <div>
+                    <p class="sk-kicker">รายชื่อพนักงาน</p>
+                    <h2 id="skPeopleTitle">รายชื่อ</h2>
+                    <p class="sk-sub" id="skPeopleSub">กดการ์ดเพื่อดู Skill Matrix</p>
+                </div>
+                <button type="button" class="sk-btn-lite" data-sk-close-people aria-label="ปิด"><i class="fas fa-xmark"></i> ปิด</button>
+            </div>
+            <input class="sk-input sk-people-search" id="skPeopleSearch" type="search" placeholder="ค้นหาชื่อ / รหัส / แผนก" aria-label="ค้นหาชื่อ รหัส หรือแผนกในรายชื่อ" hidden>
+            <div class="sk-people-list" id="skPeopleBody"></div>
+        </div>
+    </div>
+    <div class="sk-grid" style="margin-top:12px">
+        <div class="sk-card">
+            <h2>Talent Indicator</h2>
+            <table class="sk-table sk-table-auto">{% for x in r.talent %}<tr><td>{{ x.key }}</td><td>{{ x.count }}</td></tr>{% endfor %}</table>
+        </div>
+        <div class="sk-card">
+            <h2>Priority ของผลการประเมิน</h2>
+            <table class="sk-table sk-table-auto">{% for x in r.priority %}<tr><td>{{ x.label }}</td><td>{{ x.count }}</td></tr>{% endfor %}</table>
+        </div>
+    </div>
+    <div class="sk-card" style="margin-top:12px">
+        <h2>พร้อมสอบเทียบ (Ready for Calibration)</h2>
+        <div class="sk-list">
+            {% for row in r.ready %}
+            <a class="sk-row" href="{{ url_for('skill_bp.admin_person', emp_id=row.employee.id, **qs) }}">
+                <div>
+                    <b>{{ row.employee.live_name }}</b>
+                    <small>{{ row.employee.live_jl }} · {{ row.talent }} · {{ row.employee.unit_code }}</small>
+                </div>
+                <span class="sk-tone pass">{{ row.summary.achievement }}%</span>
+            </a>
+            {% else %}
+            <p class="sk-sub">ยังไม่มีรายการในตัวกรองนี้</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

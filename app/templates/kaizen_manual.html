@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% from "kaizen/_manual_figures.html" import figure with context %}
+
+{% block title %}คู่มือการใช้งาน — {{ kz_app_name }}{% endblock %}
+
+{% block body_class %} kz-manual-page{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_manual.css') }}">
+{% include "kaizen/_dialog_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set kz_title = 'คู่มือการใช้งาน' %}
+{% set kz_subtitle = 'ฉบับสมบูรณ์ · อ่านง่าย · Export PDF ได้' %}
+{% set kz_actions %}
+<a href="{{ url_for('kaizen_bp.kaizen_manual_pdf') }}" class="kz-btn kz-btn-primary kz-btn-sm" id="kzManualPdfBtn">
+    <i class="fas fa-file-pdf"></i> Export PDF
+</a>
+<button type="button" class="kz-btn kz-btn-outline kz-btn-sm" id="kzManualPrintBtn">
+    <i class="fas fa-print"></i> พิมพ์
+</button>
+{% endset %}
+{% include "kaizen/_header.html" %}
+
+<div class="kz-page kz-manual">
+    <section class="kz-manual-hero">
+        <div class="kz-manual-hero-copy">
+            <p class="kz-manual-kicker"><i class="fas fa-book-open"></i> User Guide · v{{ manual_version }}</p>
+            <h1>{{ kz_app_name }}</h1>
+            <p class="kz-manual-lead">{{ manual_subtitle }}</p>
+            <div class="kz-manual-hero-actions">
+                <a href="#sec-submit" class="kz-btn kz-btn-primary kz-btn-sm"><i class="fas fa-paper-plane"></i> เริ่มส่งงาน</a>
+                <a href="#sec-workflow" class="kz-btn kz-btn-outline kz-btn-sm"><i class="fas fa-route"></i> ดู Workflow</a>
+                <a href="{{ url_for('kaizen_bp.kaizen_manual_pdf') }}" class="kz-btn kz-btn-outline kz-btn-sm"><i class="fas fa-file-pdf"></i> ดาวน์โหลด PDF</a>
+                {% if current_user.has_kaizen_access or current_user.is_superadmin %}
+                <button type="button" class="kz-btn kz-btn-outline kz-btn-sm" id="kzManualRefreshShots"
+                        data-url="{{ url_for('kaizen_bp.kaizen_manual_refresh_images') }}">
+                    <i class="fas fa-camera"></i> แคปภาพใหม่
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        <div class="kz-manual-tips" aria-label="เคล็ดลับด่วน">
+            {% for tip in quick_tips %}
+            <article class="kz-manual-tip tip-{{ tip.tone|default('emerald') }}">
+                <span class="kz-manual-tip-ic" aria-hidden="true"><i class="fas {{ tip.icon }}"></i></span>
+                <div>
+                    <strong>{{ tip.title }}</strong>
+                    <span>{{ tip.text }}</span>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <div class="kz-manual-layout">
+        <aside class="kz-manual-toc" id="kzManualToc" aria-label="สารบัญ">
+            <div class="kz-manual-toc-head">
+                <strong><i class="fas fa-list"></i> สารบัญ</strong>
+                <label class="kz-manual-search">
+                    <i class="fas fa-search"></i>
+                    <input type="search" id="kzManualSearch" placeholder="ค้นหาในคู่มือ..." autocomplete="off">
+                </label>
+            </div>
+            <nav class="kz-manual-toc-nav">
+                {% for sec in sections %}
+                <a href="#sec-{{ sec.id }}" class="kz-manual-toc-link" data-section="{{ sec.id }}">
+                    <i class="fas {{ sec.icon }}"></i>
+                    <span>
+                        <b>{{ sec.title }}</b>
+                        <em>{{ sec.audience }}</em>
+                    </span>
+                </a>
+                {% endfor %}
+            </nav>
+            <a href="{{ url_for('kaizen_bp.kaizen_manual_pdf') }}" class="kz-manual-toc-pdf">
+                <i class="fas fa-file-pdf"></i> Export PDF ทั้งเล่ม
+            </a>
+        </aside>
+
+        <main class="kz-manual-main" id="kzManualMain">
+            {% for sec in sections %}
+            <article class="kz-manual-section tone-{{ sec.tone }}" id="sec-{{ sec.id }}" data-section="{{ sec.id }}">
+                <header class="kz-manual-section-head">
+                    <span class="kz-manual-section-ic"><i class="fas {{ sec.icon }}"></i></span>
+                    <div>
+                        <p class="kz-manual-audience"><i class="fas fa-user-tag"></i> {{ sec.audience }}</p>
+                        <h2>{{ sec.title }}</h2>
+                        <p class="kz-manual-summary">{{ sec.summary }}</p>
+                    </div>
+                </header>
+
+                <div class="kz-manual-section-body">
+                    {% for chunk in sec.blocks %}
+                        {% if chunk.type == 'p' %}
+                        <p class="kz-manual-p">{{ chunk.text }}</p>
+
+                        {% elif chunk.type == 'ul' %}
+                        <ul class="kz-manual-ul">
+                            {% for item in chunk.entries %}
+                            <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+
+                        {% elif chunk.type == 'steps' %}
+                        <ol class="kz-manual-steps">
+                            {% for step in chunk.entries %}
+                            <li>
+                                <strong>{{ step.title }}</strong>
+                                <span>{{ step.text }}</span>
+                            </li>
+                            {% endfor %}
+                        </ol>
+
+                        {% elif chunk.type == 'callout' %}
+                        <aside class="kz-manual-callout tone-{{ chunk.tone }}">
+                            <strong>
+                                {% if chunk.tone == 'tip' %}<i class="fas fa-lightbulb"></i> เคล็ดลับ
+                                {% elif chunk.tone == 'warn' %}<i class="fas fa-triangle-exclamation"></i> ข้อควรระวัง
+                                {% else %}<i class="fas fa-circle-info"></i> หมายเหตุ
+                                {% endif %}
+                                — {{ chunk.title }}
+                            </strong>
+                            <p>{{ chunk.text }}</p>
+                        </aside>
+
+                        {% elif chunk.type == 'figure' %}
+                        {{ figure(chunk.kind, chunk.caption) }}
+
+                        {% elif chunk.type == 'table' %}
+                        <div class="kz-manual-table-wrap">
+                            <table class="kz-manual-table">
+                                <thead>
+                                    <tr>
+                                        {% for h in chunk.headers %}
+                                        <th>{{ h }}</th>
+                                        {% endfor %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in chunk.rows %}
+                                    <tr>
+                                        {% for cell in row %}
+                                        <td>{{ cell }}</td>
+                                        {% endfor %}
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </article>
+            {% endfor %}
+
+            <footer class="kz-manual-footer">
+                <p>คู่มือเวอร์ชัน {{ manual_version }} · {{ kz_app_name }}</p>
+                <div class="kz-manual-footer-actions">
+                    <a href="{{ url_for('kaizen_bp.kaizen_submit') }}" class="kz-btn kz-btn-primary kz-btn-sm"><i class="fas fa-paper-plane"></i> ไปส่งงาน</a>
+                    <a href="{{ url_for('kaizen_bp.kaizen_manual_pdf') }}" class="kz-btn kz-btn-outline kz-btn-sm"><i class="fas fa-file-pdf"></i> Export PDF</a>
+                </div>
+            </footer>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include "kaizen/_dialog_scripts.html" %}
+<script src="{{ url_for('static', filename='js/kaizen_manual.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+{% endblock %}

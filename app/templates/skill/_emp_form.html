@@ -1,0 +1,63 @@
+{# ฟอร์มพนักงาน — ใช้ร่วมกันทั้งหน้ารายชื่อ (เพิ่ม/แก้) และหน้ารายคน
+   หลักการ: ระบบหลัก (users) เป็นเจ้าของตัวตน — ชื่อ / ตำแหน่ง / JL / แผนก
+            Skill Matrix เป็นเจ้าของ หน่วย / Track / JD / ส่วนงาน / สายงาน / สถานะ
+   ค่าที่เติมได้ผ่าน data-sk-fill: employee_code, full_name, position_title, jl_label, unit_code, source_department,
+            section, line_name, track, jd_code, is_active, user_id, user_name, user_code, user_dept, user_title, user_email #}
+{% import 'skill/_forms.html' as f %}
+
+{% macro emp_fields(units, is_new=false, emp=none, can_open_users=false) -%}
+    {% set u = emp.user if emp and emp.user_id else none %}
+    <div class="sk-field-wide sk-src-box" data-sk-user-box data-sk-emp-code="{{ emp.employee_code if emp else '' }}">
+        <div class="sk-src-head">
+            <b><i class="fas fa-id-badge" aria-hidden="true"></i> ตัวตนจากระบบหลัก (บัญชีผู้ใช้ Super App)</b>
+            <span class="sk-chip sk-src-state" data-sk-user-state>{{ 'ผูกแล้ว · ซิงก์อัตโนมัติ' if u else 'ยังไม่ผูก · กรอกเอง' }}</span>
+        </div>
+        <div class="sk-user-card" data-sk-user-card {{ '' if u else 'hidden' }}>
+            <div class="sk-avatar" aria-hidden="true" data-sk-text="user_initial">{{ (u.thai_name or u.name or '?')[:1] if u else '' }}</div>
+            <div class="sk-user-card-main">
+                <b data-sk-text="user_name">{{ (u.thai_name or u.name) if u else '' }}</b>
+                <span class="sk-sub" data-sk-text="user_meta">{% if u %}{{ u.employee_id }} · {{ u.department or '—' }} · {{ u.job_title or '—' }}{% if u.email %} · {{ u.email }}{% endif %}{% endif %}</span>
+            </div>
+            <div class="sk-user-card-actions">
+                {% if can_open_users %}<a class="sk-btn-lite" href="{{ url_for('admin.manage_users') }}" target="_blank" rel="noopener" title="แก้ชื่อ / แผนก / ตำแหน่ง ที่ระบบหลัก"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i> แก้ที่ระบบหลัก</a>{% endif %}
+                <button type="button" class="sk-btn-lite" data-sk-user-change><i class="fas fa-arrows-rotate" aria-hidden="true"></i> เปลี่ยน</button>
+                <button type="button" class="sk-btn-lite sk-btn-danger" data-sk-user-unlink><i class="fas fa-link-slash" aria-hidden="true"></i> ปลด</button>
+            </div>
+        </div>
+        <div class="sk-user-pick" data-sk-user-pick {{ 'hidden' if u else '' }}>
+            <input type="search" class="sk-input" placeholder="ค้นหาผู้ใช้ระบบหลัก — ชื่อ / รหัสพนักงาน / แผนก" aria-label="ค้นหาผู้ใช้ระบบหลัก" data-sk-user-search autocomplete="off">
+            <ul class="sk-user-results" data-sk-user-results role="listbox" hidden></ul>
+            {% if is_new %}
+            <p class="sk-edit-note">ไม่เลือก = ระบบจะจับคู่ให้เองด้วยรหัสพนักงานตอนบันทึก · ถ้าไม่มีบัญชีในระบบหลัก กรอกตัวตนด้านล่างเองได้</p>
+            {% elif u %}
+            <p class="sk-edit-note">เลือกคนใหม่เพื่อเปลี่ยนบัญชีที่ผูก หรือกด "ยกเลิก" ในกล่องนี้เพื่อคงเดิม <button type="button" class="sk-link-btn" data-sk-user-cancel>ยกเลิก</button></p>
+            {% else %}
+            <p class="sk-edit-note">ผูกแล้วชื่อ / ตำแหน่ง / JL / แผนก จะอ่านจากระบบหลักที่เดียว — ไม่ต้องกรอกซ้ำ · <button type="button" class="sk-link-btn" data-sk-user-auto>จับคู่ด้วยรหัสพนักงานตอนบันทึก</button></p>
+            {% endif %}
+        </div>
+        <input type="hidden" name="user_id" value="{{ u.id if u else ('auto' if is_new else '') }}" data-sk-user-id>
+    </div>
+
+    <div class="sk-field-wide sk-identity" data-sk-identity>
+        <p class="sk-section-label">ตัวตน <span class="sk-sub" data-sk-identity-note>{{ 'อ่านจากระบบหลัก — แก้ที่นั่นที่เดียว' if u else 'กรอกเองได้ (คนที่ยังไม่มีบัญชีระบบหลัก)' }}</span></p>
+        <div class="sk-identity-grid">
+            {{ f.text('employee_code', 'รหัสพนักงาน', emp.employee_code if emp else '', required=true, maxlength=20, placeholder='เช่น 0949') }}
+            {{ f.text('full_name', 'ชื่อ-สกุล', emp.full_name if emp else '', required=true, maxlength=160) }}
+            {{ f.text('position_title', 'ตำแหน่ง', (emp.position_title or '') if emp else '', maxlength=200) }}
+            {{ f.text('jl_label', 'Job Level', (emp.jl_label or '') if emp else '', placeholder='เช่น JL4', maxlength=20) }}
+            {{ f.text('source_department', 'แผนก', (emp.source_department or '') if emp else '', maxlength=160) }}
+        </div>
+    </div>
+
+    <p class="sk-field-wide sk-section-label">ข้อมูล Skill Matrix <span class="sk-sub">แก้ได้เสมอ — เก็บเฉพาะที่นี่</span></p>
+    {{ f.select('unit_code', 'หน่วย (Unit Code)', units, (emp.unit_code or '') if emp else '', blank='— ไม่ระบุ —') }}
+    {{ f.select('track', 'Track', ['Managerial', 'Professional/Specialist', 'Operational'], (emp.track or '') if emp else '', blank='— ไม่ระบุ —') }}
+    {{ f.text('section', 'ส่วนงาน', (emp.section or '') if emp else '', maxlength=160) }}
+    {{ f.text('line_name', 'สายงาน', (emp.line_name or '') if emp else '', maxlength=160) }}
+    {{ f.text('jd_code', 'รหัส JD', (emp.jd_code or '') if emp else '', placeholder='ต้องมีในคลัง JD', maxlength=40, hint='ใช้สร้างแถวประเมินตาม requirement ของตำแหน่ง') }}
+    {% if is_new %}
+    {{ f.check('generate', 'สร้างแถวประเมินในรอบปัจจุบันจาก JD ทันที', checked=true) }}
+    {% else %}
+    {{ f.check('is_active', 'ใช้งานอยู่ (แสดงในรายชื่อและรายงาน)', checked=(emp.is_active if emp else true)) }}
+    {% endif %}
+{%- endmacro %}

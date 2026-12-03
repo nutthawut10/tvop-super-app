@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('page.kz_edit') if edit_mode else (_('page.kz_submit') if not draft_mode else _('page.kz_draft')) }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen_workflow.css') }}">
+{% include "kaizen/_dialog_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set fd = form_data if form_data is defined and form_data else none %}
+{% set admin_edit = admin_edit|default(false) %}
+{% set resume_mode = edit_mode or draft_mode %}
+{% if resume_mode %}
+{% set before_existing = submission.photos.filter_by(photo_type='before').count() %}
+{% set after_existing = submission.photos.filter_by(photo_type='after').count() %}
+{% set doc_existing = submission.attachments.count() %}
+{% else %}
+{% set before_existing = 0 %}
+{% set after_existing = 0 %}
+{% set doc_existing = 0 %}
+{% endif %}
+{% if admin_edit %}
+{% set kz_title = 'แก้ไขงาน Kaizen (Admin)' %}
+{% set kz_subtitle = submission.code ~ ' · แก้เนื้อหาหลังตัดสินแล้ว — สถานะเดิมยังอยู่' %}
+{% elif edit_mode %}
+{% set kz_title = 'แก้ไขงาน Kaizen' %}
+{% set kz_subtitle = submission.code ~ ' · แก้ไขได้เฉพาะขณะรอตรวจสอบ' %}
+{% elif draft_mode %}
+{% set kz_title = 'กรอกต่อร่าง Kaizen' %}
+{% set kz_subtitle = submission.code ~ ' · บันทึกร่างไว้แล้ว — กรอกต่อหรือส่งงานได้' %}
+{% else %}
+{% set kz_title = 'ส่งงาน Kaizen' %}
+{% set kz_subtitle = 'เลือกกรอกทีละขั้นตอน หรือหน้าเดียวได้ตามสะดวก' %}
+{% endif %}
+{% include "kaizen/_header.html" %}
+
+<div class="kz-page kz-page-form">
+    {% if admin_edit %}
+    <div class="kz-edit-banner">
+        <i class="fas fa-user-shield"></i>
+        <span>กำลังแก้ไขในฐานะ Admin <strong>{{ submission.code }}</strong> — บันทึกแล้วสถานะเดิมยังอยู่ ไม่ส่งกลับคิว</span>
+    </div>
+    {% elif edit_mode %}
+    <div class="kz-edit-banner">
+        <i class="fas fa-pen"></i>
+        <span>กำลังแก้ไข <strong>{{ submission.code }}</strong> — บันทึกแล้วจะส่งกลับเข้าคิวรอตรวจสอบ</span>
+    </div>
+    {% elif draft_mode %}
+    <div class="kz-draft-banner">
+        <i class="fas fa-save"></i>
+        <span>กำลังกรอกต่อร่าง <strong>{{ submission.code }}</strong> — กด「บันทึกร่าง」ได้ทุกเมื่อ หรือไปขั้นสรุปแล้วกด「ส่งงาน」</span>
+    </div>
+    {% endif %}
+
+    <div class="kz-form-layout-bar">
+        <div class="kz-form-layout-copy">
+            <i class="fas fa-sliders-h"></i>
+            <span>รูปแบบกรอกข้อมูล</span>
+        </div>
+        <div class="kz-layout-toggle" role="group" aria-label="เลือกรูปแบบฟอร์ม">
+            <button type="button" class="kz-layout-btn active" data-layout="wizard" title="แสดงทีละขั้นตอน 1–5">
+                <i class="fas fa-layer-group"></i> ทีละขั้นตอน
+            </button>
+            <button type="button" class="kz-layout-btn" data-layout="scroll" title="แสดงทุกหัวข้อในหน้าเดียว เลื่อนลงกรอกได้เลย">
+                <i class="fas fa-scroll"></i> หน้าเดียว
+            </button>
+            <a href="{{ url_for('help_bp.help_app', app_id='kaizen') }}#sec-submit" class="kz-layout-btn" title="เปิดคู่มือการส่งงาน">
+                <i class="fas fa-book-open"></i> คู่มือ
+            </a>
+        </div>
+    </div>
+
+    <div class="kz-wizard-progress">
+        <div class="kz-step-dot active" data-step="1"><span class="kz-step-num">1</span><span class="kz-step-label">ข้อมูล</span></div>
+        <div class="kz-step-line"></div>
+        <div class="kz-step-dot" data-step="2"><span class="kz-step-num">2</span><span class="kz-step-label">ปัญหา</span></div>
+        <div class="kz-step-line"></div>
+        <div class="kz-step-dot" data-step="3"><span class="kz-step-num">3</span><span class="kz-step-label">แก้ไข</span></div>
+        <div class="kz-step-line"></div>
+        <div class="kz-step-dot" data-step="4"><span class="kz-step-num">4</span><span class="kz-step-label">ประโยชน์</span></div>
+        <div class="kz-step-line"></div>
+        <div class="kz-step-dot" data-step="5"><span class="kz-step-num">5</span><span class="kz-step-label">สรุป</span></div>
+    </div>
+
+    <form method="POST" action="{{ form_action }}" enctype="multipart/form-data" novalidate class="kz-form-card" id="kaizenForm"
+          data-wizard-start="{{ wizard_start_step|default(1) }}"
+          data-draft-api="{{ url_for('kaizen_bp.api_save_draft') }}"
+          data-is-edit="{{ '1' if edit_mode else '0' }}"
+          data-submit-label="{{ 'บันทึกการแก้ไข' if edit_mode else 'ส่งงาน' }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="wizard_step" id="kaizenWizardStep" value="{{ wizard_start_step|default(1) }}">
+        <input type="hidden" name="draft_id" id="kaizenDraftId" value="{{ preserved_draft_id or (submission.id if draft_mode else '') }}">
+
+        <div id="kaizenStep1" class="kz-step-panel" data-step-num="1">
+            <h2 class="kz-step-title"><span class="kz-step-badge">1</span><i class="fas fa-id-card"></i> ข้อมูลทั่วไป</h2>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="kz-label" for="title">หัวข้อ <span class="kz-req">*</span></label>
+                    <input type="text" name="title" id="title" class="form-control kz-input" placeholder="หัวข้อ Kaizen" required maxlength="200"
+                           value="{{ fd.title if fd else (submission.title if resume_mode else '') }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="kz-label" for="submitter_department">แผนก <span class="kz-req">*</span></label>
+                    {% set dept_val = fd.submitter_department if fd else (submission.submitter_department if resume_mode else prefill_department) %}
+                    <select name="submitter_department" id="submitter_department" class="form-select kz-input" required>
+                        <option value="">เลือกแผนก</option>
+                        {% for opt in department_options %}
+                        <option value="{{ opt.value }}" {% if dept_val == opt.value %}selected{% endif %}>{{ opt.label }}</option>
+                        {% endfor %}
+                        {% if dept_val and dept_val not in departments %}
+                        <option value="{{ dept_val }}" selected>{{ dept_val }}</option>
+                        {% endif %}
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="kz-label" for="submitter_position">ตำแหน่ง <span class="kz-req">*</span></label>
+                    <input type="text" name="submitter_position" id="submitter_position" class="form-control kz-input" required maxlength="100"
+                           value="{{ fd.submitter_position if fd else (submission.submitter_position if resume_mode else prefill_position) }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="kz-label" for="location">สถานที่ <span class="kz-req">*</span></label>
+                    <input type="text" name="location" id="location" class="form-control kz-input" required maxlength="100"
+                           value="{{ fd.location if fd else (submission.location if resume_mode else prefill_location) }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="kz-label" for="problem_date">วันที่พบปัญหา</label>
+                    {% set pdate = fd.problem_date if fd else (submission.problem_date.strftime('%Y-%m-%d') if resume_mode and submission.problem_date else '') %}
+                    <input type="date" name="problem_date" id="problem_date" class="form-control kz-input" value="{{ pdate }}">
+                </div>
+                <div class="col-12">
+                    <label class="kz-label" for="category_id">หมวดหมู่</label>
+                    {% set cat_val = fd.category_id|int if fd and fd.category_id else (submission.category_id if resume_mode else none) %}
+                    <select name="category_id" id="category_id" class="form-select kz-input">
+                        <option value="">ไม่ระบุ</option>
+                        {% for c in categories %}
+                        <option value="{{ c.id }}" {% if cat_val == c.id %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if not admin_edit %}
+                <div class="col-12">
+                    {% include "kaizen/_submit_supervisor_picker.html" %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div id="kaizenStep2" class="kz-step-panel d-none" data-step-num="2">
+            <h2 class="kz-step-title"><span class="kz-step-badge">2</span><i class="fas fa-exclamation-triangle"></i> ปัญหา & Waste</h2>
+            <p class="kz-step-soft-hint"><i class="far fa-lightbulb"></i> กรอกไม่ครบก็กด「ถัดไป」ได้ — ระบบจะตรวจครบก่อนส่งงานขั้นสุดท้าย</p>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="kz-label" for="problem_statement">ปัญหาที่พบ <span class="kz-req">*</span></label>
+                    <textarea name="problem_statement" id="problem_statement" class="form-control kz-input kz-textarea-enhanced" rows="5" maxlength="10000"
+                              placeholder="อธิบายปัญหาที่พบในหน้างาน — ใช้ปุ่ม「แม่แบบ」ด้านบน textarea ช่วยได้">{{ fd.problem_statement if fd else (submission.problem_statement if resume_mode else '') }}</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="kz-label" for="root_cause">สาเหตุ <span class="kz-req">*</span></label>
+                    <textarea name="root_cause" id="root_cause" class="form-control kz-input kz-textarea-enhanced" rows="4" maxlength="10000"
+                              placeholder="วิเคราะห์สาเหตุ เช่น 5 Why หรือ Fishbone">{{ fd.root_cause if fd else (submission.root_cause if resume_mode else '') }}</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="kz-label">ประเภท Waste <span class="kz-req">*</span> <small class="text-muted">(เลือกได้หลายประเภท)</small></label>
+                    {% if fd and fd.waste_types %}
+                    {% set waste_vals = fd.waste_types %}
+                    {% elif resume_mode and submission.waste_type %}
+                    {% set waste_vals = submission.waste_type.split(',') %}
+                    {% else %}
+                    {% set waste_vals = [] %}
+                    {% endif %}
+                    <div class="kz-waste-grid">
+                        {% for w in waste_types %}
+                        <label class="kz-waste-card{% if w.value in waste_vals %} selected{% endif %}">
+                            <input type="checkbox" name="waste_types" value="{{ w.value }}" {% if w.value in waste_vals %}checked{% endif %}>
+                            <span class="kz-waste-icon"><i class="{{ w.icon }}"></i></span>
+                            <span class="kz-waste-name">{{ w.label }}</span>
+                            <span class="kz-waste-name-th">{{ w.label_th }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-12" id="existingBeforeWrap"{% if not before_existing %} hidden style="display:none"{% endif %}>
+                    <label class="kz-label">รูป Before ที่บันทึกแล้ว <small class="text-muted">(ติ๊กเพื่อลบ)</small></label>
+                    <div class="kz-existing-photos kz-photo-delete-grid" id="existingBeforePhotos">
+                        {% if submission %}
+                        {% for p in submission.photos.filter_by(photo_type='before').all() %}
+                        <label class="kz-photo-delete-item">
+                            <input type="checkbox" name="delete_photo_ids" value="{{ p.id }}">
+                            <img loading="lazy" decoding="async" src="{{ url_for('static', filename=p.file_path) }}" alt="Before">
+                            <span class="kz-photo-delete-label">ลบ</span>
+                        </label>
+                        {% endfor %}
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="kz-label">{{ 'เพิ่มรูป Before' if resume_mode else 'รูป Before' }} <small class="text-muted">(ไม่บังคับ · สูงสุด 10 รูป)</small></label>
+                    <div class="kz-upload-zone kz-upload-zone--before" data-field="before_photos" data-max="10" data-existing="{{ before_existing }}" data-image-only="1" data-preview="beforePreview">
+                        <input type="file" name="before_photos" id="before_photos" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+                        <div class="kz-upload-shell">
+                            <div class="kz-upload-drop">
+                                <div class="kz-upload-drop-bg"></div>
+                                <span class="kz-upload-drop-icon before"><i class="fas fa-cloud-upload-alt"></i></span>
+                                <p class="kz-upload-drop-title">วางรูป Before ที่นี่</p>
+                                <p class="kz-upload-drop-hint">PNG · JPG · WebP — สูงสุด 10 รูป · ไม่เกิน 10 MB/รูป</p>
+                                <button type="button" class="kz-upload-add-btn" data-upload-add><i class="fas fa-plus"></i> เพิ่มรูป</button>
+                            </div>
+                            <div class="kz-upload-panel">
+                                <div class="kz-upload-panel-head">
+                                    <span class="kz-upload-panel-title">รูปที่เลือก</span>
+                                    <span class="kz-upload-counter"><strong data-upload-count="before_photos">0</strong><span>/ 10</span></span>
+                                </div>
+                                <p class="kz-upload-empty" data-upload-empty>ยังไม่มีรูป — ลากวางหรือกดเพิ่มรูป (เลือกหลายรูปพร้อมกันได้)</p>
+                                <div id="beforePreview" class="kz-upload-preview kz-upload-preview--photos"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="kaizenStep3" class="kz-step-panel d-none" data-step-num="3">
+            <h2 class="kz-step-title"><span class="kz-step-badge">3</span><i class="fas fa-lightbulb"></i> แนวทางแก้ไข</h2>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="kz-label" for="improvement_desc">วิธีการปรับปรุง <span class="kz-req">*</span></label>
+                    <textarea name="improvement_desc" id="improvement_desc" class="form-control kz-input kz-textarea-enhanced" rows="6" maxlength="10000"
+                              placeholder="อธิบายวิธีแก้ไขทีละขั้นตอน — Before → After">{{ fd.improvement_desc if fd else (submission.improvement_desc if resume_mode else '') }}</textarea>
+                </div>
+
+                <div class="col-12">
+                    <div class="kz-doc-panel">
+                        <div class="kz-doc-panel-head">
+                            <span class="kz-doc-panel-icon"><i class="fas fa-folder-open"></i></span>
+                            <div>
+                                <strong>เอกสารมาตรฐาน</strong>
+                                <span>SOP / WI / Checklist — ไม่บังคับ</span>
+                            </div>
+                        </div>
+                        <div class="kz-doc-existing" id="existingDocsWrap"{% if not doc_existing %} hidden style="display:none"{% endif %}>
+                            <span class="kz-doc-existing-label">เอกสารที่บันทึกแล้ว <small>(ติ๊กเพื่อลบ)</small></span>
+                            <div class="kz-doc-existing-list" id="existingDocsList">
+                                {% if submission %}
+                                {% for a in submission.attachments.all() %}
+                                <label class="kz-doc-existing-item">
+                                    <input type="checkbox" name="delete_attachment_ids" value="{{ a.id }}">
+                                    <i class="fas fa-file-alt"></i>
+                                    <span>{{ a.original_name or a.file_path.split('/')[-1] }}</span>
+                                    <em>ลบ</em>
+                                </label>
+                                {% endfor %}
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="kz-upload-zone kz-upload-zone--doc" data-field="standard_docs" data-max="5" data-existing="{{ doc_existing }}" data-image-only="0" data-preview="standardDocsPreview">
+                            <input type="file" name="standard_docs" id="standard_docs"
+                                   accept=".pdf,.doc,.docx,.xls,.xlsx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                   multiple hidden>
+                            <div class="kz-upload-shell">
+                                <div class="kz-upload-drop">
+                                    <div class="kz-upload-drop-bg"></div>
+                                    <span class="kz-upload-drop-icon doc"><i class="fas fa-cloud-upload-alt"></i></span>
+                                    <p class="kz-upload-drop-title">วางเอกสารที่นี่</p>
+                                    <p class="kz-upload-drop-hint">PDF · Word · Excel — สูงสุด 5 ไฟล์ · ไม่เกิน 15 MB/ไฟล์</p>
+                                    <div class="kz-upload-badges">
+                                        <span class="kz-upload-badge kz-upload-badge--pdf">PDF</span>
+                                        <span class="kz-upload-badge kz-upload-badge--doc">DOC</span>
+                                        <span class="kz-upload-badge kz-upload-badge--xls">XLS</span>
+                                    </div>
+                                    <button type="button" class="kz-upload-add-btn" data-upload-add><i class="fas fa-folder-open"></i> เลือกไฟล์</button>
+                                </div>
+                                <div class="kz-upload-panel">
+                                    <div class="kz-upload-panel-head">
+                                        <span class="kz-upload-panel-title">ไฟล์ที่เลือก</span>
+                                        <span class="kz-upload-counter"><strong data-upload-count="standard_docs">0</strong><span>/ 5</span></span>
+                                    </div>
+                                    <p class="kz-upload-empty" data-upload-empty>ยังไม่มีไฟล์ — ลากวางหรือกดเลือกไฟล์ (เลือกหลายไฟล์พร้อมกันได้)</p>
+                                    <div id="standardDocsPreview" class="kz-upload-preview kz-upload-preview--docs"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12" id="existingAfterWrap"{% if not after_existing %} hidden style="display:none"{% endif %}>
+                    <label class="kz-label">รูป After ที่บันทึกแล้ว <small class="text-muted">(ติ๊กเพื่อลบ)</small></label>
+                    <div class="kz-existing-photos kz-photo-delete-grid" id="existingAfterPhotos">
+                        {% if submission %}
+                        {% for p in submission.photos.filter_by(photo_type='after').all() %}
+                        <label class="kz-photo-delete-item">
+                            <input type="checkbox" name="delete_photo_ids" value="{{ p.id }}">
+                            <img loading="lazy" decoding="async" src="{{ url_for('static', filename=p.file_path) }}" alt="After">
+                            <span class="kz-photo-delete-label">ลบ</span>
+                        </label>
+                        {% endfor %}
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="kz-label">{{ 'เพิ่มรูป After' if resume_mode else 'รูป After' }} <small class="text-muted">(ไม่บังคับ · สูงสุด 10 รูป)</small></label>
+                    <div class="kz-upload-zone kz-upload-zone--after" data-field="after_photos" data-max="10" data-existing="{{ after_existing }}" data-image-only="1" data-preview="afterPreview">
+                        <input type="file" name="after_photos" id="after_photos" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+                        <div class="kz-upload-shell">
+                            <div class="kz-upload-drop">
+                                <div class="kz-upload-drop-bg"></div>
+                                <span class="kz-upload-drop-icon after"><i class="fas fa-cloud-upload-alt"></i></span>
+                                <p class="kz-upload-drop-title">วางรูป After ที่นี่</p>
+                                <p class="kz-upload-drop-hint">PNG · JPG · WebP — สูงสุด 10 รูป · ไม่เกิน 10 MB/รูป</p>
+                                <button type="button" class="kz-upload-add-btn" data-upload-add><i class="fas fa-plus"></i> เพิ่มรูป</button>
+                            </div>
+                            <div class="kz-upload-panel">
+                                <div class="kz-upload-panel-head">
+                                    <span class="kz-upload-panel-title">รูปที่เลือก</span>
+                                    <span class="kz-upload-counter"><strong data-upload-count="after_photos">0</strong><span>/ 10</span></span>
+                                </div>
+                                <p class="kz-upload-empty" data-upload-empty>ยังไม่มีรูป — ลากวางหรือกดเพิ่มรูป (เลือกหลายรูปพร้อมกันได้)</p>
+                                <div id="afterPreview" class="kz-upload-preview kz-upload-preview--photos"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="kaizenStep4" class="kz-step-panel d-none" data-step-num="4">
+            <h2 class="kz-step-title"><span class="kz-step-badge">4</span><i class="fas fa-chart-line"></i> ผลประโยชน์</h2>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="kz-label" for="expected_result">ผลที่คาดหวัง <span class="kz-req">*</span></label>
+                    <textarea name="expected_result" id="expected_result" class="form-control kz-input kz-textarea-enhanced" rows="6" maxlength="10000"
+                              placeholder="ผลประโยชน์ที่คาดหวัง เช่น ประหยัดเวลา ลดของเสีย ปรับปรุงคุณภาพ">{{ fd.expected_result if fd else (submission.expected_result if resume_mode else '') }}</textarea>
+                </div>
+                <div class="col-12">
+                    {% include "kaizen/_submit_benefit_picker.html" %}
+                </div>
+            </div>
+        </div>
+
+        <div id="kaizenStep5" class="kz-step-panel d-none" data-step-num="5">
+            <h2 class="kz-step-title"><span class="kz-step-badge">5</span><i class="fas fa-clipboard-check"></i> สรุป</h2>
+            <div id="kaizenReviewWorkflow" class="kz-submit-wf-mount"></div>
+            <div id="kaizenReviewSummary" class="kz-review-box"></div>
+        </div>
+
+        <div class="kz-form-actions kz-form-actions-sticky">
+            <div class="kz-form-actions-bar">
+                {% if not edit_mode %}
+                <div class="kz-form-actions-foot">
+                    <p class="kz-save-status" id="kaizenSaveStatus"><i class="far fa-save"></i> กด「บันทึกร่าง」เมื่อต้องการบันทึก (กรอกไม่ครบก็ได้)</p>
+                    <p class="kz-draft-hint" id="kaizenDraftHint">
+                        <i class="far fa-lightbulb"></i> ยังกรอกไม่เสร็จ? กด「บันทึกร่าง」แล้วกลับมาต่อได้จาก「งานของฉัน」
+                    </p>
+                </div>
+                {% endif %}
+                <div class="kz-form-actions-main">
+                <button type="button" id="btnKaizenPrev" class="kz-btn kz-btn-outline d-none"><i class="fas fa-arrow-left"></i> ย้อนกลับ</button>
+                {% if not edit_mode %}
+                <button type="button" id="btnKaizenSaveDraft" class="kz-btn kz-btn-save">
+                    <i class="fas fa-save"></i> บันทึกร่าง
+                </button>
+                {% endif %}
+                <button type="button" id="btnKaizenNext" class="kz-btn kz-btn-primary"><i class="fas fa-arrow-right"></i> ถัดไป</button>
+                <button type="submit" id="btnKaizenSubmit" class="kz-btn kz-btn-primary d-none">
+                    <i class="fas fa-{{ 'save' if edit_mode else 'paper-plane' }}"></i>
+                    {{ 'บันทึกการแก้ไข' if edit_mode else 'ส่งงาน' }}
+                </button>
+                <a href="{{ cancel_url }}" class="kz-btn kz-btn-ghost">ยกเลิก</a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+{% include "kaizen/_dialog_scripts.html" %}
+<script src="{{ url_for('static', filename='js/kaizen_workflow.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_textarea_tools.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_user_picker.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_submit_picker.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_file_upload.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_benefit.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="{{ url_for('static', filename='js/kaizen_wizard.js') }}" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+{% endblock %}

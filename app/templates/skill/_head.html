@@ -1,0 +1,11 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='css/skill.css') }}?v=cr7">
+{% if need_chart|default(false) %}
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"
+        integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g"
+        crossorigin="anonymous" defer></script>
+{% endif %}
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+window.SK_PREFIX = {{ (request.script_root ~ '/skill')|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/skill.js') }}?v=cr5" defer></script>

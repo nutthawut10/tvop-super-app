@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ _('help.title') }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/help.css') }}">
+{% endblock %}
+{% block content %}
+<div class="hp-page" data-help-root>
+    <section class="hp-hero">
+        <div class="hp-hero-copy">
+            <div class="hp-hero-head">
+                <p class="hp-kicker"><i class="fas fa-book-open"></i> {{ _('help.kicker') }}</p>
+                {% set compact = true %}{% include 'portal/_lang_switch.html' %}
+            </div>
+            <h1>{{ _('help.h1') }}</h1>
+            <p class="hp-lead">{{ _('help.lead') }}</p>
+            <div class="hp-hero-actions">
+                <a class="hp-btn hp-btn-primary" href="{{ all_pdf_url }}"><i class="fas fa-file-pdf"></i> {{ _('help.pdf_all') }}</a>
+                <a class="hp-btn hp-btn-ghost" href="{{ url_for('main.index') }}"><i class="fas fa-th-large"></i> {{ _('help.back') }}</a>
+            </div>
+        </div>
+        <label class="hp-search">
+            <i class="fas fa-magnifying-glass"></i>
+            <input type="search" data-help-filter placeholder="{{ _('help.search') }}" autocomplete="off" aria-label="{{ _('help.search') }}">
+        </label>
+    </section>
+
+    <div class="hp-grid" data-help-grid>
+        {% for m in manuals %}
+        {% set m_name = branded_name({'id': m.id, 'name': m.name}) %}
+        {% set m_desc = branded_desc({'id': m.id, 'portal_desc': m.tagline}) %}
+        <article class="hp-card" data-help-card style="--hp-accent: {{ m.color }}"
+                 data-name="{{ m.name }} {{ m_name }} {{ m.tagline }} {{ m_desc }} {{ m.id }} {% for sec in m.sections %}{{ sec.title }} {{ sec.summary }} {% endfor %}">
+            <a class="hp-card-hit" href="{{ m.page_url }}" aria-label="{{ _('help.read') }}: {{ m_name }}"></a>
+            {% if m.thumb %}
+            <div class="hp-card-shot" aria-hidden="true">
+                <img src="{{ url_for('static', filename=m.thumb) }}" alt="" loading="lazy" decoding="async">
+            </div>
+            {% endif %}
+            <div class="hp-card-ico" aria-hidden="true"><i class="{{ m.icon }}"></i></div>
+            <div class="hp-card-body">
+                <h2>{{ m_name }}</h2>
+                <p>{{ m_desc }}</p>
+                {% if m.sections %}
+                <p class="hp-outline-label">{{ _('help.inside') }}</p>
+                <ul class="hp-outline">
+                    {% for sec in m.sections %}
+                    <li><a href="{{ m.page_url }}#sec-{{ sec.id }}"><i class="fas {{ sec.icon }}"></i><span>{{ sec.title }}</span></a></li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                <span class="hp-mins"><i class="fas fa-clock"></i> {{ _('help.mins', n=m.minutes) }}</span>
+            </div>
+            <div class="hp-card-actions">
+                <a class="hp-btn hp-btn-primary hp-btn-sm" href="{{ m.page_url }}">{{ _('help.read') }}</a>
+                <a class="hp-btn hp-btn-ghost hp-btn-sm" href="{{ m.pdf_url }}"><i class="fas fa-file-pdf"></i> PDF</a>
+                <a class="hp-btn hp-btn-ghost hp-btn-sm" href="{{ m.open_url }}">{{ _('help.open') }}</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    <p class="hp-empty" data-help-empty hidden>{{ _('help.empty') }}</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/help.js') }}"></script>
+{% endblock %}

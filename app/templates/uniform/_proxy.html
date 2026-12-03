@@ -1,0 +1,13 @@
+{% if uf_proxy %}
+<div class="uf-proxy" role="status">
+    <div>
+        <b>กำลังสั่งแทน {{ uf_proxy.thai_name or uf_proxy.name }}</b>
+        <span>ตะกร้าและคำขอเป็นของพนักงานคนนี้ สิทธิ์ชุดใช้ตามหน่วยงานของเขา</span>
+    </div>
+    <form method="post" action="{{ url_for('uniform_bp.admin_entitlement_act') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="act" value="stop">
+        <button class="uf-btn" type="submit">เลิกสั่งแทน</button>
+    </form>
+</div>
+{% endif %}

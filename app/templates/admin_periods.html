@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการรอบการเบิก{% endblock %}
+
+{% block content %}
+
+<!-- Breadcrumb -->
+<div class="admin-breadcrumb">
+    <a href="{{ url_for('admin.dashboard') }}"><i class="fas fa-home" style="font-size:.7rem"></i> Admin</a>
+    <i class="fas fa-chevron-right ab-sep"></i>
+    <a href="{{ url_for('admin.oil_dashboard') }}">เบิกน้ำมัน</a>
+    <i class="fas fa-chevron-right ab-sep"></i>
+    <span class="ab-current">จัดการรอบเบิก</span>
+</div>
+
+<!-- Auto Gen Period Modal -->
+<div class="modal fade" id="autoGenPeriodModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">สร้างรอบการเบิกรายปี (อัตโนมัติ)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('admin.create_yearly_periods') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-1"></i> ระบบจะสร้างรอบการเบิกให้อัตโนมัติ 12 รอบ (ม.ค. - ธ.ค.)
+                        โดยกำหนดวันเริ่มต้นเป็นวันสิ้นเดือนของเดือนนั้นๆ และสิ้นสุดเป็นวันที่ 6 ของเดือนถัดไป (เช่น 31
+                        ม.ค. - 6 ก.พ.)
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">ปี ค.ศ. (เช่น 2026)</label>
+                        <input type="number" class="form-control" name="year"
+                            value="{{ period.start_date.year if period else 2026 }}" min="2024" max="2100" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary">สร้างรอบรายปี</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4 align-items-center">
+    <div class="col-md-5 mb-3 mb-md-0">
+        <h2 class="mb-0">จัดการรอบการเบิก</h2>
+    </div>
+    <div class="col-md-7">
+        <div class="row g-2 justify-content-md-end">
+            <div class="col-12 col-md-auto order-last order-md-first">
+                <form action="{{ url_for('admin.delete_all_periods') }}" method="POST" class="d-block"
+                    onsubmit="return confirm('คุณต้องการลบรอบการเบิกทั้งหมดหรือไม่? ข้อมูลประวัติการเบิกอาจได้รับผลกระทบ กรุณายืนยัน');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-danger w-100">
+                        <i class="fas fa-trash-alt me-1"></i>ลบทั้งหมด
+                    </button>
+                </form>
+            </div>
+            <div class="col-6 col-md-auto">
+                <button class="btn btn-outline-primary w-100" data-bs-toggle="modal"
+                    data-bs-target="#autoGenPeriodModal">
+                    <i class="fas fa-magic me-1"></i>สร้างรอบรายปี
+                </button>
+            </div>
+            <div class="col-6 col-md-auto">
+                <button class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#addPeriodModal">
+                    <i class="fas fa-plus me-1"></i>สร้างรอบใหม่
+                </button>
+            </div>
+            <div class="col-6 col-md-auto">
+                <a href="{{ url_for('admin.oil_dashboard') }}" class="btn btn-light w-100 rounded-pill shadow-sm">
+                    <i class="fas fa-arrow-left me-1"></i>กลับ
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 text-nowrap">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4 py-3">ชื่อรอบ</th>
+                        <th>วันที่เริ่มต้น</th>
+                        <th>วันที่สิ้นสุด</th>
+                        <th>สถานะ</th>
+                        <th class="text-end pe-4">การกระทำ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for period in periods %}
+                    <tr>
+                        <td class="ps-4 fw-medium">{{ period.title }}</td>
+                        <td>{{ period.start_date|thaidate }}</td>
+                        <td>{{ period.end_date|thaidate }}</td>
+                        <td>
+                            {% set today = period.start_date.today().date() %}
+                            {% set start = period.start_date.date() %}
+                            {% set end = period.end_date.date() %}
+
+                            {% if start <= today <=end %} <span class="badge bg-success">ใช้งานอยู่</span>
+                                {% elif today < start %} <span class="badge bg-warning text-dark">เร็วๆ นี้</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">สิ้นสุดแล้ว</span>
+                                    {% endif %}
+                        </td>
+                        <td class="text-end pe-4">
+                            <button class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="modal"
+                                data-bs-target="#editModal{{ period.id }}">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <form action="{{ url_for('admin.delete_period', period_id=period.id) }}" method="POST"
+                                class="d-inline" onsubmit="return confirm('ลบรอบการเบิกนี้?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Modals Loop (Moved outside table for valid HTML) -->
+{% for period in periods %}
+<div class="modal fade" id="editModal{{ period.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">แก้ไขรอบการเบิก</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('admin.edit_period', period_id=period.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">ชื่อรอบการเบิก</label>
+                        <input type="text" class="form-control" name="title" value="{{ period.title }}" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-12 col-md-6 mb-3">
+                            <label class="form-label">วันที่เริ่มต้น</label>
+                            <input type="date" class="form-control" name="start_date"
+                                value="{{ period.start_date.strftime('%Y-%m-%d') }}" required>
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label class="form-label">วันที่สิ้นสุด</label>
+                            <input type="date" class="form-control" name="end_date"
+                                value="{{ period.end_date.strftime('%Y-%m-%d') }}" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary">บันทึกการเปลี่ยนแปลง</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- Add Period Modal -->
+<div class="modal fade" id="addPeriodModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">สร้างรอบการเบิกใหม่</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('admin.create_period') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">ชื่อรอบการเบิก</label>
+                        <input type="text" class="form-control" name="title" placeholder="ตัวอย่าง กุมภาพันธ์ 2569"
+                            required>
+                    </div>
+                    <div class="row">
+                        <div class="col-12 col-md-6 mb-3">
+                            <label class="form-label">วันที่เริ่มต้น</label>
+                            <input type="date" class="form-control" name="start_date" required>
+                        </div>
+                        <div class="col-12 col-md-6 mb-3">
+                            <label class="form-label">วันที่สิ้นสุด</label>
+                            <input type="date" class="form-control" name="end_date" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="btn btn-primary">บันทึกรอบการเบิก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

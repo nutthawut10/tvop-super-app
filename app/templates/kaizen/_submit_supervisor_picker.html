@@ -1,0 +1,60 @@
+{# Submitter picks one supervisor — same dept (JL7+, or higher than self) or custom #}
+<div class="kz-submit-supervisor kz-wf-assign-v2 is-auto" id="submitSupervisorBlock">
+    <div class="kz-wf-assign-head">
+        <div class="kz-wf-assign-head-icon"><i class="fas fa-user-tie"></i></div>
+        <div>
+            <strong>หัวหน้างานผู้ตรวจ</strong>
+            <p>เลือกได้ 1 คน · แสดงผู้มี JL7 ขึ้นไปในแผนกเดียวกัน (ถ้าคุณเป็น JL7+ จะแสดงเฉพาะระดับที่สูงกว่าคุณ)</p>
+        </div>
+    </div>
+
+    <div class="kz-sup-mode" role="tablist" aria-label="โหมดเลือกหัวหน้างาน">
+        <button type="button" class="kz-sup-mode-btn is-active" id="kzSupModeAuto"
+                data-mode="auto" role="tab" aria-selected="true">
+            <i class="fas fa-building"></i> ตามแผนก
+        </button>
+        <button type="button" class="kz-sup-mode-btn" id="kzSupModeCustom"
+                data-mode="custom" role="tab" aria-selected="false">
+            <i class="fas fa-sliders-h"></i> กำหนดเอง
+        </button>
+    </div>
+
+    <div class="kz-sup-auto" id="kzSupAutoPanel">
+        <div class="kz-sup-auto-meta" id="kzSupAutoMeta"></div>
+        <div class="kz-sup-auto-list" id="kzSupAutoList"></div>
+        <div class="kz-sup-auto-empty" id="kzSupAutoEmpty" hidden></div>
+    </div>
+
+    <div class="kz-user-picker kz-user-picker--multi" id="submitSupervisorPicker">
+        <input type="hidden" name="supervisor_ids" id="submitSupervisorIds" value="{{ initial_supervisor_ids | join(',') }}">
+        <div class="kz-up-chips" id="submitSupervisorChips" hidden></div>
+        <button type="button" class="kz-user-picker-trigger" id="submitSupervisorTrigger"
+                aria-haspopup="listbox" aria-expanded="false">
+            <span class="kz-user-picker-placeholder"><i class="fas fa-user-plus"></i> ค้นหาและเลือกหัวหน้างาน...</span>
+            <span class="kz-user-picker-value" hidden></span>
+            <i class="fas fa-chevron-down kz-user-picker-caret"></i>
+        </button>
+        <div class="kz-user-picker-panel" id="submitSupervisorPanel" hidden>
+            <div class="kz-user-picker-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="submitSupervisorSearch" placeholder="ค้นหาชื่อ, รหัสพนักงาน, แผนก, JL..."
+                       autocomplete="off" aria-label="ค้นหาหัวหน้างาน">
+            </div>
+            <ul class="kz-user-picker-list" id="submitSupervisorList" role="listbox"></ul>
+            <div class="kz-user-picker-empty" id="submitSupervisorEmpty" hidden>ไม่พบผู้ใช้</div>
+        </div>
+    </div>
+    <p class="kz-wf-assign-hint" id="submitSupervisorHint">
+        <i class="fas fa-info-circle"></i> เลือกแผนกด้านบน — แล้วติ๊กเลือกหัวหน้า 1 คนจากรายชื่อ
+    </p>
+</div>
+
+<div id="kzSubmitPickerData" hidden
+     data-users-url="{{ url_for('kaizen_bp.api_kaizen_picker_users') }}"
+     data-static-url="{{ url_for('static', filename='') }}"
+     data-initial-ids="{{ initial_supervisor_ids | join(',') }}"
+     data-current-user-id="{{ current_user.id }}"
+     data-current-jl="{{ current_user_job_level|default(0) }}"
+     data-min-jl="7"
+     data-max-select="1">
+</div>

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('page.kz_board') }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/kaizen.css') }}">
+{% include "kaizen/_dialog_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set kz_title = 'อันดับ Kaizen' %}
+{% set kz_subtitle = 'ผู้ที่มีคะแนนและงานได้รับการอนุมัติมากที่สุด' %}
+{% include "kaizen/_header.html" %}
+
+<div class="kz-page">
+    {% if leaderboard %}
+    {% if leaderboard|length >= 3 %}
+    <div class="kz-podium">
+        {% for r in leaderboard[:3] %}
+        <div class="kz-podium-item rank-{{ loop.index }}">
+            <div class="kz-podium-avatar">
+                {% if loop.index == 1 %}<i class="fas fa-crown"></i>{% else %}<i class="fas fa-medal"></i>{% endif %}
+            </div>
+            <strong>{{ r.name }}</strong>
+            <small>{{ r.department or '—' }}</small>
+            <span class="kz-podium-pts">{{ r.points }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="kz-rank-list">
+        {% for r in leaderboard %}
+        {% if loop.index > 3 or leaderboard|length < 3 %}
+        <div class="kz-rank-row">
+            <span class="kz-rank-num">{{ loop.index }}</span>
+            <div class="kz-rank-info">
+                <strong>{{ r.name }}</strong>
+                <small>{{ r.department or '—' }} · {{ r.submissions }} งาน</small>
+            </div>
+            <span class="kz-rank-pts">{{ r.points }}</span>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="kz-empty-card">
+        <i class="fas fa-trophy"></i>
+        <p>ยังไม่มีข้อมูลอันดับ</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

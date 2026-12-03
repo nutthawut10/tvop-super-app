@@ -1,0 +1,1065 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการผู้ใช้งานระบบ{% endblock %}
+
+{% block head %}
+<style>
+    .usr-page { max-width: 1400px; margin: 0 auto; }
+
+    /* Header */
+    .usr-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+    .usr-header-left h1 { font-size: 1.5rem; font-weight: 800; color: #1e293b; margin: 0; }
+    .usr-header-left p { font-size: 0.82rem; color: #94a3b8; margin: 4px 0 0; }
+    .usr-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .usr-btn { padding: 8px 18px; border-radius: 10px; font-size: 0.82rem; font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all .2s; text-decoration: none; }
+    .usr-btn-primary { background: #4361ee; color: #fff; }
+    .usr-btn-primary:hover { background: #3b54d4; color: #fff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(67,97,238,.3); }
+    .usr-btn-success { background: #10b981; color: #fff; }
+    .usr-btn-success:hover { background: #059669; color: #fff; transform: translateY(-1px); }
+    .usr-btn-outline { background: #fff; color: #64748b; border: 1.5px solid #e2e8f0; }
+    .usr-btn-outline:hover { background: #f8fafc; border-color: #cbd5e1; color: #475569; }
+
+    /* Info Cards */
+    .usr-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .usr-card { padding: 20px; border-radius: 16px; background: #fff; border: 1px solid #f1f5f9; transition: all .25s; position: relative; overflow: hidden; }
+    .usr-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.06); }
+    .usr-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; border-radius: 16px 16px 0 0; }
+    .usr-card:nth-child(1)::before { background: linear-gradient(90deg, #4361ee, #6366f1); }
+    .usr-card:nth-child(2)::before { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .usr-card:nth-child(3)::before { background: linear-gradient(90deg, #10b981, #34d399); }
+    .usr-card:nth-child(4)::before { background: linear-gradient(90deg, #ef4444, #f87171); }
+    .usr-card-val { font-size: 2rem; font-weight: 800; color: #1e293b; line-height: 1; }
+    .usr-card-label { font-size: 0.75rem; color: #94a3b8; font-weight: 500; margin-top: 4px; }
+    .usr-card-sub { font-size: 0.7rem; color: #cbd5e1; margin-top: 8px; }
+
+    /* Filter Bar */
+    .usr-filter-bar { display: flex; gap: 12px; margin-bottom: 20px; align-items: center; flex-wrap: wrap; }
+    .usr-search { flex: 1; min-width: 200px; position: relative; }
+    .usr-search input { width: 100%; padding: 10px 16px 10px 40px; border: 1.5px solid #e2e8f0; border-radius: 12px; font-size: 0.85rem; background: #fff; color: #1e293b; outline: none; transition: all .2s; }
+    .usr-search input:focus { border-color: #4361ee; box-shadow: 0 0 0 3px rgba(67,97,238,.1); }
+    .usr-search input::placeholder { color: #94a3b8; }
+    .usr-search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: .82rem; }
+    .usr-search-clear { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #94a3b8; cursor: pointer; display: none; font-size: .82rem; }
+    .usr-search-clear.show { display: block; }
+
+    .usr-dept-select { position: relative; min-width: 180px; }
+    .usr-dept-select select { width: 100%; padding: 10px 32px 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; font-size: 0.85rem; font-weight: 600; color: #1e293b; background: #fff; appearance: none; cursor: pointer; outline: none; transition: all .2s; }
+    .usr-dept-select select:focus { border-color: #4361ee; box-shadow: 0 0 0 3px rgba(67,97,238,.1); }
+    .usr-dept-chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: .65rem; pointer-events: none; }
+
+    .usr-sort-select { min-width: 160px; }
+    .usr-sort-select select { width: 100%; padding: 10px 32px 10px 14px; border: 1.5px solid #e2e8f0; border-radius: 12px; font-size: 0.85rem; font-weight: 600; color: #1e293b; background: #fff; appearance: none; cursor: pointer; outline: none; transition: all .2s; }
+    .usr-sort-select select:focus { border-color: #4361ee; }
+
+    /* Table */
+    .usr-table-card { background: #fff; border-radius: 16px; border: 1px solid #f1f5f9; overflow: hidden; }
+    .usr-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .usr-table th { padding: 12px 16px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #94a3b8; border-bottom: 2px solid #f1f5f9; background: #fafbfc; white-space: nowrap; cursor: default; }
+    .usr-table th.sortable { cursor: pointer; user-select: none; }
+    .usr-table th.sortable:hover { color: #4361ee; }
+    .usr-table td { padding: 12px 16px; font-size: 0.85rem; border-bottom: 1px solid #f8fafc; color: #334155; vertical-align: middle; }
+    .usr-table tbody tr { transition: background .15s; }
+    .usr-table tbody tr:hover { background: #f8fafc; }
+
+    .usr-avatar { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .82rem; color: #fff; flex-shrink: 0; }
+    .usr-name { font-weight: 700; color: #1e293b; font-size: .88rem; }
+    .usr-empid { font-size: .75rem; color: #94a3b8; }
+    .usr-email { font-size: .82rem; color: #64748b; }
+    .usr-badge { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: .72rem; font-weight: 600; }
+    .usr-badge-dept { background: #f1f5f9; color: #475569; }
+    .usr-badge-pc { background: rgba(99,102,241,.08); color: #6366f1; }
+    .usr-badge-super { background: linear-gradient(135deg,#ef4444,#f87171); color: #fff; }
+    .usr-badge-admin { background: linear-gradient(135deg,#7c3aed,#a78bfa); color: #fff; }
+    .usr-badge-user { background: #f1f5f9; color: #64748b; }
+    .usr-perm { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: .65rem; font-weight: 600; margin-right: 3px; margin-top: 3px; }
+
+    .usr-action-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all .15s; font-size: .78rem; }
+    .usr-action-btn:hover { background: #f1f5f9; color: #4361ee; border-color: #cbd5e1; }
+    .usr-action-btn.danger:hover { background: #fef2f2; color: #ef4444; border-color: #fecaca; }
+
+    /* Pagination */
+    .usr-pagination { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-top: 1px solid #f1f5f9; flex-wrap: wrap; gap: 12px; }
+    .usr-page-info { font-size: .8rem; color: #94a3b8; }
+    .usr-page-info strong { color: #1e293b; }
+    .usr-page-btns { display: flex; gap: 4px; }
+    .usr-page-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #475569; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: .78rem; font-weight: 600; transition: all .15s; }
+    .usr-page-btn:hover { background: #f1f5f9; border-color: #cbd5e1; }
+    .usr-page-btn.active { background: #4361ee; color: #fff; border-color: #4361ee; }
+    .usr-page-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .usr-per-page { display: flex; align-items: center; gap: 8px; }
+    .usr-per-page select { padding: 6px 28px 6px 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: .8rem; font-weight: 600; color: #475569; appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath fill='%2394a3b8' d='M0 2l4 4 4-4z'/%3E%3C/svg%3E") no-repeat right 10px center; cursor: pointer; }
+    .usr-per-page label { font-size: .78rem; color: #94a3b8; }
+
+    /* Empty State */
+    .usr-empty { text-align: center; padding: 60px 20px; color: #94a3b8; }
+    .usr-empty i { font-size: 2.5rem; opacity: .3; margin-bottom: 12px; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .usr-header { text-align: center; justify-content: center; }
+        .usr-header-actions { justify-content: center; width: 100%; }
+        .usr-cards { grid-template-columns: repeat(2, 1fr); }
+        .usr-filter-bar { flex-direction: column; }
+        .usr-search { min-width: 100%; }
+        .usr-table-card { overflow-x: auto; }
+    }
+
+    /* Dark Mode */
+    body.dark-mode .usr-card { background: #1a1a35; border-color: #2a2a4a; }
+    body.dark-mode .usr-card-val { color: #e0e0f0; }
+    body.dark-mode .usr-table-card { background: #1a1a35; border-color: #2a2a4a; }
+    body.dark-mode .usr-table th { background: #15152a; color: #6b6f83; border-color: #2a2a4a; }
+    body.dark-mode .usr-table td { color: #c0c0d0; border-color: #222240; }
+    body.dark-mode .usr-table tbody tr:hover { background: #20203a; }
+    body.dark-mode .usr-name { color: #e0e0f0; }
+    body.dark-mode .usr-search input, body.dark-mode .usr-dept-select select, body.dark-mode .usr-sort-select select { background: #1a1a35; border-color: #2a2a4a; color: #e0e0f0; }
+    body.dark-mode .usr-action-btn { background: #1a1a35; border-color: #2a2a4a; color: #8b8fa3; }
+    body.dark-mode .usr-page-btn { background: #1a1a35; border-color: #2a2a4a; color: #8b8fa3; }
+    body.dark-mode .usr-header-left h1 { color: #e0e0f0; }
+
+    /* Toggle switches */
+    .custom-switch .form-check-input { width: 3em; height: 1.5em; margin-left: -3em; cursor: pointer; }
+    .custom-switch .form-check-input:checked { background-color: #7c3aed; border-color: #7c3aed; }
+    .custom-switch .form-check-label { padding-top: 0.2rem; cursor: pointer; }
+    .bg-purple { background-color: #7c3aed !important; color: white !important; }
+
+    /* Logoff Button */
+    .usr-btn-logoff { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+    .usr-btn-logoff:hover { background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(239,68,68,.3); }
+    .usr-logoff-group { position: relative; }
+
+    .usr-action-btn.logoff { color: #f59e0b; border-color: #fde68a; }
+    .usr-action-btn.logoff:hover { background: #fffbeb; color: #d97706; border-color: #fbbf24; }
+    body.dark-mode .usr-action-btn.logoff { color: #fbbf24; border-color: #92400e; }
+    body.dark-mode .usr-action-btn.logoff:hover { background: rgba(251,191,36,.1); color: #fbbf24; border-color: #fbbf24; }
+
+    /* Logoff Modal */
+    .lo-overlay { position:fixed; inset:0; background:rgba(15,23,42,.55); backdrop-filter:blur(4px); z-index:1060; display:none; align-items:center; justify-content:center; padding:20px; }
+    .lo-overlay.show { display:flex; }
+    .lo-dialog { background:#fff; border-radius:20px; width:100%; max-width:460px; box-shadow:0 24px 60px rgba(0,0,0,.18); animation:umSlideUp .25s ease; overflow:hidden; }
+    .lo-head { background:linear-gradient(135deg,#ef4444,#dc2626); padding:18px 24px; display:flex; align-items:center; justify-content:space-between; }
+    .lo-head-title { color:#fff; font-size:.95rem; font-weight:700; display:flex; align-items:center; gap:8px; }
+    .lo-body { padding:24px; }
+    .lo-target { display:flex; align-items:center; gap:10px; padding:12px 16px; background:#f8fafc; border-radius:12px; border:1px solid #f1f5f9; margin-bottom:18px; }
+    .lo-target-icon { width:40px; height:40px; border-radius:10px; background:linear-gradient(135deg,#fef3c7,#fde68a); color:#d97706; display:flex; align-items:center; justify-content:center; font-size:1rem; }
+    .lo-target-name { font-weight:700; color:#1e293b; font-size:.95rem; }
+    .lo-target-sub { font-size:.75rem; color:#94a3b8; }
+    .lo-modes { display:flex; flex-direction:column; gap:10px; }
+    .lo-mode { padding:14px 16px; border:2px solid #e2e8f0; border-radius:14px; cursor:pointer; transition:all .2s; display:flex; align-items:flex-start; gap:12px; }
+    .lo-mode:hover { border-color:#c7d2fe; background:#fafbff; }
+    .lo-mode.selected { border-color:#4361ee; background:#eef2ff; }
+    .lo-mode-radio { width:20px; height:20px; border-radius:50%; border:2px solid #d1d5db; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; transition:all .2s; }
+    .lo-mode.selected .lo-mode-radio { border-color:#4361ee; }
+    .lo-mode.selected .lo-mode-radio::after { content:''; width:10px; height:10px; border-radius:50%; background:#4361ee; }
+    .lo-mode-info { flex:1; }
+    .lo-mode-title { font-weight:700; font-size:.88rem; color:#1e293b; display:flex; align-items:center; gap:6px; }
+    .lo-mode-title i { font-size:.75rem; }
+    .lo-mode-desc { font-size:.78rem; color:#64748b; margin-top:3px; line-height:1.4; }
+    .lo-foot { padding:14px 24px; display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #f1f5f9; }
+    .lo-btn-exec { background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; padding:9px 22px; border-radius:12px; font-size:.82rem; font-weight:700; border:none; cursor:pointer; transition:all .2s; display:inline-flex; align-items:center; gap:6px; }
+    .lo-btn-exec:hover { transform:translateY(-1px); box-shadow:0 4px 14px rgba(239,68,68,.3); }
+    .lo-btn-exec:disabled { opacity:.5; cursor:not-allowed; transform:none; box-shadow:none; }
+
+    /* Toast notification */
+    .lo-toast { position:fixed; top:20px; right:20px; z-index:9999; padding:14px 22px; border-radius:14px; font-size:.85rem; font-weight:600; box-shadow:0 8px 30px rgba(0,0,0,.15); animation:umSlideUp .3s ease; display:flex; align-items:center; gap:8px; }
+    .lo-toast-success { background:#10b981; color:#fff; }
+    .lo-toast-error { background:#ef4444; color:#fff; }
+
+    body.dark-mode .lo-dialog { background:#16213e; }
+    body.dark-mode .lo-target { background:#1a1a35; border-color:#2a2a4a; }
+    body.dark-mode .lo-target-name { color:#e0e0f0; }
+    body.dark-mode .lo-mode { border-color:#2a2a4a; }
+    body.dark-mode .lo-mode:hover { border-color:#4a4a8a; background:#1a1a45; }
+    body.dark-mode .lo-mode.selected { border-color:#4361ee; background:rgba(67,97,238,.1); }
+    body.dark-mode .lo-mode-title { color:#e0e0f0; }
+    body.dark-mode .lo-mode-desc { color:#8b8fa3; }
+    body.dark-mode .lo-foot { border-color:#2a2a4a; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="usr-page">
+    <!-- Breadcrumb -->
+    <div class="admin-breadcrumb">
+        <a href="{{ url_for('admin.dashboard') }}"><i class="fas fa-home" style="font-size:.7rem"></i> Admin</a>
+        <i class="fas fa-chevron-right ab-sep"></i>
+        <span class="ab-current">จัดการผู้ใช้งาน</span>
+    </div>
+
+    <!-- Header -->
+    <div class="usr-header">
+        <div class="usr-header-left">
+            <h1>จัดการผู้ใช้งาน</h1>
+            <p>ระบบพอร์ทัลกลาง — ศูนย์รวมผู้ใช้งานทั้งหมด</p>
+        </div>
+        <div class="usr-header-actions">
+            <div class="usr-logoff-group">
+                <button class="usr-btn usr-btn-logoff" onclick="openLogoffModal(0, 'all', 'ผู้ใช้ทั้งหมด')">
+                    <i class="fas fa-power-off"></i> Logoff ทั้งหมด
+                </button>
+            </div>
+            <button class="usr-btn usr-btn-outline" onclick="batchTranslateNames()" title="แปลชื่อภาษาไทยอัตโนมัติ">
+                <i class="fas fa-language"></i> แปลชื่อไทยทั้งหมด
+            </button>
+            <a href="{{ url_for('admin.export_users', department=current_dept) }}" class="usr-btn usr-btn-success">
+                <i class="fas fa-file-excel"></i> Export Excel
+            </a>
+            <button class="usr-btn usr-btn-primary" onclick="umOpen('umAddOverlay')">
+                <i class="fas fa-plus"></i> เพิ่มผู้ใช้
+            </button>
+            <a href="{{ url_for('admin.dashboard') }}" class="usr-btn usr-btn-outline">
+                <i class="fas fa-arrow-left"></i> กลับ
+            </a>
+        </div>
+    </div>
+
+    <!-- Info Cards -->
+    <div class="usr-cards">
+        <div class="usr-card">
+            <div class="usr-card-val">{{ total_users }}</div>
+            <div class="usr-card-label">ผู้ใช้ทั้งหมด</div>
+            <div class="usr-card-sub">{{ 'แผนก ' + current_dept if current_dept else 'ทุกแผนก' }}</div>
+        </div>
+        <div class="usr-card">
+            <div class="usr-card-val">{{ total_admins }}</div>
+            <div class="usr-card-label">ผู้ดูแลระบบ</div>
+            <div class="usr-card-sub">{{ role_counts.superadmin }} Super + {{ role_counts.admin }} Admin</div>
+        </div>
+        <div class="usr-card">
+            <div class="usr-card-val">{{ total_departments }}</div>
+            <div class="usr-card-label">แผนกทั้งหมด</div>
+            <div class="usr-card-sub">จากฐานข้อมูล</div>
+        </div>
+        <div class="usr-card">
+            <div class="usr-card-val">{{ role_counts.user }}</div>
+            <div class="usr-card-label">ผู้ใช้งานทั่วไป</div>
+            <div class="usr-card-sub">User Role</div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="usr-filter-bar">
+        <div class="usr-search">
+            <i class="fas fa-search usr-search-icon"></i>
+            <input type="text" id="searchInput" placeholder="ค้นหาชื่อ, รหัสพนักงาน, อีเมล...">
+            <button id="searchClear" class="usr-search-clear"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="usr-dept-select">
+            <select id="deptFilter" onchange="window.location.href=this.value">
+                <option value="{{ url_for('admin.manage_users') }}" {{ 'selected' if not current_dept else '' }}>ทุกแผนก ({{ users|length }})</option>
+                {% for dept in departments %}
+                <option value="{{ url_for('admin.manage_users', department=dept) }}" {{ 'selected' if current_dept == dept else '' }}>{{ dept }}</option>
+                {% endfor %}
+            </select>
+            <i class="fas fa-chevron-down usr-dept-chevron"></i>
+        </div>
+        <div class="usr-sort-select usr-dept-select">
+            <select id="sortSelect">
+                <option value="">เรียงตาม...</option>
+                <option value="name-asc">ชื่อ A-Z</option>
+                <option value="name-desc">ชื่อ Z-A</option>
+                <option value="role-asc">สิทธิ์ สูง→ต่ำ</option>
+                <option value="role-desc">สิทธิ์ ต่ำ→สูง</option>
+                <option value="dept-asc">แผนก A-Z</option>
+            </select>
+            <i class="fas fa-chevron-down usr-dept-chevron"></i>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="usr-table-card">
+        <div class="table-responsive">
+            <table class="usr-table" id="usersTable">
+                <thead>
+                    <tr>
+                        <th>ผู้ใช้งาน</th>
+                        <th>อีเมล</th>
+                        <th>แผนก</th>
+                        <th>ชุดยูนิฟอร์ม</th>
+                        <th>Personal Class</th>
+                        <th>สิทธิ์</th>
+                        <th style="text-align:right;">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody id="usersBody">
+                    {% for user in users %}
+                    <tr class="usr-row"
+                        data-name="{{ user.name|lower }}"
+                        data-empid="{{ user.employee_id|lower }}"
+                        data-email="{{ (user.email or '')|lower }}"
+                        data-dept="{{ (user.department or '')|lower }}"
+                        data-org="{{ (user.org_unit_l3 or '')|lower }}"
+                        data-role="{{ user.role }}"
+                        data-role-rank="{{ 1 if user.role=='superadmin' else (2 if user.role=='admin' else 3) }}">
+                        <td>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="usr-avatar" style="background: linear-gradient(135deg, {{ ['#4361ee,#6366f1','#f59e0b,#fbbf24','#10b981,#34d399','#ef4444,#f87171','#8b5cf6,#a78bfa','#ec4899,#f472b6','#06b6d4,#22d3ee'][loop.index0 % 7] }});">
+                                    {{ user.name[0]|upper }}
+                                </div>
+                                <div>
+                                    <div class="usr-name">{{ user.name }}</div>
+                                    <div class="usr-empid">{{ user.employee_id }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if user.email %}
+                            <span class="usr-email">{{ user.email }}</span>
+                            {% else %}
+                            <span style="color:#cbd5e1; font-size:.8rem;">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="usr-badge usr-badge-dept">{{ user.department }}</span>
+                            {% if user.office_location %}
+                            <div style="font-size:.7rem; color:#94a3b8; margin-top:2px;">{{ user.office_location }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set up = uniform_profiles.get(user.id) if uniform_profiles else none %}
+                            {% if user.org_unit_l3 %}
+                            <span class="usr-badge usr-badge-dept">{{ user.org_unit_l3 }}</span>
+                            {% else %}
+                            <span style="color:#cbd5e1; font-size:.8rem;">ยังไม่ระบุ</span>
+                            {% endif %}
+                            {% if up and up.known %}
+                            <div style="font-size:.7rem; color:#94a3b8; margin-top:2px;">{{ up.track }}{% if up.override %} · รายคน{% endif %}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if user.job_title %}
+                            <span class="usr-badge usr-badge-pc">{{ user.job_title }}</span>
+                            {% else %}
+                            <span style="color:#cbd5e1; font-size:.8rem;">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if user.role == 'superadmin' %}
+                            <span class="usr-badge usr-badge-super">Super Admin</span>
+                            {% elif user.role == 'admin' %}
+                            <div>
+                                <span class="usr-badge usr-badge-admin">Admin</span>
+                                <div style="margin-top:3px;">
+                                    {% if user.can_manage_oil %}<span class="usr-perm" style="background:#fef3c7;color:#92400e;">Oil</span>{% endif %}
+                                    {% if user.can_manage_car %}<span class="usr-perm" style="background:#dbeafe;color:#1e40af;">Car</span>{% endif %}
+                                    {% if user.can_manage_lms %}<span class="usr-perm" style="background:#ede9fe;color:#5b21b6;">LMS</span>{% endif %}
+                                    {% if user.can_manage_kaizen %}<span class="usr-perm" style="background:#d1fae5;color:#065f46;">Kaizen</span>{% endif %}
+                                    {% if user.can_manage_ai %}<span class="usr-perm" style="background:#ede9fe;color:#5b21b6;">AI</span>{% endif %}
+                                    {% if user.can_manage_uniform %}<span class="usr-perm" style="background:#fef3c7;color:#92400e;">ชุด</span>{% endif %}
+                                    {% if user.can_manage_skill %}<span class="usr-perm" style="background:#ccfbf1;color:#115e59;">Skill</span>{% endif %}
+                                    {% if user.can_manage_recruit %}<span class="usr-perm" style="background:#d1fae5;color:#065f46;">Recruit</span>{% endif %}
+                                    {% if user.can_review_kaizen %}<span class="usr-perm" style="background:#dbeafe;color:#1e40af;">KZ Sup</span>{% endif %}
+                                </div>
+                            </div>
+                            {% else %}
+                            <span class="usr-badge usr-badge-user">User</span>
+                            {% endif %}
+                        </td>
+                        <td style="text-align:right;">
+                            <div class="d-flex justify-content-end gap-1">
+                                <a href="{{ url_for('admin.user_history', user_id=user.id) }}" class="usr-action-btn" title="ประวัติ"><i class="fas fa-history"></i></a>
+                                <button class="usr-action-btn" onclick="umOpen('umEditOverlay{{ user.id }}')" title="แก้ไข"><i class="fas fa-pen"></i></button>
+                                {% if current_user.id != user.id %}
+                                <button class="usr-action-btn logoff" onclick="openLogoffModal({{ user.id }}, 'single', '{{ user.name }}')" title="Force Logoff"><i class="fas fa-power-off"></i></button>
+                                <form action="{{ url_for('admin.delete_user', user_id=user.id) }}" method="POST" class="d-inline" onsubmit="return confirm('ยืนยันการลบผู้ใช้นี้?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="usr-action-btn danger" title="ลบ"><i class="fas fa-trash-alt"></i></button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div id="emptyState" class="usr-empty d-none">
+            <i class="fas fa-search d-block"></i>
+            <h6 style="font-weight:700; color:#475569;">ไม่พบผู้ใช้งาน</h6>
+            <p style="font-size:.82rem;">ลองเปลี่ยนคำค้นหาหรือตัวกรอง</p>
+        </div>
+        <div class="usr-pagination" id="pagination">
+            <div class="usr-page-info">
+                แสดง <strong id="showFrom">1</strong>-<strong id="showTo">10</strong> จาก <strong id="showTotal">{{ users|length }}</strong> รายการ
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <div class="usr-per-page">
+                    <label>แสดง</label>
+                    <select id="perPageSelect">
+                        <option value="10" selected>10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                    <label>/ หน้า</label>
+                </div>
+                <div class="usr-page-btns" id="pageButtons"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ Modal Styles ═══ -->
+<style>
+.um-overlay { position:fixed; inset:0; background:rgba(15,23,42,.5); backdrop-filter:blur(4px); z-index:1050; display:none; align-items:center; justify-content:center; padding:20px; animation:umFadeIn .2s ease; }
+.um-overlay.show { display:flex; }
+@keyframes umFadeIn { from{opacity:0} to{opacity:1} }
+@keyframes umSlideUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+
+.um-dialog { background:#fff; border-radius:20px; width:100%; max-width:580px; max-height:90vh; overflow-y:auto; box-shadow:0 24px 60px rgba(0,0,0,.15); animation:umSlideUp .25s ease; }
+
+.um-head { background:linear-gradient(135deg,#4361ee,#6366f1); padding:18px 24px; display:flex; align-items:center; justify-content:space-between; border-radius:20px 20px 0 0; }
+.um-head-title { color:#fff; font-size:.95rem; font-weight:700; display:flex; align-items:center; gap:8px; }
+.um-head-title i { font-size:.85rem; opacity:.8; }
+.um-close { background:rgba(255,255,255,.15); border:none; color:#fff; width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all .2s; font-size:.85rem; }
+.um-close:hover { background:rgba(255,255,255,.3); }
+
+.um-body { padding:24px; }
+.um-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.um-grid .um-full { grid-column:1/-1; }
+
+.um-field { display:flex; flex-direction:column; gap:4px; }
+.um-label { font-size:.72rem; font-weight:600; color:#94a3b8; text-transform:uppercase; letter-spacing:.5px; display:flex; align-items:center; gap:5px; }
+.um-label i { font-size:.65rem; color:#6366f1; }
+.um-label .um-opt { font-size:.6rem; font-weight:400; color:#cbd5e1; text-transform:none; letter-spacing:0; }
+.um-input { padding:10px 14px; border:1.5px solid #e2e8f0; border-radius:12px; font-size:.88rem; color:#1e293b; background:#fff; transition:all .2s; width:100%; outline:none; font-family:inherit; }
+.um-input:focus { border-color:#6366f1; box-shadow:0 0 0 3px rgba(99,102,241,.08); }
+.um-input::placeholder { color:#cbd5e1; }
+select.um-input { appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%2394a3b8' d='M0 3l5 5 5-5z'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; padding-right:32px; cursor:pointer; }
+
+.um-divider { grid-column:1/-1; height:1px; background:#f1f5f9; margin:4px 0; }
+
+.um-section { grid-column:1/-1; }
+.um-section-title { font-size:.78rem; font-weight:700; color:#1e293b; display:flex; align-items:center; gap:6px; margin-bottom:12px; }
+.um-section-title i { color:#6366f1; font-size:.7rem; }
+
+.um-role-box { background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:14px; padding:14px; }
+.um-perms { margin-top:12px; display:flex; gap:16px; flex-wrap:wrap; }
+.um-perms.hidden { display:none; }
+.um-perm-item { display:flex; align-items:center; gap:8px; }
+.um-perm-item label { font-size:.82rem; font-weight:500; color:#475569; cursor:pointer; white-space:nowrap; }
+
+/* Custom toggle */
+.um-toggle { position:relative; width:40px; height:22px; flex-shrink:0; }
+.um-toggle input { opacity:0; width:0; height:0; }
+.um-toggle-track { position:absolute; inset:0; background:#e2e8f0; border-radius:14px; cursor:pointer; transition:all .25s; }
+.um-toggle-track::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.15); transition:all .25s; }
+.um-toggle input:checked + .um-toggle-track { background:#6366f1; }
+.um-toggle input:checked + .um-toggle-track::after { transform:translateX(18px); }
+
+.um-warning { background:#fef3c7; border:1px solid #fde68a; border-radius:10px; padding:10px 14px; font-size:.8rem; color:#92400e; display:flex; align-items:center; gap:8px; }
+.um-warning i { color:#d97706; flex-shrink:0; }
+
+.um-foot { padding:14px 24px; display:flex; justify-content:flex-end; gap:8px; border-top:1px solid #f1f5f9; }
+.um-btn { padding:9px 22px; border-radius:12px; font-size:.82rem; font-weight:700; border:none; cursor:pointer; transition:all .2s; display:inline-flex; align-items:center; gap:6px; }
+.um-btn-cancel { background:#f1f5f9; color:#64748b; }
+.um-btn-cancel:hover { background:#e2e8f0; }
+.um-btn-save { background:linear-gradient(135deg,#4361ee,#6366f1); color:#fff; }
+.um-btn-save:hover { transform:translateY(-1px); box-shadow:0 4px 14px rgba(67,97,238,.3); }
+.um-btn-update { background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; }
+.um-btn-update:hover { transform:translateY(-1px); box-shadow:0 4px 14px rgba(99,102,241,.3); }
+
+/* Dark Mode */
+body.dark-mode .um-dialog { background:#16213e; }
+body.dark-mode .um-body { color:#e0e0e0; }
+body.dark-mode .um-input { background:#1a1a35; border-color:#2a2a4a; color:#e0e0e0; }
+body.dark-mode .um-input:focus { border-color:#6366f1; }
+body.dark-mode .um-label { color:#6b7280; }
+body.dark-mode .um-label i { color:#818cf8; }
+body.dark-mode .um-section-title { color:#e0e0e0; }
+body.dark-mode .um-role-box { background:#1a1a35; border-color:#2a2a4a; }
+body.dark-mode .um-perm-item label { color:#b0b4c8; }
+body.dark-mode .um-divider { background:#2a2a4a; }
+body.dark-mode .um-foot { border-color:#2a2a4a; }
+body.dark-mode .um-btn-cancel { background:#1e1e3a; color:#8b8fa3; }
+body.dark-mode .um-warning { background:rgba(245,158,11,.1); border-color:rgba(245,158,11,.2); color:#fbbf24; }
+body.dark-mode .um-toggle-track { background:#2a2a4a; }
+body.dark-mode .um-overlay { background:rgba(0,0,0,.6); }
+
+@media (max-width:640px) {
+    .um-grid { grid-template-columns:1fr; }
+    .um-dialog { border-radius:16px; }
+    .um-head { border-radius:16px 16px 0 0; }
+    .um-perms { flex-direction:column; gap:10px; }
+}
+</style>
+
+<!-- Add User Modal -->
+<div class="um-overlay" id="umAddOverlay">
+    <div class="um-dialog">
+        <div class="um-head">
+            <span class="um-head-title"><i class="fas fa-user-plus"></i> สร้างผู้ใช้งานใหม่</span>
+            <button class="um-close" onclick="umClose('umAddOverlay')"><i class="fas fa-times"></i></button>
+        </div>
+        <form action="{{ url_for('admin.add_user') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="um-body">
+                <div class="um-grid">
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-id-badge"></i> รหัสพนักงาน</span>
+                        <input type="text" class="um-input" name="employee_id" placeholder="เช่น 1049" required>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-user"></i> ชื่อ-นามสกุล</span>
+                        <input type="text" class="um-input" name="name" placeholder="เช่น Somchai J." required>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-language"></i> ชื่อภาษาไทย <span class="um-opt">(สำหรับ TTS)</span></span>
+                        <input type="text" class="um-input" name="thai_name" placeholder="เช่น สมชาย ใจดี">
+                    </div>
+                    <div class="um-field um-full">
+                        <span class="um-label"><i class="fas fa-envelope"></i> อีเมลองค์กร <span class="um-opt">(ไม่บังคับ)</span></span>
+                        <input type="email" class="um-input" name="email" placeholder="email@cook.co.th">
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-building"></i> แผนก</span>
+                        <select class="um-input" name="department">
+                            {% for dept in departments %}
+                            <option value="{{ dept }}" {{ 'selected' if dept=='General' else '' }}>{{ dept }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-shirt"></i> หน่วยงานที่ 3</span>
+                        <select class="um-input" name="org_unit_l3">
+                            <option value="">— ยังไม่ระบุ —</option>
+                            {% for rule in org_rules %}
+                            <option value="{{ rule.org_unit_l3 }}">{{ rule.org_unit_l3 }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-layer-group"></i> ชุดยูนิฟอร์ม</span>
+                        <select class="um-input" name="uniform_group_override">
+                            <option value="">ตามกฎหน่วยงาน</option>
+                            <option value="office_jl5">บังคับชุดซาฟารี</option>
+                            <option value="factory_jl1_4">บังคับชุดเอวจั๊ม / เวสปอยท์</option>
+                        </select>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-lock"></i> รหัสผ่าน</span>
+                        <input type="password" class="um-input" name="password" placeholder="••••••••" required>
+                    </div>
+
+                    <div class="um-divider"></div>
+
+                    <div class="um-section">
+                        <div class="um-section-title"><i class="fas fa-shield-alt"></i> ระดับสิทธิ์</div>
+                        <div class="um-role-box">
+                            <select class="um-input" name="role" id="addRoleSelect2" onchange="umTogglePerms('add')">
+                                <option value="user" selected>ผู้ใช้งานทั่วไป (User)</option>
+                                <option value="admin">ผู้ดูแลระบบแอป (App Admin)</option>
+                                <option value="superadmin">ผู้ดูแลระบบหลัก (Super Admin)</option>
+                            </select>
+                            <div class="um-perms hidden" id="addPerms2">
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_oil" value="true" id="addOil2"><span class="um-toggle-track"></span></label>
+                                    <label for="addOil2">ระบบเบิกน้ำมัน</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_car" value="true" id="addCar2"><span class="um-toggle-track"></span></label>
+                                    <label for="addCar2">ระบบจองรถ</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_lms" value="true" id="addLms2"><span class="um-toggle-track"></span></label>
+                                    <label for="addLms2">ระบบ LMS</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_kaizen" value="true" id="addKaizen2"><span class="um-toggle-track"></span></label>
+                                    <label for="addKaizen2">ระบบ Kaizen</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_ai" value="true" id="addAi2"><span class="um-toggle-track"></span></label>
+                                    <label for="addAi2">ระบบ AI Chat</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_uniform" value="true" id="addUniform2"><span class="um-toggle-track"></span></label>
+                                    <label for="addUniform2">ระบบชุดยูนิฟอร์ม</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_skill" value="true" id="addSkill2"><span class="um-toggle-track"></span></label>
+                                    <label for="addSkill2">ระบบ Skill Matrix</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_recruit" value="true" id="addRecruit2" {% if not current_user.is_recruit_owner %}disabled{% endif %}><span class="um-toggle-track"></span></label>
+                                    <label for="addRecruit2">ระบบรับสมัคร · ผู้ดูแลสูงสุดเฉพาะ admin และ 0949</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="um-section">
+                        <div class="um-section-title"><i class="fas fa-user-tie"></i> Kaizen Workflow</div>
+                        <div class="um-perm-item">
+                            <label class="um-toggle"><input type="checkbox" name="can_review_kaizen" value="true" id="addReviewKaizen"><span class="um-toggle-track"></span></label>
+                            <label for="addReviewKaizen">หัวหน้างานตรวจ Kaizen (Supervisor)</label>
+                        </div>
+                        <div class="um-field um-full" style="margin-top:10px;">
+                            <span class="um-label">หัวหน้างาน Kaizen ของผู้ใช้นี้</span>
+                            <select class="um-input" name="kaizen_supervisor_id">
+                                <option value="">— ยังไม่กำหนด —</option>
+                                {% for rev in kaizen_reviewers %}
+                                <option value="{{ rev.id }}">{{ rev.name }} · {{ rev.department }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="um-foot">
+                <button type="button" class="um-btn um-btn-cancel" onclick="umClose('umAddOverlay')">ยกเลิก</button>
+                <button type="submit" class="um-btn um-btn-save"><i class="fas fa-save"></i> บันทึก</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit User Modals -->
+{% for user in users %}
+<div class="um-overlay" id="umEditOverlay{{ user.id }}">
+    <div class="um-dialog">
+        <div class="um-head">
+            <span class="um-head-title"><i class="fas fa-user-edit"></i> แก้ไข: {{ user.name }}</span>
+            <button class="um-close" onclick="umClose('umEditOverlay{{ user.id }}')"><i class="fas fa-times"></i></button>
+        </div>
+        <form action="{{ url_for('admin.edit_user', user_id=user.id) }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="um-body">
+                <div class="um-grid">
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-id-badge"></i> รหัสพนักงาน</span>
+                        <input type="text" class="um-input" name="employee_id" value="{{ user.employee_id }}" required>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-user"></i> ชื่อ-นามสกุล</span>
+                        <input type="text" class="um-input" name="name" value="{{ user.name }}" required>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-language"></i> ชื่อภาษาไทย <span class="um-opt">(สำหรับ TTS)</span></span>
+                        <input type="text" class="um-input" name="thai_name" value="{{ user.thai_name or '' }}" placeholder="เช่น สมชาย ใจดี">
+                    </div>
+                    <div class="um-field um-full">
+                        <span class="um-label"><i class="fas fa-envelope"></i> อีเมลองค์กร</span>
+                        <input type="email" class="um-input" name="email" value="{{ user.email or '' }}">
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-building"></i> แผนก</span>
+                        <select class="um-input" name="department">
+                            {% for dept in departments %}
+                            <option value="{{ dept }}" {{ 'selected' if user.department==dept else '' }}>{{ dept }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-shirt"></i> หน่วยงานที่ 3</span>
+                        <select class="um-input" name="org_unit_l3">
+                            <option value="">— ยังไม่ระบุ —</option>
+                            {% for rule in org_rules %}
+                            <option value="{{ rule.org_unit_l3 }}" {{ 'selected' if user.org_unit_l3 == rule.org_unit_l3 else '' }}>{{ rule.org_unit_l3 }}</option>
+                            {% endfor %}
+                            {% if user.org_unit_l3 and user.org_unit_l3 not in org_rules|map(attribute='org_unit_l3') %}
+                            <option value="{{ user.org_unit_l3 }}" selected>{{ user.org_unit_l3 }}</option>
+                            {% endif %}
+                        </select>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-layer-group"></i> ชุดยูนิฟอร์ม</span>
+                        <select class="um-input" name="uniform_group_override">
+                            <option value="" {{ 'selected' if not user.uniform_group_override else '' }}>ตามกฎหน่วยงาน</option>
+                            <option value="office_jl5" {{ 'selected' if user.uniform_group_override == 'office_jl5' else '' }}>บังคับชุดซาฟารี</option>
+                            <option value="factory_jl1_4" {{ 'selected' if user.uniform_group_override == 'factory_jl1_4' else '' }}>บังคับชุดเอวจั๊ม / เวสปอยท์</option>
+                        </select>
+                    </div>
+                    <div class="um-field">
+                        <span class="um-label"><i class="fas fa-lock"></i> รหัสผ่านใหม่ <span class="um-opt">(ว่าง = ไม่เปลี่ยน)</span></span>
+                        <input type="password" class="um-input" name="password" placeholder="••••••••">
+                    </div>
+
+                    <div class="um-divider"></div>
+
+                    <div class="um-section">
+                        <div class="um-section-title"><i class="fas fa-shield-alt"></i> ระดับสิทธิ์</div>
+                        {% if current_user.id == user.id and user.role == 'superadmin' %}
+                        <div class="um-warning"><i class="fas fa-exclamation-triangle"></i> คุณไม่สามารถแก้ไขสิทธิ์ของตนเองได้</div>
+                        <input type="hidden" name="role" value="superadmin">
+                        {% else %}
+                        <div class="um-role-box">
+                            <select class="um-input" name="role" id="editRole2_{{ user.id }}" onchange="umTogglePerms('edit', '{{ user.id }}')">
+                                <option value="user" {{ 'selected' if user.role=='user' else '' }}>ผู้ใช้งานทั่วไป (User)</option>
+                                <option value="admin" {{ 'selected' if user.role=='admin' else '' }}>ผู้ดูแลระบบ (App Admin)</option>
+                                <option value="superadmin" {{ 'selected' if user.role=='superadmin' else '' }}>ผู้ดูแลระบบหลัก (Super Admin)</option>
+                            </select>
+                            <div class="um-perms {{ '' if user.role == 'admin' else 'hidden' }}" id="editPerms2_{{ user.id }}">
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_oil" value="true" id="editOil2_{{ user.id }}" {{ 'checked' if user.can_manage_oil else '' }}><span class="um-toggle-track"></span></label>
+                                    <label for="editOil2_{{ user.id }}">ระบบเบิกน้ำมัน</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_car" value="true" id="editCar2_{{ user.id }}" {{ 'checked' if user.can_manage_car else '' }}><span class="um-toggle-track"></span></label>
+                                    <label for="editCar2_{{ user.id }}">ระบบจองรถ</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_lms" value="true" id="editLms2_{{ user.id }}" {{ 'checked' if user.can_manage_lms else '' }}><span class="um-toggle-track"></span></label>
+                                    <label for="editLms2_{{ user.id }}">ระบบ LMS</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_kaizen" value="true" id="editKaizen2_{{ user.id }}" {{ 'checked' if user.can_manage_kaizen else '' }}><span class="um-toggle-track"></span></label>
+                                    <label for="editKaizen2_{{ user.id }}">ระบบ Kaizen</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_ai" value="true" id="editAi2_{{ user.id }}" {{ 'checked' if user.can_manage_ai else '' }}><span class="um-toggle-track"></span></label>
+                                    <label for="editAi2_{{ user.id }}">ระบบ AI Chat</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_uniform" value="true" id="editUniform2_{{ user.id }}" {{ 'checked' if user.can_manage_uniform else '' }}><span class="um-toggle-track"></span></label>
+                                    <label for="editUniform2_{{ user.id }}">ระบบชุดยูนิฟอร์ม</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_skill" value="true" id="editSkill2_{{ user.id }}" {{ 'checked' if user.can_manage_skill else '' }}><span class="um-toggle-track"></span></label>
+                                    <label for="editSkill2_{{ user.id }}">ระบบ Skill Matrix</label>
+                                </div>
+                                <div class="um-perm-item">
+                                    <label class="um-toggle"><input type="checkbox" name="can_manage_recruit" value="true" id="editRecruit2_{{ user.id }}" {{ 'checked' if user.can_manage_recruit or user.is_recruit_owner else '' }} {% if not current_user.is_recruit_owner or user.is_recruit_owner %}disabled{% endif %}><span class="um-toggle-track"></span></label>
+                                    <label for="editRecruit2_{{ user.id }}">ระบบรับสมัคร{% if user.is_recruit_owner %} · ผู้ดูแลสูงสุด{% elif not current_user.is_recruit_owner %} · เลือกได้เฉพาะ admin และ 0949{% endif %}</label>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="um-section">
+                        <div class="um-section-title"><i class="fas fa-user-tie"></i> Kaizen Workflow</div>
+                        <div class="um-perm-item">
+                            <label class="um-toggle"><input type="checkbox" name="can_review_kaizen" value="true" id="editReviewKaizen_{{ user.id }}" {{ 'checked' if user.can_review_kaizen else '' }}><span class="um-toggle-track"></span></label>
+                            <label for="editReviewKaizen_{{ user.id }}">หัวหน้างานตรวจ Kaizen</label>
+                        </div>
+                        <div class="um-field um-full" style="margin-top:10px;">
+                            <span class="um-label">หัวหน้างาน Kaizen</span>
+                            <select class="um-input" name="kaizen_supervisor_id">
+                                <option value="">— ยังไม่กำหนด —</option>
+                                {% for rev in kaizen_reviewers if rev.id != user.id %}
+                                <option value="{{ rev.id }}" {{ 'selected' if user.kaizen_supervisor_id == rev.id else '' }}>{{ rev.name }} · {{ rev.department }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="um-foot">
+                <button type="button" class="um-btn um-btn-cancel" onclick="umClose('umEditOverlay{{ user.id }}')">ยกเลิก</button>
+                <button type="submit" class="um-btn um-btn-update"><i class="fas fa-check-circle"></i> อัปเดต</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+
+<script>
+    async function batchTranslateNames() {
+        if (!confirm('แปลชื่อภาษาไทยอัตโนมัติสำหรับผู้ใช้ที่ยังไม่มีชื่อไทย?')) return;
+        try {
+            const resp = await fetch('{{ url_for("admin.batch_translate_names") }}', {
+                method: 'POST',
+                headers: {'X-CSRFToken': '{{ csrf_token() }}'}
+            });
+            const data = await resp.json();
+            if (data.success) {
+                alert(`แปลสำเร็จ ${data.translated} คน จาก ${data.total} คน` + (data.errors ? ` (ล้มเหลว ${data.errors})` : ''));
+                location.reload();
+            } else {
+                alert('เกิดข้อผิดพลาด: ' + data.message);
+            }
+        } catch (e) {
+            alert('เกิดข้อผิดพลาด: ' + e.message);
+        }
+    }
+</script>
+
+<script>
+    // --- Custom Modal Open/Close ---
+    function umOpen(id) { document.getElementById(id).classList.add('show'); document.body.style.overflow = 'hidden'; }
+    function umClose(id) { document.getElementById(id).classList.remove('show'); document.body.style.overflow = ''; }
+    // Close on overlay click
+    document.querySelectorAll('.um-overlay').forEach(ov => {
+        ov.addEventListener('click', function(e) { if (e.target === this) umClose(this.id); });
+    });
+    // Close on Escape
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') document.querySelectorAll('.um-overlay.show').forEach(ov => umClose(ov.id));
+    });
+
+    // --- Toggle Permissions (new modals) ---
+    function umTogglePerms(mode, userId) {
+        let selectId = mode === 'add' ? 'addRoleSelect2' : 'editRole2_' + userId;
+        let permsId = mode === 'add' ? 'addPerms2' : 'editPerms2_' + userId;
+        let role = document.getElementById(selectId).value;
+        let perms = document.getElementById(permsId);
+        if (role === 'admin') {
+            perms.classList.remove('hidden');
+        } else {
+            perms.classList.add('hidden');
+            if (mode === 'add') {
+                document.getElementById('addOil2').checked = false;
+                document.getElementById('addCar2').checked = false;
+                document.getElementById('addLms2').checked = false;
+                document.getElementById('addKaizen2').checked = false;
+            } else {
+                let o = document.getElementById('editOil2_' + userId); if(o) o.checked = false;
+                let c = document.getElementById('editCar2_' + userId); if(c) c.checked = false;
+                let l = document.getElementById('editLms2_' + userId); if(l) l.checked = false;
+                let k = document.getElementById('editKaizen2_' + userId); if(k) k.checked = false;
+            }
+        }
+    }
+
+    // --- Search, Sort, Pagination ---
+    (function() {
+        const searchInput = document.getElementById('searchInput');
+        const searchClear = document.getElementById('searchClear');
+        const sortSelect = document.getElementById('sortSelect');
+        const perPageSelect = document.getElementById('perPageSelect');
+        const tbody = document.getElementById('usersBody');
+        const emptyState = document.getElementById('emptyState');
+        const allRows = Array.from(document.querySelectorAll('.usr-row'));
+
+        let filteredRows = [...allRows];
+        let currentPage = 1;
+        let perPage = parseInt(perPageSelect.value);
+
+        // Search
+        searchInput.addEventListener('input', () => {
+            const q = searchInput.value.toLowerCase().trim();
+            searchClear.classList.toggle('show', q.length > 0);
+            applyFilters();
+        });
+        searchClear.addEventListener('click', () => {
+            searchInput.value = '';
+            searchClear.classList.remove('show');
+            applyFilters();
+            searchInput.focus();
+        });
+
+        // Sort
+        sortSelect.addEventListener('change', applyFilters);
+
+        // Per Page
+        perPageSelect.addEventListener('change', () => {
+            perPage = parseInt(perPageSelect.value);
+            currentPage = 1;
+            renderPage();
+        });
+
+        function applyFilters() {
+            const q = searchInput.value.toLowerCase().trim();
+
+            // Filter
+            filteredRows = allRows.filter(row => {
+                if (!q) return true;
+                return row.dataset.name.includes(q) || row.dataset.empid.includes(q) || row.dataset.email.includes(q) || (row.dataset.org || '').includes(q);
+            });
+
+            // Sort
+            const sv = sortSelect.value;
+            if (sv) {
+                const [field, dir] = sv.split('-');
+                filteredRows.sort((a, b) => {
+                    let va, vb;
+                    if (field === 'name') { va = a.dataset.name; vb = b.dataset.name; }
+                    else if (field === 'dept') { va = a.dataset.dept; vb = b.dataset.dept; }
+                    else if (field === 'role') { va = parseInt(a.dataset.roleRank); vb = parseInt(b.dataset.roleRank); }
+                    if (va < vb) return dir === 'asc' ? -1 : 1;
+                    if (va > vb) return dir === 'asc' ? 1 : -1;
+                    return 0;
+                });
+            }
+
+            currentPage = 1;
+            renderPage();
+        }
+
+        function renderPage() {
+            const total = filteredRows.length;
+            const totalPages = Math.max(1, Math.ceil(total / perPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const start = (currentPage - 1) * perPage;
+            const end = Math.min(start + perPage, total);
+            const visible = filteredRows.slice(start, end);
+
+            // Hide all rows, show visible
+            allRows.forEach(r => r.style.display = 'none');
+            visible.forEach(r => r.style.display = '');
+
+            // Empty state
+            emptyState.classList.toggle('d-none', total > 0);
+            document.getElementById('usersTable').style.display = total > 0 ? '' : 'none';
+
+            // Update info
+            document.getElementById('showFrom').textContent = total > 0 ? start + 1 : 0;
+            document.getElementById('showTo').textContent = end;
+            document.getElementById('showTotal').textContent = total;
+
+            // Page buttons
+            const pageBtns = document.getElementById('pageButtons');
+            pageBtns.innerHTML = '';
+
+            // Prev
+            const prevBtn = document.createElement('button');
+            prevBtn.className = 'usr-page-btn';
+            prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
+            prevBtn.disabled = currentPage <= 1;
+            prevBtn.onclick = () => { currentPage--; renderPage(); };
+            pageBtns.appendChild(prevBtn);
+
+            // Page numbers
+            let pages = [];
+            if (totalPages <= 5) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+            } else {
+                pages.push(1);
+                if (currentPage > 3) pages.push('...');
+                for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) pages.push(i);
+                if (currentPage < totalPages - 2) pages.push('...');
+                pages.push(totalPages);
+            }
+
+            pages.forEach(p => {
+                if (p === '...') {
+                    const span = document.createElement('span');
+                    span.className = 'usr-page-btn';
+                    span.style.cursor = 'default';
+                    span.style.border = 'none';
+                    span.textContent = '…';
+                    pageBtns.appendChild(span);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.className = 'usr-page-btn' + (p === currentPage ? ' active' : '');
+                    btn.textContent = p;
+                    btn.onclick = () => { currentPage = p; renderPage(); };
+                    pageBtns.appendChild(btn);
+                }
+            });
+
+            // Next
+            const nextBtn = document.createElement('button');
+            nextBtn.className = 'usr-page-btn';
+            nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
+            nextBtn.disabled = currentPage >= totalPages;
+            nextBtn.onclick = () => { currentPage++; renderPage(); };
+            pageBtns.appendChild(nextBtn);
+        }
+
+        // Initial render
+        renderPage();
+    })();
+</script>
+
+<!-- Logoff Modal -->
+<div class="lo-overlay" id="loOverlay">
+    <div class="lo-dialog">
+        <div class="lo-head">
+            <span class="lo-head-title"><i class="fas fa-power-off"></i> Force Logoff</span>
+            <button class="um-close" onclick="closeLogoffModal()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="lo-body">
+            <div class="lo-target">
+                <div class="lo-target-icon"><i class="fas fa-user"></i></div>
+                <div>
+                    <div class="lo-target-name" id="loTargetName"></div>
+                    <div class="lo-target-sub" id="loTargetSub"></div>
+                </div>
+            </div>
+            <div class="lo-modes">
+                <div class="lo-mode selected" data-mode="soft" onclick="selectLogoffMode(this)">
+                    <div class="lo-mode-radio"></div>
+                    <div class="lo-mode-info">
+                        <div class="lo-mode-title"><i class="fas fa-sign-out-alt" style="color:#f59e0b"></i> Soft Logoff</div>
+                        <div class="lo-mode-desc">ผู้ใช้จะถูกนำออกจากระบบ แต่เมื่อกด Login with MS SSO จะเข้าสู่ระบบได้ทันทีโดยไม่ต้องกรอกรหัสใหม่</div>
+                    </div>
+                </div>
+                <div class="lo-mode" data-mode="force" onclick="selectLogoffMode(this)">
+                    <div class="lo-mode-radio"></div>
+                    <div class="lo-mode-info">
+                        <div class="lo-mode-title"><i class="fas fa-shield-alt" style="color:#ef4444"></i> Force Logoff</div>
+                        <div class="lo-mode-desc">ผู้ใช้จะถูกนำออกจากระบบ และเมื่อกด Login with MS SSO ต้องกรอก Username + Password ใหม่ทุกครั้ง</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="lo-foot">
+            <button type="button" class="um-btn um-btn-cancel" onclick="closeLogoffModal()">ยกเลิก</button>
+            <button type="button" class="lo-btn-exec" id="loExecBtn" onclick="executeLogoff()"><i class="fas fa-power-off"></i> ยืนยัน Logoff</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const LO_CSRF = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+    let _loUserId = 0;
+    let _loType = 'single'; // 'single' or 'all'
+    let _loMode = 'soft';
+
+    function openLogoffModal(userId, type, name) {
+        _loUserId = userId;
+        _loType = type;
+        _loMode = 'soft';
+        document.getElementById('loTargetName').textContent = name;
+        document.getElementById('loTargetSub').textContent = type === 'all' ? 'Logoff ผู้ใช้ทุกคน (ยกเว้นคุณ)' : 'Logoff ผู้ใช้รายบุคคล';
+        // Reset mode selection
+        document.querySelectorAll('.lo-mode').forEach(m => m.classList.remove('selected'));
+        document.querySelector('.lo-mode[data-mode="soft"]').classList.add('selected');
+        document.getElementById('loOverlay').classList.add('show');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeLogoffModal() {
+        document.getElementById('loOverlay').classList.remove('show');
+        document.body.style.overflow = '';
+    }
+
+    function selectLogoffMode(el) {
+        document.querySelectorAll('.lo-mode').forEach(m => m.classList.remove('selected'));
+        el.classList.add('selected');
+        _loMode = el.dataset.mode;
+    }
+
+    async function executeLogoff() {
+        const btn = document.getElementById('loExecBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังดำเนินการ...';
+
+        const url = _loType === 'all'
+            ? '{{ url_for("admin.force_logoff_all") }}'
+            : '{{ url_for("admin.force_logoff_user", user_id=0) }}'.replace('/0', '/' + _loUserId);
+
+        try {
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': LO_CSRF },
+                body: JSON.stringify({ mode: _loMode })
+            });
+            const data = await resp.json();
+            closeLogoffModal();
+            showLoToast(data.success, data.message);
+        } catch (e) {
+            closeLogoffModal();
+            showLoToast(false, 'เกิดข้อผิดพลาดในการเชื่อมต่อ');
+        }
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-power-off"></i> ยืนยัน Logoff';
+    }
+
+    function showLoToast(success, msg) {
+        const toast = document.createElement('div');
+        toast.className = 'lo-toast ' + (success ? 'lo-toast-success' : 'lo-toast-error');
+        toast.innerHTML = `<i class="fas ${success ? 'fa-check-circle' : 'fa-exclamation-circle'}"></i> ${msg}`;
+        document.body.appendChild(toast);
+        setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; }, 2500);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Close logoff modal on overlay click / Escape
+    document.getElementById('loOverlay').addEventListener('click', function(e) { if (e.target === this) closeLogoffModal(); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLogoffModal(); });
+</script>
+{% endblock %}

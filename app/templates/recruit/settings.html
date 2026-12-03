@@ -1,0 +1,129 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<header class="rc-top">
+    <div>
+        <p class="rc-kicker">{{ rc_company }} · Recruitment Settings</p>
+        <h1>ตั้งค่าระบบรับสมัครและสิทธิ์ผู้ดูแล</h1>
+        <p class="rc-note">กำหนดเกณฑ์เตือน SLA อายุข้อเสนอจ้าง และเลือกผู้ที่เห็นฐานผู้สมัคร ผู้ดูแลสูงสุดคือบัญชี admin กับ 0949</p>
+    </div>
+</header>
+
+<section class="rc-settings">
+    <form class="rc-card rc-settings-form" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="rc-set-head">
+            <span class="rc-set-icon"><i class="fas fa-sliders"></i></span>
+            <div>
+                <h2>เกณฑ์การสรรหาและ SLA</h2>
+                <p class="rc-note">ค่าเหล่านี้ใช้กับป้ายสถานะตำแหน่งและวันหมดเขตใบเสนอจ้างใหม่</p>
+            </div>
+        </div>
+
+        <label class="rc-set-row">
+            <span>
+                <b>ชื่อองค์กร</b>
+                <small>แสดงบนหัวระบบและหน้าตำแหน่งที่เปิดรับภายใน</small>
+            </span>
+            <input class="rc-input" name="company" value="{{ company }}" maxlength="80" required>
+        </label>
+
+        <label class="rc-set-row">
+            <span>
+                <b>เตือนเสี่ยง SLA</b>
+                <small>ติดป้าย “เสี่ยง” เมื่อเหลือวันถึงเป้าหมายไม่เกินจำนวนนี้</small>
+            </span>
+            <span class="rc-set-num">
+                <input class="rc-input" type="number" min="1" max="60" name="sla_days" value="{{ sla }}" required>
+                <em>วัน</em>
+            </span>
+        </label>
+
+        <label class="rc-set-row">
+            <span>
+                <b>อายุใบเสนอจ้าง</b>
+                <small>กำหนดวันหมดเขตอัตโนมัติเมื่อย้ายผู้สมัครไปขั้น Offer</small>
+            </span>
+            <span class="rc-set-num">
+                <input class="rc-input" type="number" min="3" max="60" name="offer_valid_days" value="{{ offer_days|default(14) }}" required>
+                <em>วัน</em>
+            </span>
+        </label>
+
+        <div class="rc-set-foot">
+            <p class="rc-note">บันทึกแล้วมีผลทันทีกับตำแหน่งที่เปิดรับ และกับใบเสนอจ้างที่สร้างหลังจากนั้น</p>
+            <button class="rc-btn rc-btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> บันทึกการตั้งค่า</button>
+        </div>
+    </form>
+
+    <article class="rc-card rc-settings-people">
+        <div class="rc-set-head">
+            <span class="rc-set-icon"><i class="fas fa-user-shield"></i></span>
+            <div>
+                <h2>สิทธิ์ในระบบสรรหา</h2>
+                <p class="rc-note">ดึงบัญชี Super Admin มาให้ผู้ดูแลสูงสุดเลือกให้สิทธิ์หรือไม่ให้สิทธิ์ บัญชี admin กับ 0949 เป็นผู้ดูแลสูงสุดอยู่แล้ว ช่องหัวหน้าแผนกมีผลเมื่อคนนั้นไม่ได้เป็นผู้สรรหาทั้งระบบ จะเห็นผู้สมัครได้เฉพาะแผนกที่เลือก</p>
+            </div>
+        </div>
+
+        <label class="rc-search rc-recruiter-search">
+            <i class="fas fa-magnifying-glass"></i>
+            <input class="rc-input" id="rcRecruiterFilter" type="search" placeholder="ค้นหาชื่อ รหัส หรือแผนก">
+        </label>
+
+        <form method="post" id="rcRoleForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="form" value="roles">
+            <div class="rc-people-scroll" id="rcRecruiterList">
+                {% for u in people %}
+                {% set tier = 'owner' if u.is_recruit_owner else ('super' if u.role == 'superadmin' else ('recruiter' if u.can_manage_recruit else 'staff')) %}
+                {% if can_assign or tier != 'staff' %}
+                <div class="rc-list-item rc-recruiter" data-tier="{{ tier }}" data-q="{{ (u.name ~ ' ' ~ (u.employee_id or '') ~ ' ' ~ (u.department or '') ~ ' ' ~ u.role)|lower }}" {% if tier == 'staff' %}hidden{% endif %}>
+                    <div class="rc-recruiter-main">
+                        <b>{{ u.name }}</b>
+                        <small>{{ u.employee_id or '—' }} · {{ u.department or 'ไม่ระบุแผนก' }}{% if u.role == 'superadmin' and not u.is_recruit_owner %} · Super Admin{% endif %}</small>
+                    </div>
+                    {% if u.is_recruit_owner %}
+                    <span class="rc-pill owner">ผู้ดูแลสูงสุด</span>
+                    {% elif u.role == 'superadmin' and can_assign %}
+                    <select class="rc-role-select" name="role_{{ u.id }}" aria-label="สิทธิ์ Super Admin ของ {{ u.name }}">
+                        <option value="grant" {{ 'selected' if u.can_manage_recruit else '' }}>ให้สิทธิ์</option>
+                        <option value="deny" {{ 'selected' if not u.can_manage_recruit else '' }}>ไม่ให้สิทธิ์</option>
+                    </select>
+                    {% elif u.role == 'superadmin' %}
+                    <span class="rc-pill {{ 'ok' if u.can_manage_recruit else 'muted' }}">{{ 'ให้สิทธิ์' if u.can_manage_recruit else 'ไม่ให้สิทธิ์' }}</span>
+                    {% elif can_assign %}
+                    <select class="rc-role-select" name="role_{{ u.id }}" aria-label="สิทธิ์ของ {{ u.name }}">
+                        <option value="staff" {{ 'selected' if not u.can_manage_recruit else '' }}>พนักงาน</option>
+                        <option value="recruiter" {{ 'selected' if u.can_manage_recruit else '' }}>ผู้สรรหา</option>
+                    </select>
+                    {% elif u.can_manage_recruit %}
+                    <span class="rc-pill ok">ผู้สรรหา</span>
+                    {% endif %}
+                    {% if can_assign and not u.is_recruit_owner %}
+                    <select class="rc-role-select" name="mgrdept_{{ u.id }}" aria-label="แผนกที่ {{ u.name }} ดูแล">
+                        <option value="">ไม่ใช่หัวหน้าแผนก</option>
+                        {% for d in manager_depts %}
+                        <option value="{{ d }}" {{ 'selected' if u.recruit_dept == d else '' }}>หัวหน้า {{ d }}</option>
+                        {% endfor %}
+                    </select>
+                    {% elif u.recruit_dept and not u.is_recruit_owner %}
+                    <span class="rc-pill warn">หัวหน้า {{ u.recruit_dept }}</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% else %}
+                <p class="rc-note">ยังไม่มีผู้ใช้ที่ได้รับสิทธิ์ระบบรับสมัคร</p>
+                {% endfor %}
+            </div>
+            <div class="rc-set-foot">
+                <p class="rc-people-count"><span id="rcRecruiterCount">0</span> คน</p>
+                {% if can_assign %}
+                <button class="rc-btn rc-btn-primary rc-btn-sm" type="submit"><i class="fas fa-user-check"></i> บันทึกสิทธิ์</button>
+                {% else %}
+                <p class="rc-note">การเลือกสิทธิ์ทำได้เฉพาะบัญชี admin และ 0949</p>
+                {% endif %}
+            </div>
+        </form>
+        <p class="rc-note" id="rcRecruiterEmpty" hidden>ไม่พบชื่อที่ค้นหา</p>
+    </article>
+</section>
+{% endblock %}

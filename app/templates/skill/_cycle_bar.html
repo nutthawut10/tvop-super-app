@@ -1,0 +1,39 @@
+{% if cycles %}
+<form class="sk-cycle-bar" method="get" aria-label="เลือกดูรอบผลประเมิน">
+    {% if preview_code %}<input type="hidden" name="as" value="{{ preview_code }}">{% endif %}
+    {% for key, val in request.args.items() %}
+        {% if key not in ('cycle', 'as', 'page') %}
+        <input type="hidden" name="{{ key }}" value="{{ val }}">
+        {% endif %}
+    {% endfor %}
+    <div class="sk-cycle-pick">
+        <label for="skCycleSelect">ดูรอบผล</label>
+        <select class="sk-select" id="skCycleSelect" name="cycle" onchange="this.form.submit()">
+            {% for c in cycles %}
+            <option value="{{ c.id }}" {{ 'selected' if cycle and c.id == cycle.id else '' }}>
+                {{ c.code }} — {{ c.name }}{% if c.is_active %} · กำลังแสดง{% endif %}
+            </option>
+            {% endfor %}
+        </select>
+    </div>
+    {% if cycle %}
+    <div class="sk-cycle-tags" aria-hidden="true">
+        {% if cycle.is_active %}
+        <span class="sk-chip-soft current">กำลังแสดง</span>
+        {% else %}
+        <span class="sk-chip-soft history">ดูย้อนหลัง</span>
+        {% endif %}
+        <span class="sk-chip-soft {{ 'closed' if cycle.status_key == 'closed' else '' }}">{{ cycle.status_label }}</span>
+        {% if cycle.period_label %}<span class="sk-chip-soft">{{ cycle.period_label }}</span>{% endif %}
+    </div>
+    {% endif %}
+    {% if is_skill_admin %}
+    <div class="sk-cycle-links">
+        <a class="sk-link" href="{{ url_for('skill_bp.admin_cycles') }}">รายการรอบ</a>
+        {% if can_import_skill %}
+        <a class="sk-link strong" href="{{ url_for('skill_bp.admin_import', cycle_id=cycle.id, **qs) if cycle else url_for('skill_bp.admin_import', **qs) }}">นำเข้าผล</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</form>
+{% endif %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}พิมพ์ {{ doc.code }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app jd-page sk-print">
+    <div class="jd-toolbar sk-no-print">
+        <button class="sk-btn-lite" type="button" data-sk-print><i class="fas fa-print" aria-hidden="true"></i> พิมพ์ / บันทึก PDF</button>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_pdf', jd_id=jd.id) }}">ดาวน์โหลด PDF</a>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_excel', jd_id=jd.id) }}">ดาวน์โหลด Excel</a>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_view', jd_id=jd.id) }}">กลับ</a>
+    </div>
+    {% include 'skill/_jd_doc.html' %}
+</div>
+{% endblock %}

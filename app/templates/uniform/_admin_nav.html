@@ -1,0 +1,16 @@
+{% set ep = request.endpoint or '' %}
+{% set round_id = round_query if round_query is defined else (campaign.id if campaign is defined and campaign else none) %}
+<nav class="uf-admin-nav" aria-label="เมนูผู้ดูแลชุดยูนิฟอร์ม">
+    <a href="{{ url_for('uniform_bp.admin_dashboard', campaign=round_id) }}" class="{{ 'on' if ep == 'uniform_bp.admin_dashboard' }}">ภาพรวม</a>
+    <a href="{{ url_for('uniform_bp.admin_entitlement') }}" class="{{ 'on' if ep == 'uniform_bp.admin_entitlement' }}">สิทธิ์พนักงาน</a>
+    <a href="{{ url_for('uniform_bp.admin_products') }}" class="{{ 'on' if ep == 'uniform_bp.admin_products' }}">สินค้า</a>
+    <a href="{{ url_for('uniform_bp.admin_sizes') }}" class="{{ 'on' if ep == 'uniform_bp.admin_sizes' }}">ตารางไซซ์</a>
+    {% set round_id = round_query if round_query is defined else (campaign.id if campaign is defined and campaign else none) %}
+    <a href="{{ url_for('uniform_bp.admin_orders', campaign=round_id) }}" class="{{ 'on' if ep == 'uniform_bp.admin_orders' }}">คำขอ</a>
+    <a href="{{ url_for('uniform_bp.admin_groups') }}" class="{{ 'on' if ep == 'uniform_bp.admin_groups' }}">จัดกลุ่มชุด</a>
+    <a href="{{ url_for('uniform_bp.admin_import') }}" class="{{ 'on' if ep == 'uniform_bp.admin_import' }}">นำเข้า Excel</a>
+    <a href="{{ url_for('uniform_bp.admin_reports', campaign=round_id) }}" class="{{ 'on' if ep == 'uniform_bp.admin_reports' }}">รายงาน</a>
+    <a href="{{ url_for('uniform_bp.admin_report_viz', campaign=round_id) }}" class="{{ 'on' if ep == 'uniform_bp.admin_report_viz' }}">แดชบอร์ด</a>
+    <a href="{{ url_for('uniform_bp.admin_campaigns') }}" class="{{ 'on' if ep == 'uniform_bp.admin_campaigns' }}">รอบเลือกชุด</a>
+    <a href="{{ url_for('uniform_bp.shop') }}">ดูหน้าร้าน</a>
+</nav>

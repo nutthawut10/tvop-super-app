@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}แหล่งข้อมูล DB{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}">
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+        <div class="ai-admin-head">
+            <div>
+                <h1>แหล่งข้อมูลจากฐานข้อมูลแอป</h1>
+                <p>เลือกได้ว่าโมดูลไหนให้ LLM นำไปตอบได้ · ผู้ใช้ทั่วไปเห็นเฉพาะข้อมูลของตนเอง</p>
+            </div>
+        </div>
+        <form method="POST" class="ai-card">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            {# Desktop table #}
+            <div class="ai-table-wrap ai-sources-desktop">
+                <table class="ai-table">
+                    <thead>
+                        <tr>
+                            <th>โมดูล</th>
+                            <th>เปิดใช้</th>
+                            <th>ระดับความลับ</th>
+                            <th>ขอบเขต</th>
+                            <th>ปิดบัง PII</th>
+                            <th>สถิติรวม (admin)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for s in sources %}
+                        <tr>
+                            <td>
+                                <strong>{{ s.display_name }}</strong>
+                                <div style="font-size:.75rem;color:var(--muted)">{{ s.description }}</div>
+                            </td>
+                            <td><input type="checkbox" name="enabled_{{ s.id }}" value="1" {{ 'checked' if s.is_enabled }}></td>
+                            <td>
+                                <select name="class_{{ s.id }}">
+                                    {% for c in ['public','internal','confidential','restricted'] %}
+                                    <option value="{{ c }}" {{ 'selected' if s.classification==c }}>{{ c }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td>
+                                <select name="scope_{{ s.id }}">
+                                    {% for c in ['public','owner','admin','department'] %}
+                                    <option value="{{ c }}" {{ 'selected' if s.access_scope==c }}>{{ c }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td><input type="checkbox" name="mask_{{ s.id }}" value="1" {{ 'checked' if s.mask_pii }}></td>
+                            <td><input type="checkbox" name="agg_{{ s.id }}" value="1" {{ 'checked' if s.allow_aggregates }}></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {# Mobile cards — same field names; only one layout visible at a time via CSS #}
+            <div class="ai-source-cards">
+                {% for s in sources %}
+                <div class="ai-source-card">
+                    <h3>{{ s.display_name }}</h3>
+                    <div class="desc">{{ s.description }}</div>
+                    <div class="toggles">
+                        <label class="switch"><input type="checkbox" name="enabled_{{ s.id }}" value="1" {{ 'checked' if s.is_enabled }}> เปิดใช้</label>
+                        <label class="switch"><input type="checkbox" name="mask_{{ s.id }}" value="1" {{ 'checked' if s.mask_pii }}> ปิดบัง PII</label>
+                        <label class="switch"><input type="checkbox" name="agg_{{ s.id }}" value="1" {{ 'checked' if s.allow_aggregates }}> สถิติรวม</label>
+                    </div>
+                    <div class="row">
+                        <div class="ai-field">
+                            <label>ระดับความลับ</label>
+                            <select name="class_{{ s.id }}">
+                                {% for c in ['public','internal','confidential','restricted'] %}
+                                <option value="{{ c }}" {{ 'selected' if s.classification==c }}>{{ c }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="ai-field">
+                            <label>ขอบเขต</label>
+                            <select name="scope_{{ s.id }}">
+                                {% for c in ['public','owner','admin','department'] %}
+                                <option value="{{ c }}" {{ 'selected' if s.access_scope==c }}>{{ c }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <button class="ai-btn ai-btn-primary mt-3" type="submit">บันทึกแหล่งข้อมูล</button>
+        </form>
+        <div class="ai-card">
+            <h2>หลักการเข้าถึง</h2>
+            <ul style="color:var(--muted);font-size:.88rem;margin:0;padding-left:1.2rem;line-height:1.7">
+                <li>พนักงานถามได้เฉพาะข้อมูลของตนเอง (โควตา การจอง คอร์ส ออเดอร์ Kaizen)</li>
+                <li>ไม่ดึงอีเมล/เบอร์โทรของผู้อื่นเข้าบริบท LLM</li>
+                <li>ปิดโมดูลได้ทันทีถ้าข้อมูลชุดนั้นยังไม่พร้อมให้ AI ใช้</li>
+                <li>ระดับความลับสูงกว่าสิทธิ์ผู้ใช้ จะไม่ถูกส่งไปให้โมเดล</li>
+            </ul>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    // ป้องกันส่ง field ซ้ำจากทั้งตารางเดสก์ท็อปและการ์ดมือถือ
+    var form = document.querySelector('.ai-admin form[method="POST"]');
+    if (!form) return;
+    function syncDisabled() {
+        var mobile = window.matchMedia('(max-width: 720px)').matches;
+        form.querySelectorAll('.ai-sources-desktop input, .ai-sources-desktop select').forEach(function (el) {
+            el.disabled = !!mobile;
+        });
+        form.querySelectorAll('.ai-source-cards input, .ai-source-cards select').forEach(function (el) {
+            el.disabled = !mobile;
+        });
+    }
+    syncDisabled();
+    window.addEventListener('resize', syncDisabled);
+    form.addEventListener('submit', syncDisabled);
+})();
+</script>
+{% endblock %}

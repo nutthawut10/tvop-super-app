@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% from 'car/_components.html' import car_css, car_breadcrumb, car_btn_back_calendar, car_btn %}
+
+{% block title %}ตารางงานคนขับ{% endblock %}
+
+{% block head %}
+{{ car_css() }}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 car-calendar-page driver-report-page" id="driverReportPage">
+    {{ car_breadcrumb([
+        {'label': 'Portal', 'url': url_for('main.index')},
+        {'label': 'ปฏิทินจองรถ', 'url': url_for('car_bp.calendar')},
+        {'label': 'ตารางงานคนขับ', 'url': none}
+    ]) }}
+
+    <div class="row mb-3 mb-md-4 align-items-center dr-page-head">
+        <div class="col-12 col-lg-7">
+            <h2 class="dr-page-title fw-bold mb-1">
+                <i class="fas fa-id-card-alt me-2 d-none d-md-inline" aria-hidden="true"></i>ตารางงานคนขับ
+            </h2>
+            <p class="dr-page-sub mb-0">ปฏิทินแสดงตารางงานคนขับรถส่วนกลาง — ดูได้ทั้งรายเดือน สัปดาห์ และรายวัน</p>
+        </div>
+        <div class="col-12 col-lg-5 mt-3 mt-lg-0">
+            <div class="d-flex flex-wrap justify-content-lg-end gap-2">
+                <button type="button" class="car-btn car-btn-primary car-action-btn" onclick="openDailyReport()">
+                    <i class="fas fa-file-alt" aria-hidden="true"></i><span>รายงานรายวัน</span>
+                </button>
+                {{ car_btn_back_calendar() }}
+                {{ car_btn(url_for('car_bp.manage_approvals'), 'อนุมัติการจอง', 'secondary', 'fas fa-clipboard-check') }}
+            </div>
+        </div>
+    </div>
+
+    <div class="dr-stats" aria-label="สรุปตารางงาน">
+        <div class="dr-stat">
+            <div class="dr-stat-icon dr-stat-icon--drivers"><i class="fas fa-users"></i></div>
+            <div>
+                <div class="dr-stat-val" id="statDrivers">-</div>
+                <div class="dr-stat-label">คนขับทั้งหมด</div>
+            </div>
+        </div>
+        <div class="dr-stat">
+            <div class="dr-stat-icon dr-stat-icon--month"><i class="fas fa-calendar-check"></i></div>
+            <div>
+                <div class="dr-stat-val" id="statEvents">-</div>
+                <div class="dr-stat-label">งานเดือนนี้</div>
+            </div>
+        </div>
+        <div class="dr-stat">
+            <div class="dr-stat-icon dr-stat-icon--today"><i class="fas fa-car-side"></i></div>
+            <div>
+                <div class="dr-stat-val" id="statToday">-</div>
+                <div class="dr-stat-label">งานวันนี้</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dr-filter-panel">
+        <div class="dr-filter-label"><i class="fas fa-filter"></i> กรองตามคนขับ</div>
+        <div class="dr-chips" id="driverChips">
+            <button type="button" class="dr-chip dr-chip-all active" data-driver="" onclick="filterDriver(null)">
+                <i class="fas fa-users" aria-hidden="true"></i><span>ทั้งหมด</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="driverCalendar" class="driver-cal-shell"></div>
+</div>
+
+<button type="button" class="dr-fs-exit" id="fsExitBtn" onclick="toggleFullscreen()" title="ออกจากโหมดเต็มจอ" aria-label="ออกจากโหมดเต็มจอ">
+    <i class="fas fa-compress"></i>
+</button>
+
+<!-- Event Detail Modal -->
+<div class="modal fade" id="driverEventModal" tabindex="-1" aria-labelledby="driverEventModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content dr-event-modal border-0">
+            <div class="modal-header border-0 pb-0 dr-event-modal-header">
+                <div class="w-100">
+                    <div class="d-flex align-items-start justify-content-between gap-3">
+                        <div class="min-w-0">
+                            <div class="d-flex align-items-center mb-1">
+                                <i class="fas fa-calendar-alt dr-event-modal-icon me-2"></i>
+                                <h5 class="modal-title fw-bold mb-0 text-truncate" id="driverEventModalLabel">-</h5>
+                            </div>
+                            <p class="dr-event-modal-time mb-0" id="modalTime">-</p>
+                        </div>
+                        <button type="button" class="btn-close ms-0" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <span class="dr-event-color-bar" id="modalColorBar" aria-hidden="true"></span>
+                </div>
+            </div>
+            <div class="modal-body pt-3">
+                <div class="dr-detail-card">
+                    <div class="dr-detail-icon"><i class="fas fa-user-tie"></i></div>
+                    <div><div class="dr-detail-label">คนขับ</div><div class="dr-detail-value" id="modalDriver">-</div></div>
+                </div>
+                <div class="dr-detail-card">
+                    <div class="dr-detail-icon"><i class="fas fa-car"></i></div>
+                    <div><div class="dr-detail-label">ยานพาหนะ</div><div class="dr-detail-value" id="modalCar">-</div></div>
+                </div>
+                <div class="dr-detail-card">
+                    <div class="dr-detail-icon"><i class="fas fa-user"></i></div>
+                    <div><div class="dr-detail-label">ผู้ขอใช้รถ</div><div class="dr-detail-value" id="modalUser">-</div></div>
+                </div>
+                <div class="dr-detail-card">
+                    <div class="dr-detail-icon"><i class="fas fa-map-marker-alt"></i></div>
+                    <div><div class="dr-detail-label">จุดประสงค์ / สถานที่</div><div class="dr-detail-value dr-detail-value--soft" id="modalPurpose">-</div></div>
+                </div>
+                <div class="dr-detail-card" id="modalPhoneRow">
+                    <div class="dr-detail-icon"><i class="fas fa-phone-alt"></i></div>
+                    <div><div class="dr-detail-label">เบอร์ติดต่อ</div><div class="dr-detail-value" id="modalPhone">-</div></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="car-btn car-btn-ghost w-100" data-bs-dismiss="modal">ปิด</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Daily Report Modal -->
+<div class="modal fade" id="driverReportModal" tabindex="-1" aria-labelledby="driverReportModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content dr-report-modal border-0">
+            <div class="modal-header dr-report-modal-header border-0">
+                <div>
+                    <h5 class="modal-title fw-bold mb-1" id="driverReportModalLabel">
+                        <i class="fas fa-file-invoice me-2"></i>รายงานตารางงานคนขับ
+                    </h5>
+                    <p class="dr-report-date mb-0">วันที่ <span id="reportDateTitle">-</span></p>
+                </div>
+                <div class="d-flex gap-2 align-items-center flex-wrap justify-content-end">
+                    <input type="date" id="reportDatePicker" class="form-control form-control-sm dr-report-date-input">
+                    <button type="button" class="car-btn car-btn-ghost car-btn-sm" onclick="exportReportPDF()" title="Export PDF">
+                        <i class="fas fa-file-pdf" style="color:#dc2626;"></i>
+                    </button>
+                    <button type="button" class="car-btn car-btn-ghost car-btn-sm" onclick="window.print()" title="พิมพ์">
+                        <i class="fas fa-print"></i>
+                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body pt-2" id="reportBody">
+                <div id="reportContent"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const API_EVENTS = {{ url_for("car_bp.driver_events")|tojson }};
+const API_DRIVERS = {{ url_for("car_bp.drivers_list")|tojson }};
+const RECEIPT_URL_TMPL = {{ url_for("car_bp.booking_receipt", booking_id=0)|tojson }};
+
+let calendar;
+let activeDriver = null;
+let allDrivers = [];
+
+function getDriverHeaderToolbar() {
+    if (window.innerWidth < 768) {
+        return {
+            left: 'dayGridMonth,timeGridDay,listWeek',
+            center: 'title',
+            right: 'customPrev,customNext goToday'
+        };
+    }
+    return {
+        left: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+        center: 'title',
+        right: 'customPrev,customNext goToday fsToggle'
+    };
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const calEl = document.getElementById('driverCalendar');
+    calendar = new FullCalendar.Calendar(calEl, {
+        initialView: window.innerWidth < 768 ? 'timeGridDay' : 'dayGridMonth',
+        locale: 'th',
+        height: 'auto',
+        customButtons: {
+            customPrev: {
+                text: '\u2039',
+                click: function() { calendar.prev(); }
+            },
+            customNext: {
+                text: '\u203A',
+                click: function() { calendar.next(); }
+            },
+            goToday: {
+                text: 'วันนี้',
+                hint: 'ไปที่วันนี้',
+                click: function() {
+                    calendar.today();
+                    var viewType = calendar.view && calendar.view.type;
+                    if (window.innerWidth < 768 && viewType !== 'timeGridDay') {
+                        calendar.changeView('timeGridDay');
+                    } else if (viewType && viewType.indexOf('timeGrid') === 0 && typeof calendar.scrollToTime === 'function') {
+                        var now = new Date();
+                        calendar.scrollToTime(
+                            String(now.getHours()).padStart(2, '0') + ':' +
+                            String(now.getMinutes()).padStart(2, '0') + ':00'
+                        );
+                    }
+                }
+            },
+            fsToggle: {
+                text: '⛶',
+                hint: 'เต็มจอ',
+                click: function() { toggleFullscreen(); }
+            }
+        },
+        headerToolbar: getDriverHeaderToolbar(),
+        buttonText: { today: 'วันนี้', month: 'เดือน', week: 'สัปดาห์', day: 'วัน', list: 'รายการ' },
+        nowIndicator: true,
+        eventSources: [{
+            url: API_EVENTS,
+            extraParams: function() { return activeDriver ? { driver: activeDriver } : {}; }
+        }],
+        eventContent: function(arg) {
+            function esc(s) {
+                return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+            }
+            var ep = arg.event.extendedProps || {};
+            var color = arg.event.backgroundColor || '#475569';
+            var timeText = arg.timeText || ((ep.start_fmt || '') + (ep.end_fmt ? '–' + ep.end_fmt : ''));
+            var title = arg.event.title || '';
+            var isTimeGrid = arg.view.type.indexOf('timeGrid') === 0;
+            var html = '<div class="fc-event-main-frame" style="--event-color:' + esc(color) + ';">';
+            if (isTimeGrid) {
+                html += '<div class="fc-event-time">' + esc(timeText) + '</div>';
+                html += '<div class="fc-event-title">' + esc(title) + '</div>';
+            } else {
+                html += '<div class="fc-event-time">' + esc(timeText) + '</div>';
+                html += '<div class="fc-event-title">' + esc(title) + '</div>';
+            }
+            html += '</div>';
+            return { html: html };
+        },
+        eventClick: function(info) { showEventModal(info.event); },
+        eventDidMount: function(info) {
+            const frame = info.el.querySelector('.fc-event-main-frame');
+            if (frame) frame.style.setProperty('--event-color', info.event.backgroundColor || '#475569');
+
+            const isTimeGrid = info.view.type.startsWith('timeGrid');
+            if (isTimeGrid) {
+                const titleEl = info.el.querySelector('.fc-event-title');
+                if (titleEl) {
+                    const p = info.event.extendedProps;
+                    const userLine = document.createElement('div');
+                    userLine.className = 'event-user-info';
+                    userLine.innerHTML = '<i class="fas fa-user"></i> ' + (p.user_name || '');
+                    titleEl.parentNode.appendChild(userLine);
+                }
+            }
+
+            info.el.title = (info.event.extendedProps.driver_name || '') + ' — ' + (info.event.extendedProps.car || '');
+        },
+        eventsSet: function() { setTimeout(updateStats, 100); }
+    });
+    calendar.render();
+    loadDrivers();
+
+    window.addEventListener('resize', function() {
+        calendar.setOption('headerToolbar', getDriverHeaderToolbar());
+        calendar.updateSize();
+    });
+
+    const picker = document.getElementById('reportDatePicker');
+    picker.value = new Date().toISOString().slice(0, 10);
+    picker.addEventListener('change', function() { loadDailyReport(this.value); });
+});
+
+async function loadDrivers() {
+    try {
+        const resp = await fetch(API_DRIVERS);
+        const data = await resp.json();
+        if (data.success) {
+            allDrivers = data.drivers;
+            renderChips();
+            document.getElementById('statDrivers').textContent = allDrivers.length;
+        }
+    } catch (e) {
+        console.error('Failed to load drivers', e);
+    }
+}
+
+function renderChips() {
+    const container = document.getElementById('driverChips');
+    container.querySelectorAll('.dr-chip:not(.dr-chip-all)').forEach(function(el) { el.remove(); });
+    allDrivers.forEach(function(d) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'dr-chip';
+        chip.style.setProperty('--chip-color', d.color || '#475569');
+        chip.dataset.driver = d.name;
+        chip.innerHTML = '<span class="dr-chip-dot"></span><span>' + d.name + '</span>';
+        chip.onclick = function() { filterDriver(d.name); };
+        container.appendChild(chip);
+    });
+}
+
+function filterDriver(name) {
+    activeDriver = name;
+    const allChip = document.querySelector('.dr-chip-all');
+    const chips = document.querySelectorAll('.dr-chip:not(.dr-chip-all)');
+    if (!name) {
+        allChip.classList.add('active');
+        chips.forEach(function(c) { c.classList.remove('active'); });
+    } else {
+        allChip.classList.remove('active');
+        chips.forEach(function(c) { c.classList.toggle('active', c.dataset.driver === name); });
+    }
+    calendar.refetchEvents();
+}
+
+function updateStats() {
+    const events = calendar.getEvents();
+    document.getElementById('statEvents').textContent = events.length;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    let todayCount = 0;
+    events.forEach(function(e) {
+        if (!e.start) return;
+        const s = e.start.toISOString().slice(0, 10);
+        const end = e.end ? e.end.toISOString().slice(0, 10) : s;
+        if (s <= todayStr && end >= todayStr) todayCount++;
+    });
+    document.getElementById('statToday').textContent = todayCount;
+}
+
+function showEventModal(event) {
+    const p = event.extendedProps;
+    document.getElementById('modalColorBar').style.background = event.backgroundColor || '#475569';
+    document.getElementById('driverEventModalLabel').textContent = event.title;
+    document.getElementById('modalTime').textContent = p.start_date_fmt + ' ' + p.start_fmt + ' — ' + p.end_date_fmt + ' ' + p.end_fmt;
+    document.getElementById('modalDriver').textContent = p.driver_name + (p.driver_phone ? ' (' + p.driver_phone + ')' : '');
+    document.getElementById('modalCar').textContent = p.car || 'ไม่ระบุ';
+    document.getElementById('modalUser').textContent = p.user_name + (p.department ? ' — ' + p.department : '');
+    document.getElementById('modalPurpose').textContent = p.purpose || '-';
+    const phoneRow = document.getElementById('modalPhoneRow');
+    if (p.booker_phone) {
+        document.getElementById('modalPhone').textContent = p.booker_phone;
+        phoneRow.style.display = '';
+    } else {
+        phoneRow.style.display = 'none';
+    }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('driverEventModal')).show();
+}
+
+function openDailyReport() {
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById('reportDatePicker').value = today;
+    loadDailyReport(today);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('driverReportModal')).show();
+}
+
+async function loadDailyReport(dateStr) {
+    const d = new Date(dateStr);
+    const dayStr = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+    document.getElementById('reportDateTitle').textContent = dayStr;
+
+    const start = dateStr + 'T00:00:00';
+    const end = dateStr + 'T23:59:59';
+    try {
+        const resp = await fetch(API_EVENTS + '?start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end));
+        const events = await resp.json();
+        renderReportTable(events, dayStr);
+    } catch (e) {
+        document.getElementById('reportContent').innerHTML = '<div class="dr-report-empty"><i class="fas fa-exclamation-triangle"></i>ไม่สามารถโหลดข้อมูลได้</div>';
+    }
+}
+
+function renderReportTable(events, dayStr) {
+    if (!events.length) {
+        document.getElementById('reportContent').innerHTML = '<div class="dr-report-empty"><i class="fas fa-inbox"></i>ไม่มีรายการงานในวันที่ ' + dayStr + '</div>';
+        return;
+    }
+    let html = '<div class="table-responsive"><table class="dr-report-table"><thead><tr>';
+    html += '<th>เวลา</th><th>คนขับรถ</th><th>ยานพาหนะ</th><th>ผู้ขอใช้รถ / แผนก</th><th>จุดประสงค์</th><th class="text-center">ใบเสร็จ</th>';
+    html += '</tr></thead><tbody>';
+    events.forEach(function(e) {
+        const p = e.extendedProps || {};
+        const color = e.color || '#475569';
+        const initial = (p.driver_name || '?')[0];
+        html += '<tr>';
+        html += '<td><span class="dr-time-badge">' + p.start_fmt + ' - ' + p.end_fmt + '</span>';
+        if (p.start_date_fmt !== p.end_date_fmt) {
+            html += '<div class="dr-time-span"><i class="fas fa-exclamation-circle"></i> ถึง ' + p.end_date_fmt + '</div>';
+        }
+        html += '</td>';
+        html += '<td><div class="dr-driver-pill"><div class="dr-driver-av" style="background:' + color + ';">' + initial + '</div><div>';
+        html += '<div class="fw-semibold">' + (p.driver_name || '-') + '</div>';
+        if (p.driver_phone) html += '<div class="dr-driver-phone"><i class="fas fa-phone-alt"></i> ' + p.driver_phone + '</div>';
+        html += '</div></div></td>';
+        html += '<td><div class="fw-semibold dr-car-label">' + (p.car || 'ไม่ระบุ') + '</div></td>';
+        html += '<td><div class="fw-semibold">' + (p.user_name || '-') + '</div>';
+        if (p.department) html += '<span class="dr-dept-badge">' + p.department + '</span>';
+        html += '</td>';
+        html += '<td>' + (p.purpose || '-') + '</td>';
+        html += '<td class="text-center"><a href="' + RECEIPT_URL_TMPL.replace('0', String(p.booking_id)) + '" target="_blank" rel="noopener" class="car-btn car-btn-ghost car-btn-sm"><i class="fas fa-receipt" style="color:#059669;"></i> ใบเสร็จ</a></td>';
+        html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    document.getElementById('reportContent').innerHTML = html;
+}
+
+function exportReportPDF() {
+    const el = document.getElementById('reportContent');
+    const dateStr = document.getElementById('reportDatePicker').value;
+    html2pdf().set({
+        margin: [10, 10, 10, 10],
+        filename: 'Driver_Report_' + dateStr + '.pdf',
+        image: { type: 'jpeg', quality: 1.0 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#fff' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+    }).from(el).save();
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var page = document.getElementById('driverReportPage');
+        if (page && page.classList.contains('dr-fullscreen')) toggleFullscreen();
+    }
+});
+
+function toggleFullscreen() {
+    var page = document.getElementById('driverReportPage');
+    if (!page) return;
+    var isFS = page.classList.toggle('dr-fullscreen');
+    document.body.classList.toggle('dr-fs-body', isFS);
+    if (calendar) setTimeout(function() { calendar.updateSize(); }, 100);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% set ep = request.endpoint or '' %}
+<aside class="ai-admin-side" id="aiAdminSide" aria-label="AI Admin">
+    <div class="ai-admin-side-top">
+        <a class="ai-admin-brand" href="{{ url_for('ai_bp.admin_dashboard') }}">
+            <span class="ai-admin-mark" aria-hidden="true">
+                <span class="ai-logo ai-logo--admin">{% include 'ai/_logo.svg.html' %}</span>
+            </span>
+            <span>
+                <strong>AI Chat Admin</strong>
+                <small>Knowledge · Governance</small>
+            </span>
+        </a>
+        <button type="button" class="ai-admin-menu-btn" id="aiAdminMenuBtn"
+                aria-expanded="false" aria-controls="aiAdminNav" title="เมนู">
+            <i class="fas fa-bars" data-icon-open></i>
+            <i class="fas fa-xmark" data-icon-close hidden></i>
+            <span class="ai-admin-menu-label">เมนู</span>
+        </button>
+    </div>
+
+    <nav class="ai-admin-nav" id="aiAdminNav">
+        <a href="{{ url_for('ai_bp.admin_dashboard') }}" class="{{ 'active' if ep == 'ai_bp.admin_dashboard' }}">
+            <i class="fas fa-chart-pie"></i> <span>ภาพรวม</span>
+        </a>
+        <a href="{{ url_for('ai_bp.admin_knowledge') }}" class="{{ 'active' if 'knowledge' in ep }}">
+            <i class="fas fa-cloud-arrow-up"></i> <span>Knowledge Base</span>
+        </a>
+        <a href="{{ url_for('ai_bp.admin_sources') }}" class="{{ 'active' if ep == 'ai_bp.admin_sources' }}">
+            <i class="fas fa-database"></i> <span>แหล่งข้อมูล DB</span>
+        </a>
+        <a href="{{ url_for('ai_bp.admin_governance') }}" class="{{ 'active' if 'governance' in ep }}">
+            <i class="fas fa-shield-halved"></i> <span>Data Governance</span>
+        </a>
+        <a href="{{ url_for('ai_bp.admin_conversations') }}" class="{{ 'active' if 'conversation' in ep }}">
+            <i class="fas fa-comments"></i> <span>บทสนทนา</span>
+        </a>
+        <a href="{{ url_for('ai_bp.admin_analytics') }}" class="{{ 'active' if ep == 'ai_bp.admin_analytics' }}">
+            <i class="fas fa-chart-line"></i> <span>Analytics</span>
+        </a>
+        <a href="{{ url_for('ai_bp.admin_settings') }}" class="{{ 'active' if ep == 'ai_bp.admin_settings' }}">
+            <i class="fas fa-sliders"></i> <span>ตั้งค่า LLM</span>
+        </a>
+        <a href="{{ url_for('ai_bp.admin_play') }}" class="{{ 'active' if 'admin_play' in ep }}">
+            <i class="fas fa-face-smile"></i> <span>คุยเล่น</span>
+        </a>
+        <div class="ai-admin-nav-sep" aria-hidden="true"></div>
+        <a href="{{ url_for('ai_bp.chat_page') }}">
+            <i class="fas fa-comments"></i> <span>เปิดแชท</span>
+        </a>
+        <a href="{{ url_for('admin.dashboard') }}">
+            <i class="fas fa-arrow-left"></i> <span>Admin Portal</span>
+        </a>
+    </nav>
+</aside>
+<script>
+(function () {
+    var btn = document.getElementById('aiAdminMenuBtn');
+    var side = document.getElementById('aiAdminSide');
+    var nav = document.getElementById('aiAdminNav');
+    if (!btn || !side || !nav) return;
+    var openIcon = btn.querySelector('[data-icon-open]');
+    var closeIcon = btn.querySelector('[data-icon-close]');
+
+    function setOpen(open) {
+        side.classList.toggle('is-nav-open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (openIcon) openIcon.hidden = !!open;
+        if (closeIcon) closeIcon.hidden = !open;
+    }
+
+    btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        setOpen(!side.classList.contains('is-nav-open'));
+    });
+
+    // ปิดเมนูหลังเลือกลิงก์ (จอเล็ก)
+    nav.querySelectorAll('a').forEach(function (a) {
+        a.addEventListener('click', function () {
+            if (window.matchMedia('(max-width: 960px)').matches) setOpen(false);
+        });
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!side.classList.contains('is-nav-open')) return;
+        if (btn.contains(e.target) || nav.contains(e.target)) return;
+        if (window.matchMedia('(max-width: 960px)').matches) setOpen(false);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && side.classList.contains('is-nav-open')) setOpen(false);
+    });
+
+    window.addEventListener('resize', function () {
+        if (window.matchMedia('(min-width: 961px)').matches) setOpen(false);
+    });
+})();
+</script>

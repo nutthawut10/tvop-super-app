@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('page.lms_board') }}{% endblock %}
+
+{% block content %}
+<div class="lms-hero">
+    <div class="lms-hero-content">
+        <h1 class="lms-hero-title">กระดานผู้นำ</h1>
+        <p class="lms-hero-subtitle">{{ current_month }} — คะแนนรวมจากบทเรียน + Quiz</p>
+        {% include "lms_user_nav.html" %}
+    </div>
+</div>
+
+<div class="lms-page">
+    <form method="GET" class="row g-2 mb-3">
+        <div class="col-md-4">
+            <label class="form-label small text-muted mb-1" for="lbDepartment">แผนก</label>
+            <select name="department" id="lbDepartment" class="form-select" aria-label="กรองตามแผนก" onchange="this.form.submit()">
+                <option value="">ทุกแผนก</option>
+                {% for d in depts %}
+                <option value="{{ d }}" {% if d == selected_dept %}selected{% endif %}>{{ d }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small text-muted mb-1" for="lbPc">PC</label>
+            <select name="pc" id="lbPc" class="form-select" aria-label="กรองตาม PC" onchange="this.form.submit()">
+                <option value="">ทุก PC</option>
+                {% for p in pcs %}
+                <option value="{{ p }}" {% if p == selected_pc %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </form>
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            {% if top_learners %}
+            <div class="lms-lb-card">
+                <div class="table-responsive">
+                    <table class="lms-lb-table">
+                        <thead>
+                            <tr>
+                                <th width="56" class="text-center">อันดับ</th>
+                                <th>ชื่อ</th>
+                                <th>แผนก</th>
+                                <th class="text-center">บทเรียนจบ</th>
+                                <th class="text-end">คะแนน</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for learner in top_learners %}
+                            <tr {% if learner.user_id == current_user.id %}class="is-me"{% endif %}>
+                                <td class="text-center fw-semibold">{{ loop.index }}</td>
+                                <td>
+                                    {{ learner.name }}
+                                    {% if learner.user_id == current_user.id %}
+                                    <span class="badge text-bg-primary ms-1" style="font-size:0.65rem;">คุณ</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-muted">{{ learner.department or '—' }}</td>
+                                <td class="text-center">{{ learner.lessons_done }}</td>
+                                <td class="text-end fw-semibold">{{ learner.score }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% else %}
+            <div class="lms-empty">
+                <div class="lms-empty-icon"><i class="fas fa-trophy"></i></div>
+                <h5 class="text-muted">ยังไม่มีข้อมูลในเดือนนี้</h5>
+                <a href="{{ url_for('lms_bp.catalog') }}" class="lms-btn-outline lms-btn-sm mt-2">ไปศูนย์การเรียนรู้</a>
+            </div>
+            {% endif %}
+        </div>
+        <div class="col-lg-4">
+            <div class="lms-stat-mini mb-3">
+                <h4>{{ total_courses }}</h4>
+                <small class="text-muted">หลักสูตรที่เปิดสอน</small>
+            </div>
+            <div class="lms-stat-mini">
+                <h4>{{ total_certs }}</h4>
+                <small class="text-muted">ใบประกาศที่ออกแล้ว</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,409 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<header class="rc-top">
+    <div>
+        <p class="rc-kicker">ตำแหน่งงาน</p>
+        <h1>{{ 'แก้ตำแหน่ง' if req else 'เปิดตำแหน่งใหม่' }}</h1>
+    </div>
+</header>
+<form class="rc-card rc-form rc-req-form" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <section class="rc-req-facts">
+        <p class="rc-field-legend">เชื่อมโยง JD มาตรฐาน (Skill Matrix) & ข้อมูลตำแหน่ง</p>
+        {% set cur_jd_code = (req.jd_code if req and req.jd_code else (linked_jd.jd_code if linked_jd else '')) %}
+        {% set cur_jd_label = (linked_jd.jd_code ~ ' · ' ~ linked_jd.position ~ ' · ' ~ (linked_jd.department or linked_jd.function_name or '') ~ ' (' ~ (linked_jd.jl_uc or '') ~ ')') if linked_jd else cur_jd_code %}
+        <div class="rc-span-4" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:14px;border-radius:14px;background:var(--rc-surface);border:1px solid var(--rc-line);margin-bottom:6px">
+            <div style="flex:1;min-width:320px;display:flex;flex-direction:column;gap:5px">
+                <label style="font-size:0.82rem;font-weight:700;color:var(--rc-ink);margin:0">
+                    <i class="fas fa-sitemap" style="color:var(--rc-green-2);margin-right:4px"></i> ใบกำหนดหน้าที่งานมาตรฐาน (Skill Matrix JD)
+                    <span class="rc-post-hint" style="font-weight:400;color:var(--rc-muted)">(พิมพ์ค้นหารหัส/ตำแหน่ง/แผนก หรือคลิกเลือกจากรายการ)</span>
+                </label>
+                <div class="rc-combo" data-rc-combo id="rcJdCombo" style="position:relative">
+                    <input type="hidden" name="jd_code" id="rcJdCodeInput" value="{{ cur_jd_code }}">
+                    <input class="rc-input rc-combo-input" id="rcJdSearchInput" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" placeholder="🔍 ค้นหารหัส JD เช่น JD-BIN-DSBI, ชื่อตำแหน่ง หรือแผนก..." value="{{ cur_jd_label if cur_jd_code else '' }}" style="padding-left:12px;font-weight:600">
+                    <button class="rc-combo-toggle" type="button" tabindex="-1" aria-label="เปิดรายการ JD"><i class="fas fa-chevron-down"></i></button>
+                    <ul class="rc-combo-list" role="listbox" hidden style="max-height:340px;box-shadow:0 14px 34px rgba(15,23,42,0.18)">
+                        <li role="option" data-value="" data-display-label="" style="color:var(--rc-muted);font-weight:600;padding:8px 12px;border-bottom:1px solid var(--rc-line)"><i class="fas fa-times-circle" style="margin-right:6px"></i>ล้างการเลือก (ไม่ผูก JD)</li>
+                        {% for j in skill_jds %}
+                        <li role="option" data-value="{{ j.jd_code }}" data-jd-id="{{ j.id }}" data-display-label="{{ j.jd_code }} · {{ j.position }} · {{ j.department or j.function_name or 'TVOP' }} ({{ j.jl_uc or 'JL' }})" data-find="{{ j.jd_code }} {{ j.position }} {{ j.source_titles or '' }} {{ j.department or '' }} {{ j.function_name or '' }} {{ j.jl_uc or '' }}" style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;gap:8px;border-bottom:1px solid rgba(0,0,0,0.03)">
+                            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis">
+                                <b style="color:var(--rc-green-2);margin-right:6px">{{ j.jd_code }}</b>
+                                <span>{{ j.position }}</span>
+                                <small style="display:block;color:var(--rc-muted);font-size:0.75rem;margin-top:2px">{{ j.department or j.function_name or 'TVOP' }}</small>
+                            </span>
+                            <span class="rc-pill muted" style="font-size:0.68rem;flex-shrink:0;padding:2px 8px">{{ j.jl_uc or 'JL' }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            <div class="rc-actions" style="padding-bottom:2px;gap:8px">
+                <button class="rc-btn rc-btn-primary" type="button" id="rcPullSkillJd" style="height:38px;padding:0 16px"><i class="fas fa-cloud-arrow-down"></i> ดึงข้อมูลจาก JD (Skill Matrix)</button>
+                <a class="rc-btn rc-btn-ghost" id="rcOpenSkillJd" href="{{ url_for('skill_bp.jd_view', jd_id=linked_jd.id) if linked_jd else url_for('skill_bp.my_jd', all=1) }}" target="_blank" rel="noopener" style="height:38px;padding:0 14px"><i class="fas fa-up-right-from-square"></i> {{ ('ดูใบ ' ~ linked_jd.jd_code) if linked_jd else 'เปิดคลัง JD' }}</a>
+            </div>
+        </div>
+        <label class="rc-span-4">ชื่อตำแหน่ง<input class="rc-input" name="title" required value="{{ req.title if req else (prefill_pack.position if prefill_pack else '') }}"></label>
+        <label>แผนก
+            <span class="rc-combo" data-rc-combo>
+                <input type="hidden" name="department" value="{{ req.department if req else (prefill_pack.department if prefill_pack else '') }}">
+                <input class="rc-input rc-combo-input" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" placeholder="ค้นหาแผนก" value="{{ req.department if req else (prefill_pack.department if prefill_pack else '') }}">
+                <button class="rc-combo-toggle" type="button" tabindex="-1" aria-label="เปิดรายการแผนก"><i class="fas fa-chevron-down"></i></button>
+                <ul class="rc-combo-list" role="listbox" hidden>
+                    {% for dept in departments %}
+                    <li role="option" data-value="{{ dept }}">{{ dept }}</li>
+                    {% endfor %}
+                </ul>
+            </span>
+        </label>
+        <label>บริษัท<input class="rc-input" name="company" value="{{ req.company if req else rc_company }}"></label>
+        <label>ระดับ JL<input class="rc-input" name="jl" value="{{ req.jl if req else (prefill_pack.jl if prefill_pack else '') }}" placeholder="JL4"></label>
+        <label>จำนวนอัตรา<input class="rc-input" type="number" min="1" name="vacancy" value="{{ req.vacancy if req else 1 }}"></label>
+        <label>ผู้รับผิดชอบ<input class="rc-input" name="recruiter" value="{{ req.recruiter if req else 'Recruitment Team' }}"></label>
+        <label>วันเป้าหมาย<input class="rc-input" type="date" name="target_date" value="{{ req.target_date.isoformat() if req and req.target_date else '' }}"></label>
+        <label>กรอบเงินต่ำสุด<input class="rc-input" type="number" min="0" name="salary_min" value="{{ req.salary_min if req and req.salary_min else '' }}" placeholder="{{ band[0] if band and band[0] else '' }}"></label>
+        <label>กรอบเงินสูงสุด<input class="rc-input" type="number" min="0" name="salary_max" value="{{ req.salary_max if req and req.salary_max else '' }}" placeholder="{{ band[1] if band and band[1] else '' }}"></label>
+        {% set picked = namespace(label='ใช้หัวหน้าตามแผนกที่ตั้งในสิทธิ์') %}
+        {% for person in people %}
+            {% if req and req.hiring_manager_id == person.id %}{% set picked.label = person.employee_id ~ ' · ' ~ person.name ~ ' · ' ~ person.department %}{% endif %}
+        {% endfor %}
+        <label class="{{ 'rc-span-3' if req else 'rc-span-4' }}">หัวหน้าแผนกที่อนุมัติ
+            <span class="rc-combo" data-rc-combo>
+                <input type="hidden" name="hiring_manager_id" value="{{ req.hiring_manager_id if req and req.hiring_manager_id else '' }}">
+                <input class="rc-input rc-combo-input" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" placeholder="ค้นหาชื่อ รหัสพนักงาน หรือแผนก" value="{{ '' if not req or not req.hiring_manager_id else picked.label }}">
+                <button class="rc-combo-toggle" type="button" tabindex="-1" aria-label="เปิดรายชื่อหัวหน้าแผนก"><i class="fas fa-chevron-down"></i></button>
+                <ul class="rc-combo-list" role="listbox" hidden>
+                    <li role="option" data-value="">ใช้หัวหน้าตามแผนกที่ตั้งในสิทธิ์</li>
+                    {% for person in people %}
+                    <li role="option" data-value="{{ person.id }}" data-find="{{ person.employee_id }} {{ person.name }} {{ person.department }}">{{ person.employee_id }} · {{ person.name }} · {{ person.department }}</li>
+                    {% endfor %}
+                </ul>
+            </span>
+        </label>
+        {% if req %}
+        <label>สถานะตำแหน่ง
+            <select class="rc-select" name="status">
+                <option value="open" {% if req.status=='open' %}selected{% endif %}>เปิดรับ</option>
+                <option value="filled" {% if req.status=='filled' %}selected{% endif %}>รับครบ</option>
+                <option value="closed" {% if req.status=='closed' %}selected{% endif %}>ปิด</option>
+            </select>
+        </label>
+        {% endif %}
+    </section>
+    <section class="rc-req-copy">
+        <div class="rc-req-copy-head">
+            <div>
+                <p class="rc-field-legend">ประกาศที่ผู้สมัครเห็น</p>
+                <p class="rc-note">ข้อความนี้แสดงบนลิงก์สมัครภายนอก เขียนแยกส่วนให้คนนอกอ่านรู้เรื่อง</p>
+            </div>
+            <div class="rc-actions">
+                <button class="rc-btn rc-btn-ghost" type="button" id="rcDraftJd"><i class="fas fa-wand-magic-sparkles"></i> ให้ AI ร่างให้</button>
+                {% if req %}
+                {% set status_label = {'draft': 'ร่าง', 'pending_manager': 'รอหัวหน้า', 'pending_owner': 'รอเจ้าของระบบ', 'approved': 'อนุมัติแล้ว', 'rejected': 'ส่งกลับ'} %}
+                <span class="rc-pill {{ 'ok' if req.approval_status == 'approved' else 'warn' }}">{{ status_label.get(req.approval_status, req.approval_status) }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="rc-post-grid">
+            <div class="rc-post-main">
+                <div class="rc-editor-card">
+                    <div class="rc-editor-header">
+                        <label for="rcReqDescription" class="rc-editor-title">
+                            <i class="fas fa-bullseye" style="color:var(--rc-green-2)"></i>
+                            <span>ภาพรวมงาน (Role Purpose & KRA)</span>
+                        </label>
+                        <span class="rc-editor-hint"><i class="fas fa-circle-info"></i> วัตถุประสงค์ของตำแหน่งและผลลัพธ์หลัก</span>
+                    </div>
+                    <textarea class="rc-textarea rc-editor-textarea" name="post_overview" id="rcReqDescription" rows="5" placeholder="วัตถุประสงค์ของตำแหน่ง และผลลัพธ์หลักที่คาดหวัง...">{{ posting['ภาพรวม'] }}</textarea>
+                </div>
+
+                <div class="rc-editor-card">
+                    <div class="rc-editor-header">
+                        <label for="rcPostDuties" class="rc-editor-title">
+                            <i class="fas fa-list-check" style="color:var(--rc-green-2)"></i>
+                            <span>หน้าที่ความรับผิดชอบหลัก (Key Responsibilities)</span>
+                        </label>
+                        <span class="rc-editor-hint"><i class="fas fa-keyboard"></i> เว้นบรรทัดระหว่างข้อเพื่อความสบายตาและอ่านง่าย</span>
+                    </div>
+                    <textarea class="rc-textarea rc-editor-textarea" name="post_duties" id="rcPostDuties" rows="9" placeholder="• ดูแลไลน์ผลิตและควบคุมคุณภาพ&#10;&#10;• ติดตามค่า OEE และแก้ไขปัญหาหน้างาน">{{ posting['หน้าที่'] }}</textarea>
+                </div>
+
+                <div class="rc-post-pair">
+                    <div class="rc-editor-card">
+                        <div class="rc-editor-header">
+                            <label for="rcPostRequirements" class="rc-editor-title">
+                                <i class="fas fa-user-graduate" style="color:var(--rc-green-2)"></i>
+                                <span>คุณสมบัติผู้สมัคร (Qualifications)</span>
+                            </label>
+                            <span class="rc-editor-hint">วุฒิ ประสบการณ์ สมรรถนะ</span>
+                        </div>
+                        <textarea class="rc-textarea rc-editor-textarea" name="post_requirements" id="rcPostRequirements" rows="7" placeholder="• วุฒิ ปวส. หรือ ปริญญาตรี&#10;&#10;• ประสบการณ์ 2 ปีขึ้นไป">{{ posting['คุณสมบัติ'] }}</textarea>
+                    </div>
+
+                    <div class="rc-editor-card">
+                        <div class="rc-editor-header">
+                            <label for="rcPostBenefits" class="rc-editor-title">
+                                <i class="fas fa-gift" style="color:var(--rc-green-2)"></i>
+                                <span>สวัสดิการ & สิทธิประโยชน์ (Benefits)</span>
+                            </label>
+                            <span class="rc-editor-hint">ค่าตอบแทนและสวัสดิการ</span>
+                        </div>
+                        <textarea class="rc-textarea rc-editor-textarea" name="post_benefits" id="rcPostBenefits" rows="7" placeholder="• ประกันสังคม และกองทุนสำรองเลี้ยงชีพ&#10;&#10;• โบนัสตามผลงานประจำปี">{{ posting['สวัสดิการ'] }}</textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rc-post-ask rc-editor-card">
+                <div class="rc-editor-header" style="margin-bottom:4px">
+                    <div class="rc-editor-title">
+                        <i class="fas fa-clipboard-question" style="color:var(--rc-green-2)"></i>
+                        <span>คำถามสัมภาษณ์ (6 ข้อตามสมรรถนะ)</span>
+                    </div>
+                </div>
+                <p class="rc-note" style="margin:0 0 10px;font-size:0.75rem;line-height:1.4">สกัดจากหน้าที่หลัก & สมรรถนะ Skill Matrix ใช้ในห้องสัมภาษณ์ (ไม่แสดงบนประกาศ)</p>
+                <div style="display:grid;gap:10px">
+                    {% for question in questions %}
+                    <label class="rc-q-row" style="align-items:flex-start">
+                        <span style="margin-top:5px">{{ loop.index }}</span>
+                        <textarea class="rc-input rc-textarea rc-q-textarea" name="question_{{ loop.index }}" id="rcQ{{ loop.index }}" rows="2" placeholder="คำถามข้อ {{ loop.index }}">{{ question }}</textarea>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+    <div class="rc-req-actions">
+        <button class="rc-btn rc-btn-ghost" type="submit">บันทึกร่าง</button>
+        {% if not req or req.approval_status in ('draft', 'rejected') %}
+        <button class="rc-btn rc-btn-primary" type="submit" name="submit_approval" value="1">ส่งขออนุมัติ</button>
+        {% endif %}
+    </div>
+</form>
+{% if req %}
+<section class="rc-card rc-apply-link">
+    <div>
+        <p class="rc-field-legend">ลิงก์สมัครภายนอก</p>
+        <p class="rc-note">คนนอกเปิดลิงก์นี้แล้วกรอกใบสมัครได้โดยไม่ต้องล็อกอิน ระบบจำกัดจำนวนครั้ง กันฟอร์มที่ส่งเร็วผิดปกติ กันข้อมูลซ้ำ และรับเฉพาะตำแหน่งที่ยังเปิดอยู่</p>
+        {% if req.apply_open and req.apply_token %}
+        <p class="rc-apply-url">{{ url_for('recruit_bp.apply_public', token=req.apply_token, _external=True) }}</p>
+        {% else %}
+        <p class="rc-note">ยังไม่เปิดลิงก์ ตำแหน่งต้องอนุมัติแล้วและยังรับสมัครอยู่</p>
+        {% endif %}
+    </div>
+    <form method="post" action="{{ url_for('recruit_bp.requisition_apply_link', req_id=req.id) }}" class="rc-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if req.apply_open and req.apply_token %}
+        <button class="rc-btn rc-btn-primary rc-btn-sm" type="button" data-rc-copy="{{ url_for('recruit_bp.apply_public', token=req.apply_token, _external=True) }}">คัดลอกลิงก์</button>
+        <button class="rc-btn rc-btn-ghost rc-btn-sm" name="action" value="rotate" type="submit">ออกลิงก์ใหม่</button>
+        <button class="rc-btn rc-btn-ghost rc-btn-sm" name="action" value="close" type="submit">ปิดลิงก์</button>
+        {% else %}
+        <button class="rc-btn rc-btn-primary rc-btn-sm" name="action" value="open" type="submit">เปิดลิงก์สมัคร</button>
+        {% endif %}
+    </form>
+</section>
+{% endif %}
+<script>
+(function () {
+    var token = document.querySelector('[name=csrf_token]').value;
+
+    function autoResize(el) {
+        if (!el) return;
+        el.style.height = 'auto';
+        var scrollH = el.scrollHeight;
+        if (scrollH > 0) {
+            el.style.height = (scrollH + 4) + 'px';
+        }
+    }
+
+    function autoResizeAll() {
+        document.querySelectorAll('.rc-editor-textarea, .rc-q-textarea').forEach(autoResize);
+    }
+
+    document.querySelectorAll('.rc-editor-textarea, .rc-q-textarea').forEach(function (el) {
+        el.addEventListener('input', function () { autoResize(el); });
+    });
+
+    autoResizeAll();
+    setTimeout(autoResizeAll, 80);
+    setTimeout(autoResizeAll, 300);
+    window.addEventListener('resize', autoResizeAll);
+
+    function fillFromPack(data, sourceMode) {
+        if (!data || !data.success) return;
+        var conf = data.confidence || {};
+        var qScores = conf.questions || [];
+        function paint(el, score) {
+            if (!el) return;
+            el.classList.add('is-ai-filled');
+            el.dataset.aiValue = el.value;
+            if (window.rcShowConfidence && score) window.rcShowConfidence(el, score, sourceMode || 'draft');
+        }
+        function wipe(el) {
+            if (!el) return;
+            if (window.rcClearConfidence) window.rcClearConfidence(el);
+        }
+        if (data.position && !document.querySelector('[name=title]').value.trim()) {
+            document.querySelector('[name=title]').value = data.position;
+        }
+        if (data.department) {
+            var deptHidden = document.querySelector('[name=department]');
+            var deptSearch = deptHidden ? deptHidden.parentElement.querySelector('.rc-combo-input') : null;
+            if (deptHidden && !deptHidden.value.trim()) {
+                deptHidden.value = data.department;
+                if (deptSearch) deptSearch.value = data.department;
+            }
+        }
+        if (data.jl && !document.querySelector('[name=jl]').value.trim()) {
+            document.querySelector('[name=jl]').value = data.jl;
+        }
+        if (data.salary_min && !document.querySelector('[name=salary_min]').value) {
+            document.querySelector('[name=salary_min]').value = data.salary_min;
+        }
+        if (data.salary_max && !document.querySelector('[name=salary_max]').value) {
+            document.querySelector('[name=salary_max]').value = data.salary_max;
+        }
+        var overview = document.getElementById('rcReqDescription');
+        if (overview) {
+            overview.value = data.overview || data.description || '';
+            paint(overview, conf.description || 95);
+        }
+        var duties = document.getElementById('rcPostDuties');
+        if (duties) {
+            duties.value = data.duties || '';
+            if (duties.value) paint(duties, 95); else wipe(duties);
+        }
+        var reqs = document.getElementById('rcPostRequirements');
+        if (reqs) {
+            reqs.value = data.requirements || '';
+            if (reqs.value) paint(reqs, 95); else wipe(reqs);
+        }
+        var benefits = document.getElementById('rcPostBenefits');
+        if (benefits) {
+            benefits.value = data.benefits || '';
+            if (benefits.value) paint(benefits, 92); else wipe(benefits);
+        }
+        var questions = data.questions || [];
+        for (var i = 1; i <= 6; i++) {
+            var input = document.getElementById('rcQ' + i);
+            if (!input) continue;
+            input.value = questions[i - 1] || '';
+            if (input.value) paint(input, qScores[i - 1] || 92);
+            else wipe(input);
+        }
+        autoResizeAll();
+        setTimeout(autoResizeAll, 40);
+        setTimeout(autoResizeAll, 200);
+        if (data.jd_view_url) {
+            var openBtn = document.getElementById('rcOpenSkillJd');
+            if (openBtn) {
+                openBtn.href = data.jd_view_url;
+                openBtn.innerHTML = '<i class="fas fa-up-right-from-square"></i> ดูใบ ' + (data.jd_code || 'JD');
+            }
+        }
+        var note = document.getElementById('rcDraftConf');
+        if (!note) {
+            note = document.createElement('span');
+            note.id = 'rcDraftConf';
+            note.className = 'rc-note';
+            document.getElementById('rcDraftJd').insertAdjacentElement('afterend', note);
+        }
+        if (data.jd_code) {
+            note.textContent = 'ดึงข้อมูลจาก Skill Matrix (' + data.jd_code + (data.competency_count ? ' · สมรรถนะ ' + data.competency_count + ' ข้อ' : '') + ') เรียบร้อย';
+        } else {
+            note.textContent = 'ความมั่นใจเฉลี่ยของร่าง ' + (data.confidence_avg || conf.avg || 0);
+        }
+    }
+
+    var jdCodeInput = document.getElementById('rcJdCodeInput');
+    var openBtn = document.getElementById('rcOpenSkillJd');
+    if (jdCodeInput && openBtn) {
+        jdCodeInput.addEventListener('change', function () {
+            var code = (jdCodeInput.value || '').trim();
+            if (code) {
+                var opt = document.querySelector('#rcJdCombo [data-value="' + code + '"]');
+                var jdId = opt ? opt.getAttribute('data-jd-id') : null;
+                if (jdId) {
+                    openBtn.href = '{{ url_for("skill_bp.jd_view", jd_id=0) }}'.replace('/0', '/' + jdId);
+                    openBtn.innerHTML = '<i class="fas fa-up-right-from-square"></i> ดูใบ ' + code;
+                } else {
+                    openBtn.href = '{{ url_for("skill_bp.my_jd", all=1) }}';
+                    openBtn.innerHTML = '<i class="fas fa-up-right-from-square"></i> ดูใบ ' + code;
+                }
+            } else {
+                openBtn.href = '{{ url_for("skill_bp.my_jd", all=1) }}';
+                openBtn.innerHTML = '<i class="fas fa-up-right-from-square"></i> เปิดคลัง JD';
+            }
+        });
+    }
+
+    var pullBtn = document.getElementById('rcPullSkillJd');
+    if (pullBtn) {
+        pullBtn.addEventListener('click', function () {
+            var jdCode = (document.getElementById('rcJdCodeInput') || {}).value || '';
+            if (!jdCode) {
+                var searchVal = ((document.getElementById('rcJdSearchInput') || {}).value || '').split('·')[0].trim();
+                if (searchVal.indexOf('JD-') === 0) jdCode = searchVal;
+            }
+            if (!jdCode) {
+                alert('กรุณาพิมพ์ค้นหาหรือเลือกใบกำหนดหน้าที่งาน (Skill Matrix JD) ก่อนดึงข้อมูล');
+                var inp = document.getElementById('rcJdSearchInput');
+                if (inp) { inp.focus(); inp.click(); }
+                return;
+            }
+            var origBtnHtml = pullBtn.innerHTML;
+            pullBtn.disabled = true;
+            pullBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังดึงข้อมูล...';
+            var body = new FormData();
+            body.append('jd_code', jdCode);
+            fetch('{{ url_for("recruit_bp.api_jd_template") }}', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest'},
+                body: body
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                pullBtn.disabled = false;
+                pullBtn.innerHTML = origBtnHtml;
+                if (!data.success) {
+                    alert(data.message || 'ดึงข้อมูล JD ไม่สำเร็จ');
+                    return;
+                }
+                document.querySelector('[name=title]').value = data.position || document.querySelector('[name=title]').value;
+                if (data.department) {
+                    var deptHidden = document.querySelector('[name=department]');
+                    var deptSearch = deptHidden ? deptHidden.parentElement.querySelector('.rc-combo-input') : null;
+                    if (deptHidden) deptHidden.value = data.department;
+                    if (deptSearch) deptSearch.value = data.department;
+                }
+                if (data.jl) document.querySelector('[name=jl]').value = data.jl;
+                if (data.salary_min) document.querySelector('[name=salary_min]').value = data.salary_min;
+                if (data.salary_max) document.querySelector('[name=salary_max]').value = data.salary_max;
+                fillFromPack(data, 'jd');
+            })
+            .catch(function (err) {
+                pullBtn.disabled = false;
+                pullBtn.innerHTML = origBtnHtml;
+                alert('เกิดข้อผิดพลาดในการดึงข้อมูล JD: ' + err);
+            });
+        });
+    }
+
+    document.getElementById('rcDraftJd').addEventListener('click', function () {
+        var body = new FormData();
+        body.append('title', document.querySelector('[name=title]').value);
+        body.append('department', document.querySelector('[name=department]').value);
+        body.append('jl', document.querySelector('[name=jl]').value);
+        var jdInput = document.getElementById('rcJdCodeInput');
+        if (jdInput && jdInput.value) body.append('jd_code', jdInput.value);
+        fetch('{{ url_for("recruit_bp.api_draft_jd") }}', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'X-CSRFToken': token, 'X-Requested-With': 'XMLHttpRequest'},
+            body: body
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) { fillFromPack(data, 'draft'); });
+    });
+})();
+</script>
+{% endblock %}

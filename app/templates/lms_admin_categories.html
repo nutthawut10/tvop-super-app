@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+
+{% block title %}หมวดหมู่ — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title">หมวดหมู่</h1>
+                <p class="lms-page-subtitle">จัดกลุ่มหลักสูตร</p>
+            </div>
+            <div class="lms-page-actions">
+                <button class="lms-btn-primary" data-bs-toggle="modal" data-bs-target="#catModal" onclick="resetCatForm()">
+                    <i class="fas fa-plus"></i>เพิ่มหมวดหมู่
+                </button>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <div class="row g-3">
+            {% for cat in categories %}
+            <div class="col-md-6 col-lg-4 col-xl-3">
+                <div class="lms-cat-card">
+                    <div class="lms-cat-icon" style="background: {{ cat.color }}18; color: {{ cat.color }};">
+                        <i class="{{ cat.icon }}"></i>
+                    </div>
+                    <div class="lms-cat-name">{{ cat.name }}</div>
+                    <div class="lms-cat-desc">{{ cat.description or 'ไม่มีคำอธิบาย' }}</div>
+                    <div class="d-flex justify-content-center gap-2 mb-3">
+                        <span class="lms-badge lms-badge-neutral">{{ cat.courses|length }} หลักสูตร</span>
+                        {% if cat.is_active %}
+                        <span class="lms-badge lms-badge-success">ใช้งาน</span>
+                        {% else %}
+                        <span class="lms-badge lms-badge-neutral">ปิด</span>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="lms-btn-outline lms-btn-sm js-edit-cat-btn"
+                            data-cat="{{ {
+                                'id': cat.id,
+                                'name': cat.name,
+                                'desc': cat.description or '',
+                                'icon': cat.icon,
+                                'color': cat.color,
+                                'order': cat.order_index,
+                                'active': cat.is_active
+                            }|tojson }}">
+                            แก้ไข
+                        </button>
+                        <form method="POST" class="d-inline"
+                            data-lms-confirm="ต้องการลบหมวดหมู่นี้หรือไม่?"
+                            data-lms-confirm-title="ลบหมวดหมู่"
+                            data-lms-confirm-danger>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="category_id" value="{{ cat.id }}">
+                            <button type="submit" class="lms-btn-outline lms-btn-sm" style="color:var(--lms-danger);border-color:#fecaca;">ลบ</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="col-12">
+                <div class="lms-empty-state">
+                    <i class="fas fa-tags d-block"></i>
+                    <h5>ยังไม่มีหมวดหมู่</h5>
+                    <p>เพิ่มหมวดหมู่เพื่อจัดระเบียบหลักสูตร</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="modal fade lms-modal lms-cat-modal" id="catModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="catModalTitle">เพิ่มหมวดหมู่</h5>
+                    <p class="lms-modal-subtitle" id="catModalSubtitle">จัดกลุ่มหลักสูตรในแคตตาล็อก</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="catForm" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" id="catAction" value="add">
+                <input type="hidden" name="category_id" id="catId">
+                <div class="modal-body">
+                    <div class="cm-section">
+                        <div class="cm-section-title"><i class="fas fa-tag"></i> ข้อมูลหลัก</div>
+                        <div class="mb-3">
+                            <label class="lms-form-label" for="catName">ชื่อหมวดหมู่ <span class="text-danger">*</span></label>
+                            <input type="text" name="name" id="catName" class="form-control" required placeholder="เช่น เทคโนโลยีสารสนเทศ">
+                        </div>
+                        <div class="mb-0">
+                            <label class="lms-form-label" for="catDesc">คำอธิบาย</label>
+                            <textarea name="description" id="catDesc" class="form-control" rows="2" placeholder="สรุปประเภทหลักสูตรในหมวดหมู่นี้"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="cm-section">
+                        <div class="cm-section-title"><i class="fas fa-palette"></i> ไอคอนและสี</div>
+                        <label class="lms-form-label">เลือกไอคอน</label>
+                        <div class="cm-icon-grid" id="catIconGrid">
+                            {% set icon_presets = [
+                                'fas fa-folder', 'fas fa-laptop-code', 'fas fa-code', 'fas fa-database',
+                                'fas fa-users', 'fas fa-user-tie', 'fas fa-chart-line', 'fas fa-briefcase',
+                                'fas fa-book', 'fas fa-graduation-cap', 'fas fa-heart-pulse', 'fas fa-shield-halved'
+                            ] %}
+                            {% for ic in icon_presets %}
+                            <button type="button" class="cm-icon-btn" data-icon="{{ ic }}" title="{{ ic }}">
+                                <i class="{{ ic }}"></i>
+                            </button>
+                            {% endfor %}
+                        </div>
+                        <label class="lms-form-label mt-3" for="catIcon">หรือระบุ Font Awesome class</label>
+                        <input type="text" name="icon" id="catIcon" class="form-control" value="fas fa-folder" placeholder="fas fa-star">
+
+                        <label class="lms-form-label mt-3">สีหมวดหมู่</label>
+                        <div class="cm-color-swatches" id="catColorSwatches">
+                            {% for c in ['#6366f1','#8b5cf6','#ec4899','#ef4444','#f59e0b','#10b981','#0ea5e9','#64748b'] %}
+                            <button type="button" class="cm-color-swatch" data-color="{{ c }}" style="--swatch: {{ c }};" title="{{ c }}"></button>
+                            {% endfor %}
+                            <label class="cm-color-custom" title="เลือกสีเอง">
+                                <input type="color" name="color" id="catColor" value="#6366f1">
+                                <i class="fas fa-eyedropper"></i>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="cm-section cm-preview-section">
+                        <div class="cm-section-title"><i class="fas fa-eye"></i> ตัวอย่างการแสดงผล</div>
+                        <div class="cm-preview-card">
+                            <div class="cm-preview-icon" id="catPreviewIcon"><i class="fas fa-folder"></i></div>
+                            <div class="cm-preview-name" id="catPreviewName">ชื่อหมวดหมู่</div>
+                            <div class="cm-preview-desc" id="catPreviewDesc">คำอธิบายหมวดหมู่</div>
+                        </div>
+                    </div>
+
+                    <div class="cm-section cm-section-last">
+                        <div class="cm-section-title"><i class="fas fa-sliders-h"></i> การตั้งค่า</div>
+                        <div class="row g-3 align-items-start">
+                            <div class="col-sm-4">
+                                <label class="lms-form-label" for="catOrder">ลำดับแสดงผล</label>
+                                <input type="number" name="order_index" id="catOrder" class="form-control" value="0" min="0">
+                                <p class="cm-field-hint">เลขน้อยแสดงก่อน</p>
+                            </div>
+                            <div class="col-sm-8">
+                                <label class="lms-form-label">สถานะ</label>
+                                <label class="cm-active-toggle" for="catActive">
+                                    <input type="checkbox" name="is_active" id="catActive" class="cm-active-input" checked>
+                                    <span class="cm-active-box">
+                                        <span class="cm-active-icon"><i class="fas fa-toggle-on"></i></span>
+                                        <span>
+                                            <strong>เปิดใช้งาน</strong>
+                                            <small>แสดงในแคตตาล็อกและตัวกรองหลักสูตร</small>
+                                        </span>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="lms-btn-outline" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="lms-btn-primary"><i class="fas fa-save"></i> บันทึกหมวดหมู่</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateCatPreview() {
+        const name = document.getElementById('catName').value.trim() || 'ชื่อหมวดหมู่';
+        const desc = document.getElementById('catDesc').value.trim() || 'คำอธิบายหมวดหมู่';
+        const iconRaw = document.getElementById('catIcon').value.trim() || 'fas fa-folder';
+        const icon = iconRaw.replace(/[^a-z0-9\-_\s]/gi, '') || 'fas fa-folder';
+        const color = document.getElementById('catColor').value || '#6366f1';
+        const previewIcon = document.getElementById('catPreviewIcon');
+        previewIcon.style.background = color + '18';
+        previewIcon.style.color = color;
+        previewIcon.innerHTML = '<i class="' + icon.replace(/"/g, '') + '"></i>';
+        document.getElementById('catPreviewName').textContent = name;
+        document.getElementById('catPreviewDesc').textContent = desc;
+        document.querySelectorAll('.cm-icon-btn').forEach(function (btn) {
+            btn.classList.toggle('is-selected', btn.dataset.icon === icon);
+        });
+        document.querySelectorAll('.cm-color-swatch').forEach(function (btn) {
+            btn.classList.toggle('is-selected', btn.dataset.color.toLowerCase() === color.toLowerCase());
+        });
+    }
+
+    function selectCatIcon(icon) {
+        document.getElementById('catIcon').value = icon;
+        updateCatPreview();
+    }
+
+    function selectCatColor(color) {
+        document.getElementById('catColor').value = color;
+        updateCatPreview();
+    }
+
+    document.querySelectorAll('.cm-icon-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () { selectCatIcon(btn.dataset.icon); });
+    });
+    document.querySelectorAll('.cm-color-swatch').forEach(function (btn) {
+        btn.addEventListener('click', function () { selectCatColor(btn.dataset.color); });
+    });
+    ['catName', 'catDesc', 'catIcon'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', updateCatPreview);
+    });
+    document.getElementById('catColor').addEventListener('input', updateCatPreview);
+
+    function resetCatForm() {
+        document.getElementById('catModalTitle').textContent = 'เพิ่มหมวดหมู่';
+        document.getElementById('catModalSubtitle').textContent = 'จัดกลุ่มหลักสูตรในแคตตาล็อก';
+        document.getElementById('catAction').value = 'add';
+        document.getElementById('catId').value = '';
+        document.getElementById('catName').value = '';
+        document.getElementById('catDesc').value = '';
+        document.getElementById('catIcon').value = 'fas fa-folder';
+        document.getElementById('catColor').value = '#6366f1';
+        document.getElementById('catOrder').value = 0;
+        document.getElementById('catActive').checked = true;
+        updateCatPreview();
+    }
+
+    function editCat(id, name, desc, icon, color, order, active) {
+        document.getElementById('catModalTitle').textContent = 'แก้ไขหมวดหมู่';
+        document.getElementById('catModalSubtitle').textContent = name;
+        document.getElementById('catAction').value = 'edit';
+        document.getElementById('catId').value = id;
+        document.getElementById('catName').value = name;
+        document.getElementById('catDesc').value = desc;
+        document.getElementById('catIcon').value = icon;
+        document.getElementById('catColor').value = color;
+        document.getElementById('catOrder').value = order;
+        document.getElementById('catActive').checked = active;
+        updateCatPreview();
+        new bootstrap.Modal(document.getElementById('catModal')).show();
+    }
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.js-edit-cat-btn');
+        if (!btn) return;
+        e.preventDefault();
+        try {
+            const data = JSON.parse(btn.dataset.cat);
+            editCat(data.id, data.name, data.desc, data.icon, data.color, data.order, data.active);
+        } catch (err) {
+            lmsAlert('ไม่สามารถโหลดข้อมูลหมวดหมู่ได้', { type: 'error' });
+        }
+    });
+</script>
+{% endblock %}

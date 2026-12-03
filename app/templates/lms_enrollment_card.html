@@ -1,0 +1,51 @@
+{# enrollment, resume_url, show_assigned_badge #}
+<div class="col-md-6 col-lg-4">
+    <article class="mc-card{% if enrollment.status == 'completed' %} is-done{% endif %}">
+        <a href="{{ resume_url or url_for('lms_bp.course_detail', course_id=enrollment.course.id) }}" class="mc-card-media">
+            {% if enrollment.course.display_thumbnail_url %}
+            <img loading="lazy" decoding="async" src="{{ enrollment.course.display_thumbnail_url|lms_media_url }}" alt="{{ enrollment.course.title }}">
+            {% else %}
+            <span class="mc-card-media-fallback" style="--mc-accent: {{ enrollment.course.category.color if enrollment.course.category else '#4f46e5' }};">
+                <i class="{{ enrollment.course.category.icon if enrollment.course.category else 'fas fa-book' }}"></i>
+            </span>
+            {% endif %}
+            {% if enrollment.status != 'completed' %}
+            <span class="mc-card-progress-badge">{{ enrollment.progress_percent }}%</span>
+            {% endif %}
+        </a>
+
+        <div class="mc-card-body">
+            <div class="mc-card-tags">
+                {% if show_assigned_badge or (enrollment.enrollment_source|default('self')) == 'assigned' %}
+                <span class="mc-tag assigned"><i class="fas fa-bullseye"></i> มอบหมาย</span>
+                {% endif %}
+                {% if enrollment.status == 'completed' %}
+                <span class="mc-tag done"><i class="fas fa-check"></i> จบแล้ว</span>
+                {% endif %}
+            </div>
+
+            <h3 class="mc-card-title lms-text-clamp-2">
+                <a href="{{ url_for('lms_bp.course_detail', course_id=enrollment.course.id) }}">{{ enrollment.course.title }}</a>
+            </h3>
+
+            {% if enrollment.status != 'completed' %}
+            <p class="mc-card-meta">{{ enrollment.course.total_lessons }} บทเรียน</p>
+            <div class="mc-card-bar">
+                <div class="mc-card-bar-fill" style="width: {{ enrollment.progress_percent }}%;"></div>
+            </div>
+            {% else %}
+            <p class="mc-card-meta done">เรียนจบ {{ enrollment.completed_at.strftime('%d/%m/%Y') if enrollment.completed_at else '' }}</p>
+            {% endif %}
+        </div>
+
+        <div class="mc-card-foot">
+            {% if enrollment.status != 'completed' %}
+            <a href="{{ resume_url or url_for('lms_bp.course_detail', course_id=enrollment.course.id) }}" class="mc-card-btn primary">
+                <i class="fas fa-play"></i> เรียนต่อ
+            </a>
+            {% else %}
+            <a href="{{ url_for('lms_bp.course_detail', course_id=enrollment.course.id) }}" class="mc-card-btn ghost">ดูหลักสูตร</a>
+            {% endif %}
+        </div>
+    </article>
+</div>

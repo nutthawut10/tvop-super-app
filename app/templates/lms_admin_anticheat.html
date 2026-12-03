@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block title %}Anti-Cheat — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set event_icons = {
+    'tab_switch': 'fa-window-restore',
+    'multi_tab': 'fa-clone',
+    'idle_timeout': 'fa-moon',
+    'devtools': 'fa-code',
+    'heartbeat_cheat': 'fa-heart-pulse',
+    'proctor_photo': 'fa-camera',
+    'verify_timeout': 'fa-hourglass-half',
+    'verify_fail': 'fa-circle-xmark',
+    'pip_blocked': 'fa-up-right-from-square',
+    'fullscreen_exit': 'fa-compress'
+} %}
+{% set event_colors = {
+    'tab_switch': 'violet',
+    'multi_tab': 'rose',
+    'idle_timeout': 'slate',
+    'devtools': 'amber',
+    'heartbeat_cheat': 'red',
+    'proctor_photo': 'blue',
+    'verify_timeout': 'orange',
+    'verify_fail': 'rose',
+    'pip_blocked': 'indigo',
+    'fullscreen_exit': 'slate'
+} %}
+
+<div class="lms-admin-wrapper lms-ac-page">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <header class="lms-ac-hero">
+            <div class="lms-ac-hero-glow" aria-hidden="true"></div>
+            <div class="lms-ac-hero-inner">
+                <div class="lms-ac-hero-brand">
+                    <div class="lms-ac-hero-icon">
+                        <i class="fas fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h1 class="lms-ac-hero-title">Anti-Cheat</h1>
+                        <p class="lms-ac-hero-sub">ตรวจสอบพฤติกรรมผู้เรียน — สลับแท็บ, idle, DevTools, heartbeat</p>
+                    </div>
+                </div>
+                <div class="lms-ac-hero-actions">
+                    <a href="{{ url_for('lms_bp.admin_settings') }}" class="lms-ac-btn lms-ac-btn--ghost">
+                        <i class="fas fa-sliders"></i><span>ตั้งค่า</span>
+                    </a>
+                    <a href="{{ url_for('lms_bp.admin_anticheat_report', export='csv', days=filters.days, user=filters.user, course_id=filters.course_id, event_type=filters.event_type, severity=filters.severity) }}"
+                        class="lms-ac-btn lms-ac-btn--solid">
+                        <i class="fas fa-file-export"></i><span>Export</span>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <div class="lms-ac-metrics">
+            <div class="lms-ac-metric">
+                <div class="lms-ac-metric-icon lms-ac-metric-icon--primary">
+                    <i class="fas fa-bolt"></i>
+                </div>
+                <div class="lms-ac-metric-body">
+                    <span class="lms-ac-metric-val">{{ stats.total }}</span>
+                    <span class="lms-ac-metric-label">เหตุการณ์ทั้งหมด</span>
+                </div>
+            </div>
+            <div class="lms-ac-metric">
+                <div class="lms-ac-metric-icon lms-ac-metric-icon--sky">
+                    <i class="fas fa-calendar-day"></i>
+                </div>
+                <div class="lms-ac-metric-body">
+                    <span class="lms-ac-metric-val">{{ stats.today }}</span>
+                    <span class="lms-ac-metric-label">วันนี้</span>
+                </div>
+            </div>
+            <div class="lms-ac-metric">
+                <div class="lms-ac-metric-icon lms-ac-metric-icon--warn">
+                    <i class="fas fa-triangle-exclamation"></i>
+                </div>
+                <div class="lms-ac-metric-body">
+                    <span class="lms-ac-metric-val">{{ stats.warning }}</span>
+                    <span class="lms-ac-metric-label">คำเตือน</span>
+                </div>
+            </div>
+            <div class="lms-ac-metric">
+                <div class="lms-ac-metric-icon lms-ac-metric-icon--danger">
+                    <i class="fas fa-fire"></i>
+                </div>
+                <div class="lms-ac-metric-body">
+                    <span class="lms-ac-metric-val">{{ stats.high }}</span>
+                    <span class="lms-ac-metric-label">รุนแรง</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="lms-ac-panel">
+            <form method="GET" class="lms-ac-filters">
+                <div class="lms-ac-filter-field">
+                    <i class="fas fa-clock"></i>
+                    <select name="days" class="lms-ac-select" aria-label="ช่วงเวลา">
+                        <option value="7" {% if filters.days == '7' %}selected{% endif %}>7 วัน</option>
+                        <option value="30" {% if filters.days == '30' %}selected{% endif %}>30 วัน</option>
+                        <option value="90" {% if filters.days == '90' %}selected{% endif %}>90 วัน</option>
+                        <option value="all" {% if filters.days == 'all' %}selected{% endif %}>ทั้งหมด</option>
+                    </select>
+                </div>
+                <div class="lms-ac-filter-field lms-ac-filter-field--grow">
+                    <i class="fas fa-user"></i>
+                    <input type="text" name="user" class="lms-ac-input" value="{{ filters.user }}"
+                        placeholder="ค้นหาผู้เรียน..." aria-label="ผู้เรียน">
+                </div>
+                <div class="lms-ac-filter-field">
+                    <i class="fas fa-book"></i>
+                    <select name="course_id" class="lms-ac-select" aria-label="หลักสูตร">
+                        <option value="">หลักสูตรทั้งหมด</option>
+                        {% for c in courses %}
+                        <option value="{{ c.id }}" {% if filters.course_id == c.id %}selected{% endif %}>
+                            {{ c.title|ac_truncate(40) }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="lms-ac-filter-field">
+                    <i class="fas fa-tag"></i>
+                    <select name="event_type" class="lms-ac-select" aria-label="ประเภท">
+                        <option value="">ประเภททั้งหมด</option>
+                        {% for et in event_types %}
+                        <option value="{{ et }}" {% if filters.event_type == et %}selected{% endif %}>
+                            {{ event_labels.get(et, et) }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="lms-ac-filter-field">
+                    <i class="fas fa-signal"></i>
+                    <select name="severity" class="lms-ac-select" aria-label="ระดับ">
+                        <option value="">ระดับทั้งหมด</option>
+                        <option value="info" {% if filters.severity == 'info' %}selected{% endif %}>Info</option>
+                        <option value="warning" {% if filters.severity == 'warning' %}selected{% endif %}>คำเตือน</option>
+                        <option value="high" {% if filters.severity == 'high' %}selected{% endif %}>รุนแรง</option>
+                    </select>
+                </div>
+                <button type="submit" class="lms-ac-btn lms-ac-btn--primary" title="กรอง">
+                    <i class="fas fa-magnifying-glass"></i>
+                </button>
+                {% if filters.user or filters.course_id or filters.event_type or filters.severity or filters.days != '30' %}
+                <a href="{{ url_for('lms_bp.admin_anticheat_report') }}" class="lms-ac-btn lms-ac-btn--ghost" title="ล้างตัวกรอง">
+                    <i class="fas fa-rotate-left"></i>
+                </a>
+                {% endif %}
+            </form>
+        </div>
+
+        {% if summary %}
+        <div class="lms-ac-watchlist">
+            <span class="lms-ac-watchlist-label"><i class="fas fa-ranking-star"></i> ผู้ใช้ที่พบบ่อย</span>
+            <div class="lms-ac-watchlist-chips">
+                {% for uid, cnt in summary[:8] %}
+                {% set u = users_map.get(uid) %}
+                <a href="{{ url_for('lms_bp.admin_user_progress', user_id=uid) }}" class="lms-ac-watch-chip">
+                    <span class="lms-ac-watch-avatar">{{ (u.name[0] if u and u.name else '?')|upper }}</span>
+                    <span class="lms-ac-watch-name">{{ (u.name if u else ('ID ' ~ uid))|ac_truncate(20) }}</span>
+                    <span class="lms-ac-watch-count">{{ cnt }}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <section class="lms-ac-feed-section">
+            <div class="lms-ac-feed-head">
+                <h2 class="lms-ac-feed-title">เหตุการณ์ล่าสุด</h2>
+                <span class="lms-ac-feed-count">{{ events|length }} รายการ</span>
+            </div>
+
+            {% if events %}
+            <div class="lms-ac-feed">
+                {% for ev in events %}
+                {% set u = ev.user or users_map.get(ev.user_id) %}
+                {% set c = courses_map.get(ev.course_id) %}
+                {% set l = lessons_map.get(ev.lesson_id) %}
+                {% set course_title = c.title if c else ('#' ~ ev.course_id if ev.course_id else '') %}
+                {% set lesson_title = l.title if l else ('บท #' ~ ev.lesson_id if ev.lesson_id else '') %}
+                {% set detail_text = ev.details_json|ac_details %}
+                {% set ev_color = event_colors.get(ev.event_type, 'slate') %}
+                {% set ev_icon = event_icons.get(ev.event_type, 'fa-shield') %}
+                <article class="lms-ac-event lms-ac-event--{{ ev.severity }}">
+                    <div class="lms-ac-event-stripe lms-ac-event-stripe--{{ ev.severity }}" aria-hidden="true"></div>
+                    <div class="lms-ac-event-icon lms-ac-event-icon--{{ ev_color }}">
+                        <i class="fas {{ ev_icon }}"></i>
+                    </div>
+                    <div class="lms-ac-event-main">
+                        <div class="lms-ac-event-top">
+                            <span class="lms-ac-event-type">{{ event_labels.get(ev.event_type, ev.event_type) }}</span>
+                            {% if ev.severity == 'info' %}
+                            <span class="lms-ac-pill lms-ac-pill--info">Info</span>
+                            {% elif ev.severity == 'warning' %}
+                            <span class="lms-ac-pill lms-ac-pill--warn">คำเตือน</span>
+                            {% else %}
+                            <span class="lms-ac-pill lms-ac-pill--high">รุนแรง</span>
+                            {% endif %}
+                        </div>
+                        <div class="lms-ac-event-meta">
+                            {% if u %}
+                            <a href="{{ url_for('lms_bp.admin_user_progress', user_id=u.id) }}" class="lms-ac-event-user">
+                                <span class="lms-ac-event-avatar">{{ (u.name[0] if u.name else '?')|upper }}</span>
+                                {{ u.name|ac_truncate(22) }}
+                            </a>
+                            {% endif %}
+                            {% if course_title %}
+                            <span class="lms-ac-event-course" title="{{ course_title }}">
+                                <i class="fas fa-graduation-cap"></i>{{ course_title|ac_truncate(42) }}
+                            </span>
+                            {% endif %}
+                            {% if lesson_title %}
+                            <span class="lms-ac-event-lesson" title="{{ lesson_title }}">
+                                <i class="fas fa-play-circle"></i>{{ lesson_title|ac_truncate(32) }}
+                            </span>
+                            {% endif %}
+                        </div>
+                        {% if detail_text %}
+                        <p class="lms-ac-event-detail" title="{{ detail_text }}">{{ detail_text }}</p>
+                        {% endif %}
+                    </div>
+                    <time class="lms-ac-event-time">
+                        {{ ev.created_at.strftime('%d/%m') if ev.created_at else '—' }}
+                        <small>{{ ev.created_at.strftime('%H:%M') if ev.created_at else '' }}</small>
+                    </time>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="lms-ac-empty-state">
+                <div class="lms-ac-empty-icon">
+                    <i class="fas fa-shield-halved"></i>
+                </div>
+                <h3>ยังไม่มีเหตุการณ์</h3>
+                <p>ระบบจะบันทึกอัตโนมัติเมื่อผู้เรียนใช้งาน player และตรวจพบพฤติกรรมผิดปกติ</p>
+                <a href="{{ url_for('lms_bp.admin_settings') }}" class="lms-ac-btn lms-ac-btn--primary">
+                    <i class="fas fa-sliders"></i> ตั้งค่า Anti-Cheat
+                </a>
+            </div>
+            {% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

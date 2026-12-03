@@ -1,0 +1,1921 @@
+{% extends "base.html" %}
+{% block title %}{{ _('page.tide') }}{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tide.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="tide-wrap">
+
+    <!-- Top bar -->
+    <div class="tide-top-bar">
+        <a href="{{ url_for('main.index') }}" class="tide-back-link">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i> กลับ Portal
+        </a>
+        <div class="tide-top-actions">
+            <button type="button" class="tide-refresh-btn" id="refreshBtnTop" onclick="refreshAll()" title="รีเฟรชข้อมูล">
+                <i class="fas fa-sync-alt" id="refreshIconTop" aria-hidden="true"></i> รีเฟรช
+            </button>
+            <span class="tide-updated-at" id="updatedAtTop"></span>
+        </div>
+    </div>
+
+    <!-- Alert Banner (hidden until triggered) -->
+    <div id="alertBanner" class="tide-alert-banner" style="display:none;"></div>
+
+    <!-- Hero Header -->
+    <div class="tide-hero">
+        <svg class="tide-hero-defs" width="0" height="0" aria-hidden="true">
+            <defs>
+                <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#38bdf8"/>
+                    <stop offset="100%" style="stop-color:#0c4a6e"/>
+                </linearGradient>
+            </defs>
+        </svg>
+        <div class="tide-hero-glow" aria-hidden="true"></div>
+        <div class="tide-hero-orb orb-a" aria-hidden="true"></div>
+        <div class="tide-hero-orb orb-b" aria-hidden="true"></div>
+        <div class="tide-hero-content">
+            <div class="tide-hero-left">
+                <div class="tide-hero-label"><span class="tide-live-dot" aria-hidden="true"></span>{{ _('tide.hero_label') }}</div>
+                <h1 class="tide-hero-title" id="heroTitle">🌊 {{ _('tide.hero_title') }}</h1>
+                <p class="tide-hero-sub" id="heroSub">{{ _('tide.hero_sub') }}</p>
+                <div class="tide-hero-chips">
+                <div class="tide-location-badge" id="locationBadge">
+                    <i class="fas fa-map-marker-alt"></i>
+                    <span id="locationText">ต.ปากคลองบางปลากด อ.พระสมุทรเจดีย์ จ.สมุทรปราการ</span>
+                </div>
+                <div class="tide-alert-status ok" id="alertStatusChip" role="status" aria-live="polite" aria-atomic="true">
+                    <i class="fas fa-check-circle" aria-hidden="true"></i> <span id="alertStatusText">สถานะปกติ — ไม่มีแจ้งเตือนใน 24 ชม.</span>
+                    </div>
+                </div>
+            </div>
+            <div class="tide-hero-right">
+                <div class="tide-clock-card">
+                    <span class="tide-clock-ring" aria-hidden="true"></span>
+                    <div class="tide-clock" id="tideClock">--:--:--</div>
+                    <div class="tide-date-display" id="tideDate">—</div>
+                    <div class="tide-source-badge">
+                        <i class="fas fa-anchor"></i> กรมอุทกศาสตร์ กองทัพเรือ
+                    </div>
+                </div>
+            </div>
+                </div>
+                <div class="tide-station-field">
+            <label class="tide-station-field-label" for="stationSelect">เลือกสถานีตรวจวัด</label>
+            <div class="tide-station-shell">
+                <i class="fas fa-water" aria-hidden="true"></i>
+                    <select class="tide-station-select" id="stationSelect" onchange="onStationChange()" aria-label="เลือกสถานีตรวจวัด">
+                    <optgroup label="อ่าวไทย">
+                        <option value="samut_prakan" selected>พระสมุทรเจดีย์ — ปากคลองบางปลากด</option>
+                        <option value="ko_sichang">เกาะสีชัง (อ่าวไทยตอนบน)</option>
+                        <option value="pattaya">พัทยา — ชลบุรี</option>
+                        <option value="rayong">ระยอง</option>
+                        <option value="bangkok">กรุงเทพฯ (ปากอ่าวเจ้าพระยา)</option>
+                        <option value="ko_samui">เกาะสมุย — สุราษฎร์ธานี</option>
+                        <option value="songkhla">สงขลา</option>
+                        <option value="narathiwat">นราธิวาส</option>
+                    </optgroup>
+                    <optgroup label="ทะเลอันดามัน">
+                        <option value="phuket">ภูเก็ต</option>
+                        <option value="ranong">ระนอง</option>
+                        <option value="krabi">กระบี่</option>
+                        <option value="trang">ตรัง</option>
+                        <option value="satun">สตูล</option>
+                    </optgroup>
+                </select>
+                </div>
+            </div>
+        <div class="tide-hero-waves" aria-hidden="true">
+            <svg class="tide-wave-svg wave-back" viewBox="0 0 2400 80" preserveAspectRatio="none">
+                <path d="M0,46 C150,16 300,76 450,46 C600,16 750,76 900,46 C1050,16 1200,46 1200,46 C1350,16 1500,76 1650,46 C1800,16 1950,76 2100,46 C2250,16 2400,46 2400,46 L2400,80 L0,80 Z"/>
+            </svg>
+            <svg class="tide-wave-svg wave-front" viewBox="0 0 2400 80" preserveAspectRatio="none">
+                <path d="M0,54 C120,30 280,78 420,54 C560,30 720,78 860,54 C1000,30 1140,54 1200,54 C1320,30 1480,78 1620,54 C1760,30 1920,78 2060,54 C2200,30 2340,54 2400,54 L2400,80 L0,80 Z"/>
+        </svg>
+        </div>
+    </div>
+
+    <!-- Sticky section navigation -->
+    <div class="tide-quick-nav-wrap">
+        <nav class="tide-quick-nav" id="tideQuickNav" aria-label="เมนูนำทางส่วนต่างๆ">
+            <button type="button" class="tide-nav-pill active" data-target="sec-overview">ภาพรวม</button>
+            <button type="button" class="tide-nav-pill" data-target="sec-rain">ฝน</button>
+            <button type="button" class="tide-nav-pill" data-target="sec-today">วันนี้</button>
+            <button type="button" class="tide-nav-pill" data-target="sec-weather">อากาศ</button>
+            <button type="button" class="tide-nav-pill" data-target="sec-marine">สภาพทะเล</button>
+            <button type="button" class="tide-nav-pill" data-target="sec-week">7 วัน</button>
+            <button type="button" class="tide-nav-pill" data-target="sec-alerts">แจ้งเตือน</button>
+            <button type="button" class="tide-nav-pill" data-target="sec-monthly">รายเดือน</button>
+        </nav>
+    </div>
+
+    <!-- Quick summary -->
+    <div class="tide-summary-row" id="tideSummaryRow" aria-live="polite">
+        <div class="tide-summary-card">
+            <div class="tide-summary-label"><i class="fas fa-water"></i> ระดับตอนนี้</div>
+            <div class="tide-summary-value" id="summaryCurrent">—</div>
+            <div class="tide-summary-sub" id="summaryTrend">กำลังโหลด...</div>
+        </div>
+        <div class="tide-summary-card">
+            <div class="tide-summary-label"><i class="fas fa-clock"></i> เหตุการณ์ถัดไป</div>
+            <div class="tide-summary-value" id="summaryNextTime">--:--</div>
+            <div class="tide-summary-sub" id="summaryNextVal">—</div>
+        </div>
+        <div class="tide-summary-card">
+            <div class="tide-summary-label"><i class="fas fa-bell"></i> สถานะแจ้งเตือน</div>
+            <div class="tide-summary-value" id="summaryAlert" style="font-size:1rem;">ปกติ</div>
+            <div class="tide-summary-sub" id="summaryAlertSub">ไม่มีแจ้งเตือนใน 24 ชม.</div>
+        </div>
+    </div>
+
+    <section class="rain-outlook tide-section" id="sec-rain" data-level="calm" aria-label="คาดการณ์น้ำฝน">
+        <div class="rain-drops" aria-hidden="true">
+            <span style="left:6%"></span><span style="left:18%"></span><span style="left:31%"></span>
+            <span style="left:44%"></span><span style="left:58%"></span><span style="left:71%"></span>
+            <span style="left:84%"></span><span style="left:93%"></span>
+        </div>
+        <div class="rain-head">
+            <div>
+                <div class="rain-kicker"><i class="fas fa-cloud-showers-heavy"></i> คาดการณ์น้ำฝนในพื้นที่</div>
+                <h2 id="rainTitle">กำลังประเมินแนวโน้มฝน...</h2>
+                <p id="rainAdvice">ดึงปริมาณและโอกาสฝนจากแบบจำลองที่พิกัดสถานีนี้</p>
+            </div>
+            <div class="rain-badge" id="rainBadge">กำลังดู</div>
+        </div>
+        <div class="rain-stats" id="rainStats"></div>
+        <div class="rain-stage">
+            <div class="rain-stage-head">
+                <div>
+                    <div class="rain-stage-title">กราฟคาดการณ์ฝน</div>
+                    <div class="rain-legend">
+                        <span><i class="rain-swatch mm"></i> ปริมาณ มม.</span>
+                        <span><i class="rain-swatch pop"></i> โอกาส %</span>
+                    </div>
+                </div>
+                <div class="tide-chart-tabs" role="tablist" aria-label="ช่วงคาดการณ์ฝน">
+                    <button type="button" class="tide-tab" id="rainTab24" onclick="switchRainSpan(24)">24 ชม.</button>
+                    <button type="button" class="tide-tab" id="rainTab48" onclick="switchRainSpan(48)">48 ชม.</button>
+                    <button type="button" class="tide-tab active" id="rainTab7" onclick="switchRainSpan(7)">7 วัน</button>
+                </div>
+            </div>
+            <div class="rain-day-hero" id="rainDayHero" hidden></div>
+            <div class="rain-chart-wrap">
+                <canvas id="rainChart" aria-label="กราฟปริมาณน้ำฝนและโอกาสฝน"></canvas>
+            </div>
+            <div class="rain-hour-strip" id="rainHourStrip" hidden></div>
+            <div class="rain-windows" id="rainWindows"></div>
+            <div class="rain-days" id="rainDays"></div>
+        </div>
+        <p class="rain-note" id="rainNote">แบบจำลอง Open-Meteo ใช้เตรียมตัวล่วงหน้า ไม่ใช่ประกาศเตือนภัยทางการ</p>
+    </section>
+
+    <!-- Main Grid: Gauge + Chart -->
+    <div class="tide-main-grid tide-section" id="sec-overview">
+        <!-- Gauge -->
+        <div class="tide-gauge-card">
+            <div class="tide-gauge-label"><i class="fas fa-water"></i> ระดับน้ำปัจจุบัน</div>
+            <div class="tide-moon-row" id="moonRow">
+                <span class="tide-moon-emoji">🌑</span>
+                <span class="tide-moon-label">กำลังคำนวณ...</span>
+            </div>
+            <div class="tide-gauge-container">
+                <svg class="tide-gauge-svg" viewBox="0 0 160 160">
+                    <defs>
+                        <linearGradient id="gaugeGrad2" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#38bdf8"/>
+                            <stop offset="100%" style="stop-color:#0369a1"/>
+                        </linearGradient>
+                    </defs>
+                    <circle class="tide-gauge-bg" cx="80" cy="80" r="70"/>
+                    <circle class="tide-gauge-fill" id="gaugeFill" cx="80" cy="80" r="70"/>
+                </svg>
+                <div class="tide-gauge-center">
+                    <span class="tide-gauge-value" id="gaugeValue">—</span>
+                    <div class="tide-gauge-unit">เมตร</div>
+                </div>
+            </div>
+            <div class="tide-gauge-subdesc">เหนือระดับท้องน้ำ (Chart Datum)</div>
+            <div class="tide-trend rising" id="tideTrend">
+                <i class="fas fa-arrow-up" id="trendIcon"></i>
+                <span id="trendText">กำลังโหลด...</span>
+            </div>
+            <div class="tide-next-event" id="nextEventBox">
+                <div class="tide-next-label"><i class="fas fa-clock"></i> เหตุการณ์ถัดไป</div>
+                <div class="tide-next-time" id="nextEventTime">--:--</div>
+                <div class="tide-next-val" id="nextEventVal">—</div>
+            </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="tide-chart-card">
+            <div class="tide-card-header">
+                <div class="tide-card-title"><i class="fas fa-chart-area"></i> กราฟน้ำขึ้นน้ำลง</div>
+                <div class="tide-chart-tabs" role="tablist" aria-label="ช่วงเวลาของกราฟ">
+                    <button class="tide-tab active" id="tab24" role="tab" aria-selected="true" aria-controls="tideChart" onclick="switchChart('24h')">24 ชั่วโมง</button>
+                    <button class="tide-tab" id="tab48" role="tab" aria-selected="false" aria-controls="tideChart" onclick="switchChart('48h')">48 ชั่วโมง</button>
+                    <button class="tide-tab" id="tab72" role="tab" aria-selected="false" aria-controls="tideChart" onclick="switchChart('72h')">72 ชั่วโมง</button>
+                </div>
+            </div>
+            <div class="tide-chart-wrap">
+                <canvas id="tideChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Today's Tide Events -->
+    <div class="tide-events-card tide-section" id="sec-today">
+        <div class="tide-card-header">
+            <div class="tide-card-title"><i class="fas fa-calendar-day"></i> น้ำขึ้น-น้ำลงวันนี้</div>
+            <div class="tide-date-display" id="eventsDateLabel" style="color:#0369a1; font-weight:600;"></div>
+        </div>
+        <div class="tide-events-grid" id="tideEventsGrid">
+            <div class="tide-loading"><div class="tide-spinner"></div></div>
+        </div>
+    </div>
+
+    <section class="wx-station tide-section" id="sec-weather" aria-label="สถานีอากาศ">
+        <div class="wx-screen" id="wxScreen">
+            <div class="wx-sky" id="wxSky" data-kind="cloud">
+                <div class="wx-drops" aria-hidden="true">
+                    <span style="left:8%;animation-delay:.1s"></span>
+                    <span style="left:22%;animation-delay:.4s"></span>
+                    <span style="left:37%;animation-delay:.2s"></span>
+                    <span style="left:51%;animation-delay:.7s"></span>
+                    <span style="left:66%;animation-delay:.15s"></span>
+                    <span style="left:78%;animation-delay:.55s"></span>
+                    <span style="left:90%;animation-delay:.3s"></span>
+                </div>
+                <div class="wx-sun" aria-hidden="true"></div>
+                <div class="wx-head">
+                    <div>
+                        <div class="wx-kicker"><i class="fas fa-satellite-dish"></i> สถานีอากาศเปิด</div>
+                        <h2 class="wx-place" id="wxPlace">ตำบลปากคลองบางปลากด</h2>
+                        <p class="wx-place-sub" id="wxPlaceSub">อำเภอพระสมุทรเจดีย์ จังหวัดสมุทรปราการ</p>
+                    </div>
+                    <div class="wx-now-label" id="wxNowLabel">กำลังโหลดพยากรณ์...</div>
+                </div>
+                <div class="wx-hero-row">
+                    <div class="wx-temp-block">
+                        <div class="wx-icon" id="wxIcon"><i class="fas fa-cloud-sun"></i></div>
+                        <div>
+                            <div class="wx-temp" id="wxTemp">—<span>°</span></div>
+                            <div class="wx-condition" id="wxCondition">—</div>
+                        </div>
+                    </div>
+                    <div class="wx-compass" id="wxCompass" style="--deg:0deg" title="ทิศลม">
+                        <span>N</span>
+                        <i class="fas fa-location-arrow"></i>
+                        <b id="wxWindText">—</b>
+                    </div>
+                </div>
+            </div>
+            <div class="wx-metrics" id="wxMetrics">
+                <div class="wx-loading"><div class="tide-spinner"></div><span>กำลังดึงข้อมูลอากาศและปริมาณฝน...</span></div>
+            </div>
+            <div class="wx-error" id="wxError" style="display:none;">
+                <span id="wxErrorMsg">โหลดพยากรณ์ไม่สำเร็จ</span>
+                <button type="button" class="tide-refresh-btn" onclick="loadWeatherData(currentStation)">ลองใหม่</button>
+            </div>
+            <div class="wx-panels" id="wxPanels" style="display:none;">
+                <div class="wx-panel">
+                    <div class="wx-panel-title"><i class="fas fa-cloud-rain"></i> ฝน 12 ชั่วโมงข้างหน้า</div>
+                    <div class="wx-rain" id="wxRain"></div>
+                </div>
+                <div class="wx-panel">
+                    <div class="wx-panel-title"><i class="fas fa-clock"></i> รายชั่วโมง</div>
+                    <div class="wx-hours" id="wxHours"></div>
+                </div>
+                <div class="wx-panel wx-panel-wide">
+                    <div class="wx-panel-title"><i class="fas fa-calendar-week"></i> พยากรณ์ 7 วัน</div>
+                    <div class="wx-days" id="wxDays"></div>
+                </div>
+            </div>
+            <p class="wx-note" id="wxNote">ข้อมูลแบบจำลอง Open-Meteo ที่พิกัดพื้นที่ ไม่ใช่เครื่องวัดหน้างาน</p>
+        </div>
+    </section>
+
+    <!-- Marine Conditions -->
+    <div class="tide-marine-card tide-section" id="sec-marine">
+        <div class="tide-card-header">
+            <div class="tide-card-title"><i class="fas fa-wind"></i> สภาพทะเล</div>
+            <span id="marineSource" style="font-size:.72rem; color:#94a3b8;"></span>
+        </div>
+        <div id="marineLoadingBox" class="tide-loading" style="padding:30px 20px;">
+            <div class="tide-spinner"></div><span>กำลังโหลดข้อมูลสภาพทะเล...</span>
+        </div>
+        <div class="tide-marine-grid" id="marineGrid" style="display:none;"></div>
+        <div id="marineErrorBox" class="tide-error-box" style="display:none;">
+            <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
+            <span id="marineErrorMsg" style="flex:1;">ไม่สามารถโหลดข้อมูลสภาพทะเลได้ในขณะนี้</span>
+            <button type="button" class="tide-refresh-btn" id="marineRetryBtn" onclick="retryMarine()" style="flex-shrink:0;">
+                <i class="fas fa-redo" id="marineRetryIcon" aria-hidden="true"></i> ลองใหม่
+            </button>
+        </div>
+    </div>
+
+    <!-- 7-Day Overview -->
+    <div class="tide-week-card tide-section" id="sec-week">
+        <div class="tide-card-header">
+            <div class="tide-card-title"><i class="fas fa-calendar-week"></i> ภาพรวม 7 วัน</div>
+        </div>
+        <div class="tide-week-wrap">
+            <div class="tide-week-grid" id="weekGrid"></div>
+        </div>
+    </div>
+
+    <!-- Alert Settings (collapsible) -->
+    <details class="tide-details tide-section" id="sec-alerts">
+        <summary class="tide-details-summary">
+            <div class="tide-card-header" style="margin:0; flex:1;">
+                <div class="tide-card-title"><i class="fas fa-bell"></i> ระบบแจ้งเตือนระดับน้ำ</div>
+                <span style="font-size:.72rem; color:#94a3b8;"><i class="fas fa-save"></i> บันทึกอัตโนมัติในเครื่อง</span>
+            </div>
+            <span class="tide-details-chevron" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+        </summary>
+        <div class="tide-details-body tide-alert-settings-card" style="box-shadow:none;border:none;padding-top:16px;margin:0;">
+        <p style="font-size:.78rem; color:#64748b; margin:0 0 12px; line-height:1.5;">
+            ปรับเกณฑ์แจ้งเตือนน้ำขึ้นสูง / น้ำลงต่ำ — ใช้จุดสูงสุด-ต่ำสุดที่คำนวณได้
+        </p>
+        <div class="tide-threshold-section">
+            <!-- High Water -->
+            <div class="tide-threshold-section-label" style="color:#dc2626;"><i class="fas fa-arrow-up"></i> แจ้งเตือนน้ำขึ้นสูง</div>
+            <div class="tide-threshold-row">
+                <div class="tide-threshold-label" style="color:#dc2626;"><i class="fas fa-ruler-vertical"></i> เกณฑ์น้ำขึ้น</div>
+                <input type="range" class="tide-threshold-slider" id="alertSlider"
+                       min="1.0" max="4.5" step="0.1" value="3.0"
+                       oninput="onThresholdChange(this.value)">
+                <div class="tide-threshold-val" id="thresholdVal" style="color:#dc2626;">3.0 ม.</div>
+            </div>
+            <!-- Low Water -->
+            <div class="tide-threshold-section-label" style="color:#16a34a; margin-top:6px;"><i class="fas fa-arrow-down"></i> แจ้งเตือนน้ำลงต่ำ</div>
+            <div class="tide-threshold-row tide-threshold-row-low">
+                <div class="tide-threshold-label" style="color:#16a34a;"><i class="fas fa-ruler-vertical"></i> เกณฑ์น้ำลง</div>
+                <input type="range" class="tide-threshold-slider" id="alertSliderLow"
+                       min="-1.0" max="2.0" step="0.1" value="0.5"
+                       oninput="onLowThresholdChange(this.value)">
+                <div class="tide-threshold-val" id="thresholdValLow" style="color:#16a34a;">0.5 ม.</div>
+            </div>
+        </div>
+        <!-- Tab bar -->
+        <div class="tide-alert-tab-bar" role="tablist" aria-label="ประเภทการแจ้งเตือน">
+            <button class="tide-alert-tab active-high" id="tabHigh" role="tab" aria-selected="true"  aria-controls="alertList" onclick="switchAlertTab('high')"><i class="fas fa-arrow-up"   aria-hidden="true"></i> น้ำขึ้นสูง</button>
+            <button class="tide-alert-tab"             id="tabLow"  role="tab" aria-selected="false" aria-controls="alertList" onclick="switchAlertTab('low')"><i class="fas fa-arrow-down" aria-hidden="true"></i> น้ำลงต่ำ</button>
+        </div>
+        <div class="tide-upcoming-title" id="alertListTitle"><i class="fas fa-list-ul" aria-hidden="true"></i> รายการแจ้งเตือนน้ำขึ้นสูง 30 วัน</div>
+        <div class="tide-alert-list" id="alertList" role="tabpanel" aria-live="polite">
+            <div style="text-align:center; padding:20px; color:#94a3b8; font-size:.82rem;">กำลังโหลด...</div>
+        </div>
+        </div>
+    </details>
+
+    <!-- Monthly Tide Table (collapsible) -->
+    <details class="tide-details tide-section" id="sec-monthly" open>
+        <summary class="tide-details-summary">
+            <div class="tide-card-header" style="margin:0; flex:1;">
+                <div class="tide-card-title"><i class="fas fa-calendar-alt"></i> ตารางน้ำขึ้นน้ำลงรายเดือน</div>
+            </div>
+            <span class="tide-details-chevron" aria-hidden="true"><i class="fas fa-chevron-down"></i></span>
+        </summary>
+        <div class="tide-details-body tide-monthly-card" style="box-shadow:none;border:none;padding-top:16px;margin:0;">
+        <div class="tide-card-header">
+            <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; flex:1;">
+                <div class="tide-card-title"><i class="fas fa-calendar-alt"></i> ตารางน้ำขึ้นน้ำลงรายเดือน</div>
+                <div class="tide-month-nav">
+                    <button class="tide-month-nav-btn" onclick="changeMonth(-1)" title="เดือนก่อน"><i class="fas fa-chevron-left"></i></button>
+                    <div class="tide-month-title" id="monthTitle">—</div>
+                    <button class="tide-month-nav-btn" onclick="changeMonth(1)" title="เดือนถัดไป"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+            <button class="tide-print-btn" onclick="printMonthlyTable()"><i class="fas fa-print"></i> พิมพ์</button>
+        </div>
+        <div style="margin-top:10px; font-size:.72rem; color:#94a3b8; display:flex; gap:16px; flex-wrap:wrap;">
+            <span><span style="color:#ef4444; font-weight:700;">&#9632;</span> น้ำเกิด — น้ำขึ้นสูงมาก (ดัชนีน้ำ &gt; 90)</span>
+            <span><span style="color:#6366f1; font-weight:700;">&#9632;</span> น้ำตาย — น้ำขึ้นต่ำ (ดัชนีน้ำ &lt; 55)</span>
+            <span><span style="color:#0ea5e9; font-weight:700;">&#9658;</span> วันนี้</span>
+        </div>
+        <div style="overflow-x:auto;">
+            <table class="tide-monthly-table">
+                <thead>
+                    <tr>
+                        <th>วันที่</th>
+                        <th title="สภาพดวงจันทร์ (ข้างขึ้น/ข้างแรม)">🌙</th>
+                        <th title="เวลาที่น้ำขึ้นสูงที่สุดของวัน พร้อมระดับน้ำ (เมตร)">น้ำขึ้นสูงสุด<br><small style="font-weight:400;font-size:.65rem;opacity:.8;">เวลา · ระดับน้ำ</small></th>
+                        <th title="เวลาที่น้ำลงต่ำที่สุดของวัน พร้อมระดับน้ำ (เมตร) — ค่าติดลบหมายถึงน้ำลงต่ำกว่าระดับอ้างอิง">น้ำลงต่ำสุด<br><small style="font-weight:400;font-size:.65rem;opacity:.8;">เวลา · ระดับน้ำ</small></th>
+                        <th title="ความต่างระหว่างน้ำสูงสุดและน้ำต่ำสุดของวัน (ยิ่งมาก น้ำขึ้น-ลงมาก)">ช่วงห่างน้ำ<br><small style="font-weight:400;font-size:.65rem;opacity:.8;">(เมตร)</small></th>
+                        <th title="ดัชนีความแรงน้ำขึ้น-ลง 0-120: มาก=น้ำเกิด, น้อย=น้ำตาย">ดัชนีน้ำ<br><small style="font-weight:400;font-size:.65rem;opacity:.8;">(0–120)</small></th>
+                    </tr>
+                </thead>
+                <tbody id="monthlyTableBody">
+                    <tr><td colspan="6" style="padding:20px; text-align:center; color:#94a3b8;">กำลังโหลด...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div style="margin-top:10px; font-size:.72rem; color:#94a3b8; text-align:right;">
+            ระดับน้ำที่ติดลบ (เช่น −0.42 เมตร) หมายถึง น้ำลงต่ำกว่าระดับท้องน้ำอ้างอิง &nbsp;|&nbsp;
+            ดัชนีน้ำ &gt; 90 = น้ำเกิด (น้ำขึ้นสูงมาก) &nbsp;|&nbsp; ดัชนีน้ำ &lt; 55 = น้ำตาย (น้ำขึ้นต่ำ)
+        </div>
+        </div>
+    </details>
+
+    <!-- Footer -->
+    <div class="tide-source-footer">
+        <span>แหล่งข้อมูลการคาดการณ์: <a href="https://www.hydro.navy.mi.th/" target="_blank" rel="noopener">กองสมุทรศาสตร์ กรมอุทกศาสตร์ กองทัพเรือ</a></span>
+        <span>|</span>
+        <span>สภาพทะเลและอากาศ: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ใช้ฟรี)</span>
+        <span>|</span>
+        <button class="tide-refresh-btn" id="refreshBtn" onclick="refreshAll()">
+            <i class="fas fa-sync-alt" id="refreshIcon"></i> รีเฟรชข้อมูล
+        </button>
+        <span class="tide-updated-at" id="updatedAt"></span>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+const {
+    STATIONS, calcTideAt, generateTideSeries, findTideEvents,
+    findNextAlert, getHighLevel, getLowLevel, formatTime, PRIMARY_STATION_KEY
+} = TideEngine;
+
+/* ── State ── */
+let tideChart = null;
+let currentStation = STATIONS.samut_prakan;
+let currentStationKey = PRIMARY_STATION_KEY;
+let tideSeriesAll = [];  // 72h of data
+let chartMode = '24h';
+let refreshInterval = null;
+// Admin toggles — populated by loadServerSettings(). Default to permissive
+// so the page still works if /api/tide-settings fails to load.
+let alertHighFeatureEnabled = true;
+let alertLowFeatureEnabled  = true;
+// Memoize monthly tables — `YYYY-M-stationKey` → rendered HTML so flipping
+// back and forth through months is instant after first compute.
+const monthlyTableCache = new Map();
+
+/* ── Clock ── */
+(function tickClock() {
+    const now = new Date();
+    const days = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+    const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    const pad = n => String(n).padStart(2,'0');
+    document.getElementById('tideClock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    document.getElementById('tideDate').textContent =
+        `วัน${days[now.getDay()]} ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()+543}`;
+    // Events date label
+    const evLabel = document.getElementById('eventsDateLabel');
+    if (evLabel) evLabel.textContent = `${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()+543}`;
+    setTimeout(tickClock, 1000);
+})();
+
+/* ── On station change ── */
+function updateLocationDisplay() {
+    const locEl = document.getElementById('locationText');
+    if (locEl && currentStation.location) {
+        locEl.textContent = currentStation.location;
+    }
+    const titleEl = document.getElementById('heroTitle');
+    const subEl = document.getElementById('heroSub');
+    if (titleEl) {
+        titleEl.textContent = '🌊 น้ำขึ้นน้ำลง — ' + (currentStation.shortName || currentStation.name);
+    }
+    if (subEl) {
+        subEl.textContent = 'คาดการณ์ระดับน้ำและสภาพทะเล — ' + (currentStation.region || 'ประเทศไทย');
+    }
+}
+function onStationChange() {
+    const key = document.getElementById('stationSelect').value;
+    currentStation = STATIONS[key] || STATIONS[PRIMARY_STATION_KEY];
+    currentStationKey = STATIONS[key] ? key : PRIMARY_STATION_KEY;
+    localStorage.setItem('tideStation', currentStationKey);
+    // Station changed → invalidate monthly cache (different harmonics)
+    monthlyTableCache.clear();
+    updateLocationDisplay();
+    loadAll();
+}
+
+/* ── Direction helper ── */
+function degToCompass(deg) {
+    const dirs = ['N','NE','E','SE','S','SW','W','NW'];
+    return dirs[Math.round(deg / 45) % 8];
+}
+function compassThai(d) {
+    const m = {N:'เหนือ',NE:'ตะวันออกเฉียงเหนือ',E:'ตะวันออก',SE:'ตะวันออกเฉียงใต้',S:'ใต้',SW:'ตะวันตกเฉียงใต้',W:'ตะวันตก',NW:'ตะวันตกเฉียงเหนือ'};
+    return m[d] || d;
+}
+function waveConditionThai(h) {
+    if (h < 0.3) return 'ทะเลเรียบมาก';
+    if (h < 0.8) return 'ทะเลเรียบ';
+    if (h < 1.5) return 'คลื่นเล็กน้อย';
+    if (h < 2.5) return 'คลื่นปานกลาง';
+    if (h < 4.0) return 'คลื่นสูง';
+    return 'คลื่นสูงมาก';
+}
+
+/* ── Tide Gauge Update ── */
+function updateGauge(height, minH, maxH) {
+    const range = maxH - minH;
+    const pct   = range > 0 ? Math.min(Math.max((height - minH) / range, 0), 1) : 0;
+    const circumference = 2 * Math.PI * 70;
+    const fill = document.getElementById('gaugeFill');
+    fill.style.strokeDasharray  = circumference;
+    fill.style.strokeDashoffset = circumference * (1 - pct);
+    const valEl = document.getElementById('gaugeValue');
+    valEl.textContent = height.toFixed(2);
+    // Color: blue at low, deep-blue at high
+    const h_hex = pct > 0.6 ? '#0c4a6e' : '#0ea5e9';
+    fill.style.stroke = h_hex;
+    valEl.style.color = pct < 0.15 ? '#64748b' : '#0c4a6e';
+}
+
+/* ── Render Tide Events ── */
+function renderTideEvents(events, now) {
+    const pad = n => String(n).padStart(2,'0');
+    const grid = document.getElementById('tideEventsGrid');
+    const todayStart = new Date(now); todayStart.setHours(0,0,0,0);
+    const todayEnd   = new Date(now); todayEnd.setHours(23,59,59,999);
+    const todayEvents = events.filter(e => e.time >= todayStart && e.time <= todayEnd);
+
+    if (todayEvents.length === 0) {
+        grid.innerHTML = '<p style="color:#94a3b8; font-size:.85rem; grid-column:1/-1;">ไม่มีข้อมูลในวันนี้</p>';
+        return;
+    }
+
+    grid.innerHTML = todayEvents.map(ev => {
+        const isPast = ev.time < now;
+        const isNext = !isPast && todayEvents.filter(e => e.time >= now)[0] === ev;
+        const timeStr = `${pad(ev.time.getHours())}:${pad(ev.time.getMinutes())}`;
+        const statusIcon = isPast ? '✅ ผ่านไปแล้ว' : isNext ? '⏰ กำลังจะมา' : '🔮 คาดการณ์';
+        const arrow = ev.type === 'high' ? '▲' : '▼';
+        return `
+        <div class="tide-event-item ${ev.type} ${isPast ? 'past' : ''} ${isNext ? 'next' : ''}">
+            <span class="tide-event-badge">${ev.type === 'high' ? 'น้ำขึ้นสูงสุด' : 'น้ำลงต่ำสุด'}</span>
+            <div class="tide-event-time">${timeStr}</div>
+            <div class="tide-event-height">${ev.height.toFixed(2)} เมตร</div>
+            <div class="tide-event-status">${statusIcon}</div>
+            <div class="tide-event-arrow">${arrow}</div>
+        </div>`;
+    }).join('');
+}
+
+/* ── Quick summary strip ── */
+function updateSummaryRow(currentH, trendText) {
+    const cur = document.getElementById('summaryCurrent');
+    const tr  = document.getElementById('summaryTrend');
+    if (cur) cur.textContent = currentH.toFixed(2) + ' ม.';
+    if (tr)  tr.textContent = trendText || '—';
+}
+function syncSummaryFromNextEvent() {
+    const timeEl = document.getElementById('nextEventTime');
+    const valEl  = document.getElementById('nextEventVal');
+    const sTime  = document.getElementById('summaryNextTime');
+    const sVal   = document.getElementById('summaryNextVal');
+    if (sTime && timeEl) sTime.textContent = timeEl.textContent;
+    if (sVal && valEl)   sVal.textContent = valEl.textContent;
+}
+function syncSummaryAlert(text, sub, level) {
+    const el = document.getElementById('summaryAlert');
+    const subEl = document.getElementById('summaryAlertSub');
+    if (el) {
+        el.textContent = text;
+        el.style.color = level === 'danger' ? '#dc2626' : level === 'warn' ? '#d97706' : '#16a34a';
+        el.style.fontSize = level ? '1rem' : '1rem';
+    }
+    if (subEl) subEl.textContent = sub || '';
+}
+
+/* ── Render Next Event ── */
+function updateNextEvent(events, now) {
+    const pad = n => String(n).padStart(2,'0');
+    const future = events.filter(e => e.time > now);
+    if (!future.length) {
+        document.getElementById('nextEventTime').textContent = '--:--';
+        document.getElementById('nextEventVal').textContent = '—';
+        syncSummaryFromNextEvent();
+        return;
+    }
+    const next = future[0];
+    document.getElementById('nextEventTime').textContent =
+        `${pad(next.time.getHours())}:${pad(next.time.getMinutes())}`;
+    document.getElementById('nextEventVal').textContent =
+        `${next.type === 'high' ? '🔺 น้ำขึ้นสูงสุด' : '🔻 น้ำลงต่ำสุด'} — ${next.height.toFixed(2)} ม.`;
+    syncSummaryFromNextEvent();
+}
+
+/* ── Render Trend ── */
+function updateTrend(series, now) {
+    const nowIdx = series.findIndex(p => p.time >= now);
+    const trendEl = document.getElementById('tideTrend');
+    const iconEl  = document.getElementById('trendIcon');
+    const textEl  = document.getElementById('trendText');
+    if (nowIdx > 0) {
+        const diff = series[nowIdx].height - series[nowIdx-1].height;
+        if (Math.abs(diff) < 0.005) {
+            trendEl.className = 'tide-trend high';
+            iconEl.className = 'fas fa-minus'; textEl.textContent = 'ระดับน้ำคงที่';
+        } else if (diff > 0) {
+            trendEl.className = 'tide-trend rising';
+            iconEl.className = 'fas fa-arrow-up'; textEl.textContent = 'น้ำกำลังขึ้น';
+        } else {
+            trendEl.className = 'tide-trend falling';
+            iconEl.className = 'fas fa-arrow-down'; textEl.textContent = 'น้ำกำลังลง';
+        }
+        updateSummaryRow(series[nowIdx].height, textEl.textContent);
+    }
+}
+
+/* ── Build Chart ── */
+function buildChart(series24, series48, series72) {
+    const pad = n => String(n).padStart(2,'0');
+    const isDark = document.body.classList.contains('dark-mode');
+
+    function buildDataset(series) {
+        return {
+            labels: series.map(p => `${pad(p.time.getHours())}:${pad(p.time.getMinutes())}`),
+            data:   series.map(p => p.height)
+        };
+    }
+
+    const d = buildDataset(series24);
+    if (tideChart) tideChart.destroy();
+
+    const ctx = document.getElementById('tideChart').getContext('2d');
+    const gradFill = ctx.createLinearGradient(0, 0, 0, 260);
+    gradFill.addColorStop(0, 'rgba(14,165,233,.35)');
+    gradFill.addColorStop(1, 'rgba(14,165,233,.02)');
+
+    const now = new Date();
+    const nowIdx = d.labels.findIndex((_, i) => series24[i].time >= now);
+
+    tideChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: d.labels,
+            datasets: [{
+                label: 'ระดับน้ำ (เมตร)',
+                data: d.data,
+                borderColor: '#0ea5e9',
+                borderWidth: 2.5,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                pointHoverBorderWidth: 2,
+                pointHoverBackgroundColor: '#0ea5e9',
+                pointHoverBorderColor: '#fff',
+                fill: true,
+                backgroundColor: gradFill,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { intersect: false, mode: 'index' },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: isDark ? '#0c2240' : '#0c4a6e',
+                    padding: 12,
+                    callbacks: {
+                        title: (items) => items[0].label + ' น.',
+                        label: (item) => ` ระดับน้ำ: ${item.raw.toFixed(2)} ม.`
+                    }
+                },
+                annotation: {
+                    annotations: {
+                        nowLine: {
+                            type: 'line',
+                            display: nowIdx >= 0,
+                            xMin: nowIdx >= 0 ? nowIdx : 0,
+                            xMax: nowIdx >= 0 ? nowIdx : 0,
+                            borderColor: 'rgba(245,158,11,.7)', borderWidth: 2,
+                            borderDash: [6,3],
+                            label: { content:'ขณะนี้', enabled:true, position:'start',
+                                backgroundColor:'rgba(245,158,11,.85)', color:'#fff',
+                                font:{size:10,weight:'bold'}, padding:{x:6,y:3} }
+                        },
+                        // Visual reference for the high-water alert threshold.
+                        // Hidden when the admin has disabled high alerts.
+                        highThresholdLine: {
+                            type: 'line',
+                            display: alertHighFeatureEnabled,
+                            yMin: alertThreshold, yMax: alertThreshold,
+                            borderColor: 'rgba(220,38,38,.6)',
+                            borderWidth: 1.5, borderDash: [4,4],
+                            label: { content: 'เกณฑ์น้ำขึ้น ' + alertThreshold.toFixed(1) + ' ม.',
+                                enabled:true, position:'end',
+                                backgroundColor:'rgba(220,38,38,.85)', color:'#fff',
+                                font:{size:9,weight:'bold'}, padding:{x:5,y:2} }
+                        },
+                        lowThresholdLine: {
+                            type: 'line',
+                            display: alertLowFeatureEnabled,
+                            yMin: alertThresholdLow, yMax: alertThresholdLow,
+                            borderColor: 'rgba(22,163,74,.6)',
+                            borderWidth: 1.5, borderDash: [4,4],
+                            label: { content: 'เกณฑ์น้ำลง ' + alertThresholdLow.toFixed(1) + ' ม.',
+                                enabled:true, position:'end',
+                                backgroundColor:'rgba(22,163,74,.85)', color:'#fff',
+                                font:{size:9,weight:'bold'}, padding:{x:5,y:2} }
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        maxTicksLimit: 12, color: isDark ? '#8b8fa3' : '#64748b',
+                        font: { size: 10, family: "'Inter','Prompt',sans-serif" },
+                        maxRotation: 0,
+                        callback: function(val, idx) {
+                            // Show every 4 hours (every 8 points at 30min step)
+                            return idx % 8 === 0 ? this.getLabelForValue(val) : '';
+                        }
+                    },
+                    grid: { color: isDark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.04)' },
+                    border: { display: false }
+                },
+                y: {
+                    ticks: {
+                        callback: v => v.toFixed(1) + ' ม.',
+                        color: isDark ? '#8b8fa3' : '#64748b',
+                        font: { size: 10, family: "'Inter','Prompt',sans-serif" }
+                    },
+                    grid: { color: isDark ? 'rgba(255,255,255,.04)' : 'rgba(14,165,233,.06)' },
+                    border: { display: false }
+                }
+            }
+        }
+    });
+
+    // Store for switching
+    tideChart._series = { '24h': series24, '48h': series48, '72h': series72 };
+}
+
+function switchChart(mode) {
+    chartMode = mode;
+    ['24h','48h','72h'].forEach(m => {
+        const tab = document.getElementById('tab'+m.replace('h',''));
+        if (!tab) return;
+        const active = m === mode;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    if (!tideChart || !tideChart._series) return;
+    const series = tideChart._series[mode];
+    const pad = n => String(n).padStart(2,'0');
+    tideChart.data.labels = series.map(p => `${pad(p.time.getHours())}:${pad(p.time.getMinutes())}`);
+    tideChart.data.datasets[0].data = series.map(p => p.height);
+    // Re-evaluate "now" marker for the new range so it stays aligned.
+    const now = new Date();
+    const nowIdx = series.findIndex((_, i) => series[i].time >= now);
+    const ann = tideChart.options.plugins.annotation?.annotations;
+    if (ann && ann.nowLine) {
+        if (nowIdx >= 0) { ann.nowLine.xMin = nowIdx; ann.nowLine.xMax = nowIdx; ann.nowLine.display = true; }
+        else             { ann.nowLine.display = false; }
+    }
+    tideChart.update();
+}
+
+/* ── 7-Day Overview ── */
+function render7Day(station, baseDate) {
+    const grid = document.getElementById('weekGrid');
+    const days = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+    const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    let html = '';
+    const today = new Date(baseDate); today.setHours(0,0,0,0);
+
+    for (let d = 0; d < 7; d++) {
+        const day = new Date(today.getTime() + d * 86400000);
+        const series = generateTideSeries(station, day, 24, 10);
+        const dayEvents = findTideEvents(series, true);
+        const highs = dayEvents.filter(e => e.type === 'high');
+        const lows  = dayEvents.filter(e => e.type === 'low');
+        const maxH = highs.length ? Math.max(...highs.map(e => e.height)) : Math.max(...series.map(p => p.height));
+        const minH = lows.length  ? Math.min(...lows.map(e => e.height))  : Math.min(...series.map(p => p.height));
+        const allMaxH = 3.0; // gauge scale
+        const barPct = Math.round((maxH / allMaxH) * 100);
+        const isToday = d === 0;
+        html += `
+        <div class="tide-day-col ${isToday ? 'today' : ''}">
+            <div class="tide-day-name">${days[day.getDay()]}</div>
+            <div class="tide-day-date">${day.getDate()} ${months[day.getMonth()]}</div>
+            <div class="tide-day-bar-wrap">
+                <div class="tide-day-bar" style="height:${barPct}%"></div>
+            </div>
+            <div class="tide-day-range">
+                <span style="color:#ef4444;font-weight:700;">${maxH.toFixed(1)}</span><br>
+                <span style="color:#10b981;font-weight:700;">${minH.toFixed(1)}</span> ม.
+            </div>
+        </div>`;
+    }
+    grid.innerHTML = html;
+}
+
+/* ── Marine Conditions (Open-Meteo proxy) ── */
+async function loadMarineData(station) {
+    const loadBox  = document.getElementById('marineLoadingBox');
+    const grid     = document.getElementById('marineGrid');
+    const errorBox = document.getElementById('marineErrorBox');
+    loadBox.style.display = 'flex';
+    grid.style.display = 'none';
+    errorBox.style.display = 'none';
+
+    try {
+        // Server resolves lat/lon from station_key, applies rate limit + cache,
+        // and rejects unknown coordinates. Pass lat/lon as fallback for older
+        // backends that haven't shipped the station whitelist yet.
+        const url = `{{ url_for('main.get_tide_marine') }}?station=${encodeURIComponent(currentStationKey)}&lat=${station.lat}&lon=${station.lon}`;
+        const resp = await fetch(url);
+        const result = await resp.json();
+        if (!result.success || !result.data) throw new Error(result.error || 'ข้อมูลไม่ครบ');
+
+        const data = result.data;
+        const now = new Date();
+        // Find current hour index
+        const times = data.hourly.time;
+        const nowStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}:00`;
+        let idx = times.findIndex(t => t >= nowStr);
+        if (idx < 0) idx = 0;
+
+        const waveH   = (data.hourly.wave_height?.[idx] ?? '—');
+        const wavePer = (data.hourly.wave_period?.[idx] ?? '—');
+        const waveDir = (data.hourly.wave_direction?.[idx] ?? null);
+        const windW   = (data.hourly.wind_wave_height?.[idx] ?? '—');
+        const swellH  = (data.hourly.swell_wave_height?.[idx] ?? '—');
+        const swellD  = (data.hourly.swell_wave_direction?.[idx] ?? null);
+
+        const items = [
+            { icon:'fas fa-water',       val: typeof waveH   === 'number' ? waveH.toFixed(1)   : waveH,   unit:'ม.',  label:'ความสูงคลื่น', sub: typeof waveH === 'number' ? waveConditionThai(waveH) : '' },
+            { icon:'fas fa-clock',       val: typeof wavePer === 'number' ? wavePer.toFixed(1)  : wavePer, unit:'วิ.', label:'คาบคลื่น' },
+            { icon:'fas fa-compass',     val: waveDir !== null ? degToCompass(waveDir) : '—', unit:'', label:'ทิศทางคลื่น', sub: waveDir !== null ? `${Math.round(waveDir)}°` : '' },
+            { icon:'fas fa-wind',        val: typeof windW   === 'number' ? windW.toFixed(1)    : windW,   unit:'ม.', label:'คลื่นลม' },
+            { icon:'fas fa-chart-area',  val: typeof swellH  === 'number' ? swellH.toFixed(1)   : swellH,  unit:'ม.', label:'คลื่นแอ่ง (Swell)' },
+            { icon:'fas fa-location-arrow', val: swellD !== null ? degToCompass(swellD) : '—', unit:'', label:'ทิศทางคลื่นแอ่ง', sub: swellD !== null ? `${Math.round(swellD)}°` : '' },
+        ];
+
+        grid.innerHTML = items.map(it => `
+        <div class="tide-marine-item">
+            <div class="tide-marine-icon"><i class="${it.icon}"></i></div>
+            <div class="tide-marine-val">${it.val}</div>
+            <div class="tide-marine-unit">${it.unit}${it.sub ? ` <small style="font-size:.65rem;color:#94a3b8;">(${it.sub})</small>` : ''}</div>
+            <div class="tide-marine-label">${it.label}</div>
+        </div>`).join('');
+
+        const cachedTag = result.cached ? ' · ใช้ข้อมูลแคช' : '';
+        document.getElementById('marineSource').textContent =
+            `ข้อมูล ณ ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} น. — Open-Meteo Marine${cachedTag}`;
+
+        loadBox.style.display = 'none';
+        grid.style.display = 'grid';
+    } catch (err) {
+        loadBox.style.display = 'none';
+        errorBox.style.display = 'flex';
+        document.getElementById('marineErrorMsg').textContent = 'ไม่สามารถโหลดข้อมูลสภาพทะเลได้: ' + err.message;
+    }
+}
+
+const WX_ICONS = {
+    clear: 'fas fa-sun',
+    partly: 'fas fa-cloud-sun',
+    cloud: 'fas fa-cloud',
+    fog: 'fas fa-smog',
+    drizzle: 'fas fa-cloud-rain',
+    rain: 'fas fa-cloud-showers-heavy',
+    shower: 'fas fa-cloud-rain',
+    thunder: 'fas fa-bolt',
+    snow: 'fas fa-snowflake'
+};
+
+function wxEsc(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function wxFmt(value, digits, suffix) {
+    if (value == null || value === '') return '—';
+    const n = Number(value);
+    if (!Number.isFinite(n)) return '—';
+    return n.toFixed(digits) + (suffix || '');
+}
+
+async function loadWeatherData(station) {
+    const metrics = document.getElementById('wxMetrics');
+    const panels = document.getElementById('wxPanels');
+    const errorBox = document.getElementById('wxError');
+    if (!metrics) return;
+    errorBox.style.display = 'none';
+    panels.style.display = 'none';
+    metrics.innerHTML = '<div class="wx-loading"><div class="tide-spinner"></div><span>กำลังดึงข้อมูลอากาศและปริมาณฝน...</span></div>';
+    try {
+        const url = `{{ url_for('main.get_tide_weather') }}?station=${encodeURIComponent(currentStationKey)}&lat=${station.lat}&lon=${station.lon}`;
+        const resp = await fetch(url);
+        const result = await resp.json();
+        if (!result.success || !result.data) throw new Error(result.error || 'ข้อมูลไม่ครบ');
+        renderWeather(result.data, !!result.cached);
+    } catch (err) {
+        metrics.innerHTML = '';
+        errorBox.style.display = 'flex';
+        document.getElementById('wxErrorMsg').textContent = 'โหลดพยากรณ์อากาศไม่สำเร็จ';
+        const rainTitle = document.getElementById('rainTitle');
+        if (rainTitle) rainTitle.textContent = 'ยังโหลดคาดการณ์ฝนไม่ได้';
+    }
+}
+
+let rainChart = null;
+let rainOutlook = null;
+let rainSpan = 7;
+let rainDay = '';
+
+function rainDayName(dateStr) {
+    if (!dateStr) return '';
+    const today = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const key = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    const dt = new Date(dateStr + 'T00:00:00');
+    if (dateStr === key) return 'วันนี้';
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const ykey = `${yesterday.getFullYear()}-${pad(yesterday.getMonth() + 1)}-${pad(yesterday.getDate())}`;
+    if (dateStr === ykey) return 'เมื่อวาน';
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    const tmr = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`;
+    const names = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+    const label = `${names[dt.getDay()]} ${dt.getDate()}`;
+    return dateStr === tmr ? 'พรุ่งนี้' : label;
+}
+
+function chooseRainSpan(outlook) {
+    const days = outlook.days || [];
+    const heavy = outlook.heaviest_day || {};
+    const today = days[0];
+    if (heavy.date && heavy.mm >= 20 && (!today || heavy.date !== today.date)) return 7;
+    const hours = outlook.hours || [];
+    const peak = outlook.peak || {};
+    const idx = hours.findIndex(item => item.date === peak.date && item.time === peak.time);
+    return idx >= 24 ? 48 : 24;
+}
+
+function switchRainSpan(span) {
+    rainSpan = span;
+    rainDay = '';
+    document.getElementById('rainTab24').classList.toggle('active', span === 24);
+    document.getElementById('rainTab48').classList.toggle('active', span === 48);
+    document.getElementById('rainTab7').classList.toggle('active', span === 7);
+    document.querySelectorAll('[data-rain-day]').forEach(function (btn) { btn.classList.remove('is-on'); });
+    const hero = document.getElementById('rainDayHero');
+    if (hero) hero.hidden = true;
+    drawRainChart();
+}
+
+function selectRainDay(date) {
+    if (!rainOutlook || !date) return;
+    rainDay = date;
+    rainSpan = 'day';
+    document.getElementById('rainTab24').classList.remove('active');
+    document.getElementById('rainTab48').classList.remove('active');
+    document.getElementById('rainTab7').classList.remove('active');
+    document.querySelectorAll('[data-rain-day]').forEach(function (btn) {
+        btn.classList.toggle('is-on', btn.getAttribute('data-rain-day') === date);
+    });
+    const day = (rainOutlook.calendar || []).find(function (item) { return item.date === date; });
+    const hero = document.getElementById('rainDayHero');
+    if (hero && day) {
+        const mm = Number(day.mm) || 0;
+        const tone = mm >= 50 ? 'is-severe' : (mm >= 20 ? 'is-heavy' : '');
+        const kind = day.past ? 'ปริมาณย้อนหลัง' : 'ปริมาณคาดการณ์';
+        hero.hidden = false;
+        hero.className = 'rain-day-hero ' + tone;
+        hero.innerHTML = '<div><small>' + wxEsc(kind) + '</small><b>' + wxFmt(mm, 1, '') + '</b><span class="unit">มม.</span></div><em>' +
+            wxEsc(rainDayName(date)) + ' · โอกาสสูงสุด ' + wxFmt(day.pop, 0, '%') + '</em>';
+    }
+    drawRainChart();
+}
+
+function drawRainChart() {
+    const canvas = document.getElementById('rainChart');
+    if (!canvas || !rainOutlook || typeof Chart === 'undefined') return;
+    const daily = rainSpan === 7;
+    let rows;
+    if (rainSpan === 'day') {
+        const picked = (rainOutlook.calendar || []).find(function (item) { return item.date === rainDay; });
+        rows = (picked && picked.hours) || [];
+    } else {
+        rows = daily ? (rainOutlook.days || []) : (rainOutlook.hours || []).slice(0, rainSpan);
+    }
+    const strip = document.getElementById('rainHourStrip');
+    if (strip) {
+        if (rainSpan === 'day' && rows.length) {
+            strip.hidden = false;
+            strip.innerHTML = rows.map(function (item) {
+                const mm = Number(item.mm) || 0;
+                const hot = mm >= 8 ? ' hot' : (mm >= 2.5 ? ' mid' : '');
+                return '<div class="rain-hour' + hot + '"><b>' + wxFmt(mm, 1, '') + '</b><span>' + wxEsc(item.time) + '</span></div>';
+            }).join('');
+        } else {
+            strip.hidden = true;
+            strip.innerHTML = '';
+        }
+    }
+    if (!rows.length) return;
+    const isDark = document.body.classList.contains('dark-mode');
+    const ink = isDark ? '#e2e8f0' : '#0f2744';
+    const muted = isDark ? '#94a3b8' : '#64748b';
+    const grid = isDark ? 'rgba(148,163,184,.16)' : 'rgba(15,39,68,.08)';
+    const labels = daily
+        ? rows.map(item => rainDayName(item.date))
+        : rows.map((item, i) => {
+            const day = rainDayName(item.date);
+            const prev = i > 0 ? rows[i - 1].date : item.date;
+            return (i === 0 || item.date !== prev) && day !== 'วันนี้' ? `${day} ${item.time}` : item.time;
+        });
+    if (rainChart) rainChart.destroy();
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    rainChart = new Chart(canvas.getContext('2d'), {
+        data: {
+            labels,
+            datasets: [
+                {
+                    type: 'bar',
+                    label: 'ปริมาณ มม.',
+                data: rows.map(item => item.mm),
+                yAxisID: 'mm',
+                borderRadius: 6,
+                maxBarThickness: rainSpan === 'day' ? 14 : (daily ? 42 : 18),
+                backgroundColor: rows.map(item => {
+                        const mm = item.mm;
+                        if (daily) {
+                            if (mm >= 90) return 'rgba(220, 38, 38, .9)';
+                            if (mm >= 50) return 'rgba(234, 88, 12, .9)';
+                            if (mm >= 20) return 'rgba(2, 132, 199, .9)';
+                            return 'rgba(56, 189, 248, .8)';
+                        }
+                        if (mm >= 20) return 'rgba(220, 38, 38, .88)';
+                        if (mm >= 8) return 'rgba(234, 88, 12, .88)';
+                        if (mm >= 2.5) return 'rgba(2, 132, 199, .9)';
+                        return 'rgba(56, 189, 248, .75)';
+                    })
+                },
+                {
+                    type: 'line',
+                    label: 'โอกาส %',
+                    data: rows.map(item => item.pop),
+                    yAxisID: 'pop',
+                    borderColor: '#7c3aed',
+                    backgroundColor: 'rgba(124, 58, 237, .12)',
+                    pointRadius: daily ? 4 : (rainSpan === 'day' ? 2 : (rainSpan > 24 ? 0 : 2)),
+                    borderWidth: 2,
+                    tension: 0.35,
+                    fill: false
+                }
+            ]
+        },
+        plugins: [{
+            id: 'rainMmLabels',
+            afterDatasetsDraw(chart) {
+                if (rainSpan === 24 || rainSpan === 48) return;
+                const meta = chart.getDatasetMeta(0);
+                const ctx = chart.ctx;
+                ctx.save();
+                ctx.fillStyle = ink;
+                ctx.font = '700 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                meta.data.forEach(function (bar, i) {
+                    const value = Number(chart.data.datasets[0].data[i]) || 0;
+                    if (value < (rainSpan === 'day' ? 1 : 0.5)) return;
+                    ctx.fillText(value >= 10 ? String(Math.round(value)) : value.toFixed(1), bar.x, bar.y - 2);
+                });
+                ctx.restore();
+            }
+        }],
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { top: 18 } },
+            animation: reduce ? false : { duration: 700, easing: 'easeOutQuart' },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label(ctx) {
+                            if (ctx.dataset.yAxisID === 'pop') return `โอกาสฝน ${ctx.parsed.y}%`;
+                            return `ปริมาณ ${Number(ctx.parsed.y).toFixed(1)} มม.`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { color: muted, maxRotation: 0, autoSkip: true, maxTicksLimit: rainSpan > 24 ? 8 : 8, font: { size: 10 } },
+                    grid: { display: false }
+                },
+                mm: {
+                    position: 'left',
+                    beginAtZero: true,
+                    suggestedMax: 5,
+                    title: { display: true, text: 'มม.', color: muted, font: { size: 11 } },
+                    ticks: { color: ink, font: { size: 10 } },
+                    grid: { color: grid }
+                },
+                pop: {
+                    position: 'right',
+                    min: 0,
+                    max: 100,
+                    title: { display: true, text: '%', color: muted, font: { size: 11 } },
+                    ticks: { color: '#7c3aed', font: { size: 10 } },
+                    grid: { drawOnChartArea: false }
+                }
+            }
+        }
+    });
+}
+
+function renderRainOutlook(data) {
+    const section = document.getElementById('sec-rain');
+    const outlook = data && data.rain_outlook;
+    if (!section || !outlook) return;
+    rainOutlook = outlook;
+    section.dataset.level = outlook.level || 'calm';
+    document.getElementById('rainTitle').textContent = outlook.title || 'คาดการณ์น้ำฝน';
+    document.getElementById('rainAdvice').textContent = outlook.advice || '';
+    const badge = { calm: 'ฝนเบา', watch: 'เฝ้าระวัง', heavy: 'ฝนหนัก', severe: 'ฝนหนักมาก' };
+    document.getElementById('rainBadge').textContent = badge[outlook.level] || 'ฝน';
+    const rain = data.rain || {};
+    const peak = outlook.peak || {};
+    const heavy = outlook.heaviest_day || {};
+    const hist = outlook.history_peak || {};
+    const stats = [
+        ['สะสมวันนี้', wxFmt(rain.today_mm, 1, ' มม.'), 'ที่ตกไปแล้ว'],
+        ['24 ชม. ข้างหน้า', wxFmt(outlook.sum_24h, 1, ' มม.'), 'ปริมาณคาดการณ์'],
+        ['ย้อนหลัง 7 วัน', wxFmt(outlook.history_sum, 1, ' มม.'), 'รวมที่แบบจำลองบันทึก'],
+        ['วันย้อนหลังมากสุด', hist.date ? `${rainDayName(hist.date)} · ${wxFmt(hist.mm, 1, ' มม.')}` : '—', 'ใน 7 วันที่ผ่านมา'],
+        ['ชั่วโมงพีค', peak.time ? `${rainDayName(peak.date)} ${peak.time} · ${wxFmt(peak.mm, 1, ' มม.')}` : '—', peak.time ? `โอกาส ${wxFmt(peak.pop, 0, '%')}` : 'ยังไม่ชัด'],
+        ['วันฝนมากสุด', heavy.date ? `${rainDayName(heavy.date)} · ${wxFmt(heavy.mm, 1, ' มม.')}` : '—', heavy.date ? `โอกาส ${wxFmt(heavy.pop, 0, '%')}` : 'ใน 7 วันข้างหน้า']
+    ];
+    document.getElementById('rainStats').innerHTML = stats.map(item => `
+        <div class="rain-stat">
+            <small>${wxEsc(item[0])}</small>
+            <b>${wxEsc(item[1])}</b>
+            <span>${wxEsc(item[2])}</span>
+        </div>`).join('');
+
+    const windows = outlook.windows || [];
+    document.getElementById('rainWindows').innerHTML = windows.length
+        ? windows.map(item => {
+            const when = item.date === item.end_date
+                ? `${rainDayName(item.date)} ${item.start}–${item.end}`
+                : `${rainDayName(item.date)} ${item.start} – ${rainDayName(item.end_date)} ${item.end}`;
+            return `<div class="rain-window">
+                <i class="fas fa-umbrella"></i>
+                <div>
+                    <b>${wxEsc(when)}</b>
+                    <span>รวม ${wxFmt(item.mm, 1, ' มม.')} · โอกาสสูงสุด ${wxFmt(item.pop, 0, '%')} · ${item.hours} ชม.</span>
+                </div>
+            </div>`;
+        }).join('')
+        : '<div class="rain-window quiet"><i class="fas fa-check"></i><div><b>ไม่พบช่วงฝนต่อเนื่อง</b><span>ใน 36 ชั่วโมงข้างหน้า ปริมาณยังกระจายบาง</span></div></div>';
+
+    const days = outlook.calendar && outlook.calendar.length ? outlook.calendar : (outlook.days || []);
+    const pastDays = days.filter(function (item) { return item.past; });
+    const aheadDays = days.filter(function (item) { return !item.past; });
+    function rainDayBtn(item) {
+        const mm = Number(item.mm) || 0;
+        const hot = mm >= 20 ? ' hot' : '';
+        const past = item.past ? ' is-past' : '';
+        return `<button type="button" class="rain-day${hot}${past}" data-rain-day="${wxEsc(item.date)}">
+            <b>${wxFmt(mm, 1, '')}</b>
+            <span>มม.</span>
+            <em>${wxEsc(rainDayName(item.date))}</em>
+        </button>`;
+    }
+    document.getElementById('rainDays').innerHTML = `
+        <div class="rain-day-group">
+            <p>ย้อนหลัง</p>
+            <div class="rain-day-row">${pastDays.map(rainDayBtn).join('') || '<span class="rain-day-empty">ไม่มีข้อมูลย้อนหลัง</span>'}</div>
+        </div>
+        <div class="rain-day-group">
+            <p>วันนี้และข้างหน้า</p>
+            <div class="rain-day-row">${aheadDays.map(rainDayBtn).join('')}</div>
+        </div>`;
+    document.getElementById('rainNote').textContent =
+        'ตัวเลขคือปริมาณน้ำฝนรวมเป็นมิลลิเมตรจากแบบจำลอง Open-Meteo ที่ ' + (data.place_short || data.place || 'พื้นที่สถานี') +
+        ' กดวันที่เพื่อดูรายชั่วโมง ทั้งย้อนหลัง 7 วันและวันข้างหน้า ไม่ใช่ประกาศเตือนภัยทางการ';
+    switchRainSpan(chooseRainSpan(outlook));
+}
+
+(function bindRainDays() {
+    const box = document.getElementById('rainDays');
+    if (!box || box.dataset.bound) return;
+    box.dataset.bound = '1';
+    box.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-rain-day]');
+        if (!btn) return;
+        selectRainDay(btn.getAttribute('data-rain-day'));
+    });
+})();
+
+function renderWeather(data, cached) {
+    const cur = data.current || {};
+    const rain = data.rain || {};
+    const sky = document.getElementById('wxSky');
+    sky.dataset.kind = cur.kind || 'cloud';
+    sky.dataset.night = cur.is_day ? '0' : '1';
+    const place = data.place || '';
+    document.getElementById('wxPlace').textContent = data.place_short || place;
+    document.getElementById('wxPlaceSub').textContent = place;
+    document.getElementById('wxNowLabel').textContent = (cur.label || '—') + (cached ? ' · แคช' : '');
+    document.getElementById('wxIcon').innerHTML = `<i class="${WX_ICONS[cur.kind] || WX_ICONS.cloud}"></i>`;
+    document.getElementById('wxTemp').innerHTML = `${wxFmt(cur.temp, 1, '')}<span>°</span>`;
+    document.getElementById('wxCondition').textContent = cur.label || '—';
+    const deg = Number(cur.wind_deg);
+    document.getElementById('wxCompass').style.setProperty('--deg', (Number.isFinite(deg) ? deg : 0) + 'deg');
+    document.getElementById('wxWindText').textContent = wxFmt(cur.wind, 0, '');
+
+    const metrics = [
+        ['fas fa-temperature-half', wxFmt(cur.feels, 1, '°'), 'รู้สึกเหมือน'],
+        ['fas fa-droplet', wxFmt(cur.humidity, 0, '%'), 'ความชื้น'],
+        ['fas fa-gauge-high', wxFmt(cur.pressure, 0, ' hPa'), 'ความกดอากาศ'],
+        ['fas fa-wind', wxFmt(cur.wind, 1, ' กม./ชม.'), 'ลม ' + (cur.wind_dir || '')],
+        ['fas fa-burst', wxFmt(cur.gust, 1, ' กม./ชม.'), 'ลมกระโชก'],
+        ['fas fa-sun', wxFmt(cur.uv, 1, ''), 'UV ' + (cur.uv_level || '')],
+        ['fas fa-cloud-rain', wxFmt(rain.today_mm, 1, ' มม.'), 'ฝนสะสมวันนี้'],
+        ['fas fa-cloud-showers-heavy', wxFmt(rain.today_forecast_mm, 1, ' มม.'), 'ฝนคาดทั้งวัน ' + wxFmt(rain.today_probability, 0, '%')],
+        ['fas fa-tint', wxFmt(rain.last_hour_mm, 1, ' มม.'), 'ฝนชั่วโมงนี้'],
+        ['fas fa-smog', wxFmt(cur.dewpoint, 1, '°'), 'จุดน้ำค้าง'],
+        ['fas fa-cloud', wxFmt(cur.cloud, 0, '%'), 'เมฆปกคลุม'],
+        ['fas fa-location-dot', `${data.lat}, ${data.lon}`, 'พิกัดแบบจำลอง']
+    ];
+    document.getElementById('wxMetrics').innerHTML = metrics.map((item, i) => `
+        <div class="wx-metric" style="animation-delay:${i * 40}ms">
+            <i class="${item[0]}"></i>
+            <b>${wxEsc(item[1])}</b>
+            <small>${wxEsc(item[2])}</small>
+        </div>`).join('');
+
+    const bars = data.rain_bars || [];
+    const maxRain = Math.max(1, ...bars.map(b => Number(b.mm) || 0));
+    document.getElementById('wxRain').innerHTML = bars.map(b => {
+        const h = Math.max(4, Math.round(((Number(b.mm) || 0) / maxRain) * 72));
+        return `<div class="wx-rain-col" title="${wxEsc(b.mm)} มม.">
+            <div class="wx-rain-bar" style="height:${h}px"></div>
+            <span>${wxEsc(b.time)}</span>
+        </div>`;
+    }).join('') || '<span>ไม่มีข้อมูลฝน</span>';
+
+    document.getElementById('wxHours').innerHTML = (data.hourly || []).map(h => `
+        <div class="wx-hour">
+            <span>${wxEsc(h.time)}</span>
+            <i class="${WX_ICONS[h.kind] || WX_ICONS.cloud}"></i>
+            <b>${wxFmt(h.temp, 0, '°')}</b>
+            <span>${wxFmt(h.rain, 1, ' มม.')}</span>
+        </div>`).join('');
+
+    const dayNames = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+    document.getElementById('wxDays').innerHTML = (data.daily || []).map((d, i) => {
+        const dt = new Date(d.date + 'T00:00:00');
+        const name = i === 0 ? 'วันนี้' : dayNames[dt.getDay()];
+        return `<div class="wx-day">
+            <span>${name} ${dt.getDate()}</span>
+            <i class="${WX_ICONS[d.kind] || WX_ICONS.cloud}"></i>
+            <b>${wxFmt(d.tmax, 0, '°')} / ${wxFmt(d.tmin, 0, '°')}</b>
+            <span>${wxEsc(d.label || '')}</span>
+            <span>ฝน ${wxFmt(d.rain, 1, ' มม.')} · ${wxFmt(d.pop, 0, '%')}</span>
+        </div>`;
+    }).join('');
+
+    document.getElementById('wxNote').textContent =
+        'พยากรณ์แบบจำลอง Open-Meteo (ฟรี ไม่ใช้คีย์) ที่ ' + place +
+        ' — ใช้เทียบแนวโน้มฝน ลม และอุณหภูมิ ไม่ใช่ค่าจากเครื่องวัดติดตั้งในพื้นที่';
+    document.getElementById('wxPanels').style.display = 'grid';
+    document.getElementById('wxError').style.display = 'none';
+    renderRainOutlook(data);
+}
+
+/* Retry only the marine card without re-running the full loadAll pipeline */
+async function retryMarine() {
+    const icon = document.getElementById('marineRetryIcon');
+    if (icon) icon.classList.add('fa-spin');
+    try {
+        await loadMarineData(currentStation);
+    } finally {
+        if (icon) icon.classList.remove('fa-spin');
+    }
+}
+
+/* ── Master Load ── */
+function loadAll() {
+    const station = currentStation;
+    const now = new Date();
+
+    // Generate tide series
+    const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0);
+    const series24 = generateTideSeries(station, now, 24, 10);
+    const series48 = generateTideSeries(station, now, 48, 10);
+    const series72 = generateTideSeries(station, now, 72, 10);
+    tideSeriesAll = generateTideSeries(station, startOfDay, 48, 10);
+
+    // Current height
+    const currentH = calcTideAt(station, now);
+    const allH  = tideSeriesAll.map(p => p.height);
+    const maxH  = Math.max(...allH);
+    const minH  = Math.min(...allH);
+
+    updateGauge(currentH, minH, maxH);
+    updateTrend(tideSeriesAll, now);
+    updateSummaryRow(currentH, document.getElementById('trendText')?.textContent || '—');
+
+    // Events
+    const events = findTideEvents(tideSeriesAll, true);
+    renderTideEvents(events, now);
+    updateNextEvent(events, now);
+
+    // Chart
+    buildChart(series24, series48, series72);
+    switchChart(chartMode);
+
+    // 7-day
+    render7Day(station, now);
+
+    // Marine + weather (async, independent of tide math)
+    loadMarineData(station);
+    loadWeatherData(station);
+
+    // Moon + Alert
+    updateMoonDisplay(now);
+    alertDismissed = false;
+    checkAlertBanner();
+    updateThresholdUI();
+    renderUpcomingAlerts();
+    renderMonthlyTable();
+
+    // Updated at
+    const pad = n => String(n).padStart(2,'0');
+    const updatedText = `อัปเดตล่าสุด: ${pad(now.getHours())}:${pad(now.getMinutes())} น.`;
+    document.getElementById('updatedAt').textContent = updatedText;
+    const topAt = document.getElementById('updatedAtTop');
+    if (topAt) topAt.textContent = updatedText;
+}
+
+/* ══════════════════════════════════════════════════
+   Moon Phase & Tidal Coefficient
+   ══════════════════════════════════════════════════ */
+function getMoonAge(date) {
+    const knownNewMoon = new Date('2000-01-06T18:14:00Z').getTime();
+    const lunarCycle = 29.530588853 * 86400000;
+    const diff = date.getTime() - knownNewMoon;
+    return ((diff % lunarCycle) + lunarCycle) % lunarCycle / 86400000;
+}
+function getMoonEmoji(age) {
+    if (age < 1.85 || age > 27.68) return '🌑';
+    if (age < 5.55)  return '🌒';
+    if (age < 9.22)  return '🌓';
+    if (age < 12.91) return '🌔';
+    if (age < 16.61) return '🌕';
+    if (age < 20.30) return '🌖';
+    if (age < 23.99) return '🌗';
+    return '🌘';
+}
+function getMoonName(age) {
+    if (age < 1.85 || age > 27.68) return 'เดือนดับ';
+    if (age < 5.55)  return 'เดือนเสี้ยว (ข้างขึ้น)';
+    if (age < 9.22)  return 'ข้างขึ้น ครึ่งดวง';
+    if (age < 12.91) return 'เดือนโต ข้างขึ้น';
+    if (age < 16.61) return 'เดือนเต็มดวง';
+    if (age < 20.30) return 'เดือนโต ข้างแรม';
+    if (age < 23.99) return 'ข้างแรม ครึ่งดวง';
+    return 'เดือนเสี้ยว (ข้างแรม)';
+}
+function getTidalCoeff(moonAge) {
+    const angle = (moonAge / 29.530588853) * 4 * Math.PI;
+    return Math.round(70 + 45 * Math.cos(angle));
+}
+function updateMoonDisplay(date) {
+    const age   = getMoonAge(date);
+    const emoji = getMoonEmoji(age);
+    const name  = getMoonName(age);
+    const coeff = getTidalCoeff(age);
+    const coeffColor = coeff > 90 ? '#ef4444' : coeff < 55 ? '#6366f1' : '#0369a1';
+    const coeffLabel = coeff > 90 ? 'น้ำเกิด' : coeff < 55 ? 'น้ำตาย' : 'ปกติ';
+    const el = document.getElementById('moonRow');
+    if (!el) return;
+    el.innerHTML = `
+        <span class="tide-moon-emoji">${emoji}</span>
+        <span class="tide-moon-label">${name}</span>
+        <span class="tide-coeff-pill" style="background:${coeff>90?'rgba(239,68,68,.1)':coeff<55?'rgba(99,102,241,.1)':'rgba(14,165,233,.1)'}; color:${coeffColor};">ดัชนีน้ำ ${coeff} · ${coeffLabel}</span>
+    `;
+}
+
+/* ══════════════════════════════════════════════════
+   Alert System
+   ══════════════════════════════════════════════════ */
+let alertThreshold    = parseFloat(localStorage.getItem('tideAlertThreshold')    || '3.0');
+let alertThresholdLow = parseFloat(localStorage.getItem('tideAlertThresholdLow') || '0.5');
+let alertDismissed = false;
+let alertTab = 'high'; // 'high' | 'low'
+
+function updateThresholdUI() {
+    const s   = document.getElementById('alertSlider');    if (s)   { s.value   = alertThreshold;    }
+    const v   = document.getElementById('thresholdVal');   if (v)   { v.textContent = alertThreshold.toFixed(1) + ' ม.';    }
+    const sl  = document.getElementById('alertSliderLow'); if (sl)  { sl.value  = alertThresholdLow; }
+    const vl  = document.getElementById('thresholdValLow');if (vl)  { vl.textContent = alertThresholdLow.toFixed(1) + ' ม.'; }
+}
+function updateChartThresholdLines() {
+    if (!tideChart) return;
+    const ann = tideChart.options?.plugins?.annotation?.annotations;
+    if (!ann) return;
+    if (ann.highThresholdLine) {
+        ann.highThresholdLine.yMin = ann.highThresholdLine.yMax = alertThreshold;
+        ann.highThresholdLine.display = alertHighFeatureEnabled;
+        if (ann.highThresholdLine.label) {
+            ann.highThresholdLine.label.content = 'เกณฑ์น้ำขึ้น ' + alertThreshold.toFixed(1) + ' ม.';
+        }
+    }
+    if (ann.lowThresholdLine) {
+        ann.lowThresholdLine.yMin = ann.lowThresholdLine.yMax = alertThresholdLow;
+        ann.lowThresholdLine.display = alertLowFeatureEnabled;
+        if (ann.lowThresholdLine.label) {
+            ann.lowThresholdLine.label.content = 'เกณฑ์น้ำลง ' + alertThresholdLow.toFixed(1) + ' ม.';
+        }
+    }
+    tideChart.update('none');
+}
+function onThresholdChange(val) {
+    alertThreshold = parseFloat(val);
+    localStorage.setItem('tideAlertThreshold', alertThreshold);
+    document.getElementById('thresholdVal').textContent = alertThreshold.toFixed(1) + ' ม.';
+    updateChartThresholdLines();
+    renderUpcomingAlerts(); alertDismissed = false; checkAlertBanner();
+}
+function onLowThresholdChange(val) {
+    alertThresholdLow = parseFloat(val);
+    localStorage.setItem('tideAlertThresholdLow', alertThresholdLow);
+    document.getElementById('thresholdValLow').textContent = alertThresholdLow.toFixed(1) + ' ม.';
+    updateChartThresholdLines();
+    renderUpcomingAlerts(); alertDismissed = false; checkAlertBanner();
+}
+function switchAlertTab(tab) {
+    alertTab = tab;
+    const tH = document.getElementById('tabHigh'), tL = document.getElementById('tabLow');
+    const title = document.getElementById('alertListTitle');
+    if (tab === 'high') {
+        tH.className = 'tide-alert-tab active-high'; tL.className = 'tide-alert-tab';
+        tH.setAttribute('aria-selected','true'); tL.setAttribute('aria-selected','false');
+        title.innerHTML = '<i class="fas fa-list-ul" aria-hidden="true"></i> รายการแจ้งเตือนน้ำขึ้นสูง 30 วัน';
+    } else {
+        tL.className = 'tide-alert-tab active-low'; tH.className = 'tide-alert-tab';
+        tL.setAttribute('aria-selected','true'); tH.setAttribute('aria-selected','false');
+        title.innerHTML = '<i class="fas fa-list-ul" aria-hidden="true"></i> รายการแจ้งเตือนน้ำลงต่ำ 30 วัน';
+    }
+    renderUpcomingAlerts();
+}
+function checkHighLevel(h) { return getHighLevel(h, alertThreshold); }
+function checkLowLevel(h)  { return getLowLevel(h, alertThresholdLow); }
+function updateAlertStatusChip(alert) {
+    const chip = document.getElementById('alertStatusChip');
+    const text = document.getElementById('alertStatusText');
+    if (!chip || !text) return;
+    if (!alert || !alert.withinBannerWindow) {
+        chip.className = 'tide-alert-status ok';
+        text.textContent = 'สถานะปกติ — ไม่มีแจ้งเตือนใน 24 ชม.';
+        syncSummaryAlert('ปกติ', 'ไม่มีแจ้งเตือนใน 24 ชม.', 'ok');
+        return;
+    }
+    const hrs = alert.hoursUntil;
+    const inText = hrs < 1 ? 'อีก ' + Math.round(hrs * 60) + ' นาที' : 'อีก ' + hrs.toFixed(1) + ' ชม.';
+    if (alert.kind === 'high') {
+        chip.className = 'tide-alert-status ' + (alert.level === 'danger' ? 'danger' : 'warn');
+        text.textContent = 'แจ้งเตือนน้ำขึ้นสูงสุด ' + inText + ' — ' + alert.height.toFixed(2) + ' ม.';
+        syncSummaryAlert('น้ำขึ้นสูง', inText + ' · ' + alert.height.toFixed(2) + ' ม.', alert.level === 'danger' ? 'danger' : 'warn');
+    } else {
+        chip.className = 'tide-alert-status warn';
+        text.textContent = 'แจ้งเตือนน้ำลงต่ำสุด ' + inText + ' — ' + alert.height.toFixed(2) + ' ม.';
+        syncSummaryAlert('น้ำลงต่ำ', inText + ' · ' + alert.height.toFixed(2) + ' ม.', 'warn');
+    }
+}
+function checkAlertBanner() {
+    const banner = document.getElementById('alertBanner');
+    if (!banner || alertDismissed) return;
+    const now = new Date();
+    // If both alert types are disabled by admin, skip work entirely and clear UI.
+    if (!alertHighFeatureEnabled && !alertLowFeatureEnabled) {
+        updateAlertStatusChip(null);
+        banner.style.display = 'none';
+        return;
+    }
+    const alert = findNextAlert(currentStation, {
+        now: now,
+        hoursAhead: 48,
+        bannerHours: 24,
+        highThreshold: alertThreshold,
+        lowThreshold: alertThresholdLow,
+        alertHigh: alertHighFeatureEnabled,
+        alertLow:  alertLowFeatureEnabled
+    });
+    updateAlertStatusChip(alert);
+    if (!alert || !alert.withinBannerWindow) {
+        banner.style.display = 'none';
+        return;
+    }
+    const lv = alert.level;
+    const timeStr = formatTime(alert.time);
+    const stationLabel = currentStation.shortName || currentStation.name;
+    if (alert.kind === 'high') {
+        const icons  = { watch:'⚠️', warning:'🔶', danger:'🚨' };
+        const titles = { watch:'เฝ้าระวัง — น้ำขึ้นสูงสุด', warning:'คำเตือน — น้ำขึ้นสูงสุด', danger:'อันตราย — น้ำท่วม' };
+        banner.className = `tide-alert-banner ${lv}`;
+        banner.innerHTML = `<span class="tide-alert-icon">${icons[lv]}</span><div class="tide-alert-body"><div class="tide-alert-title">${titles[lv]} — ${stationLabel}</div><div class="tide-alert-sub">น้ำขึ้นสูงสุดคาดการณ์ ${timeStr} ระดับ ${alert.height.toFixed(2)} ม. (เกณฑ์ ${alertThreshold.toFixed(1)} ม.) · ${currentStation.location || ''}</div></div><button class="tide-alert-dismiss" onclick="dismissAlert()" title="ปิด">&#x2715;</button>`;
+    } else {
+        const lvMap = { 'low-watch':{ icon:'🟢', t:'เฝ้าระวัง — น้ำลงต่ำสุด' }, 'low-warning':{ icon:'🟡', t:'คำเตือน — น้ำลงต่ำมาก' }, 'low-danger':{ icon:'🟠', t:'อันตราย — น้ำลงต่ำมาก' } };
+        const m = lvMap[lv];
+        banner.className = `tide-alert-banner ${lv}`;
+        banner.innerHTML = `<span class="tide-alert-icon">${m.icon}</span><div class="tide-alert-body"><div class="tide-alert-title">${m.t} — ${stationLabel}</div><div class="tide-alert-sub">น้ำลงต่ำสุดคาดการณ์ ${timeStr} ระดับ ${alert.height.toFixed(2)} ม. (เกณฑ์ ${alertThresholdLow.toFixed(1)} ม.) · ${currentStation.location || ''}</div></div><button class="tide-alert-dismiss" onclick="dismissAlert()" title="ปิด">&#x2715;</button>`;
+    }
+    banner.style.display = 'flex';
+}
+function dismissAlert() {
+    alertDismissed = true;
+    document.getElementById('alertBanner').style.display = 'none';
+    setTimeout(() => { alertDismissed = false; }, 3600000);
+}
+function renderUpcomingAlerts() {
+    const list = document.getElementById('alertList');
+    if (!list) return;
+    const now    = new Date();
+    const series = generateTideSeries(currentStation, now, 30 * 24, 10);
+    const events = findTideEvents(series, true).filter(e => e.time > now);
+    const pad = n => String(n).padStart(2,'0');
+    const thDays   = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+    const thMonths = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    const makeItem = (ev, lv, lvName, isLow) => {
+        const dateStr = `${thDays[ev.time.getDay()]} ${ev.time.getDate()} ${thMonths[ev.time.getMonth()]} ${ev.time.getFullYear()+543}`;
+        const icon = isLow ? '▼' : '▲';
+        return `<div class="tide-alert-item level-${lv}"><div class="tide-alert-item-dot"></div><div class="tide-alert-item-body"><span class="tide-alert-item-time">${icon} ${pad(ev.time.getHours())}:${pad(ev.time.getMinutes())} น.</span> <span class="tide-alert-item-date">— ${dateStr}</span><br><span class="tide-alert-item-ht">ระดับน้ำ ${ev.height.toFixed(2)} เมตร</span></div><span class="tide-alert-lv-badge">${lvName}</span></div>`;
+    };
+    if (alertTab === 'high') {
+        if (!alertHighFeatureEnabled) {
+            list.innerHTML = `<div style="text-align:center;padding:24px;color:#94a3b8;font-size:.82rem;"><i class="fas fa-bell-slash" aria-hidden="true" style="color:#94a3b8;font-size:1.8rem;display:block;margin-bottom:8px;"></i>ผู้ดูแลปิดการแจ้งเตือนน้ำขึ้นสูงไว้</div>`;
+            return;
+        }
+        const alerted = events.filter(e => e.type === 'high' && checkHighLevel(e.height));
+        if (!alerted.length) { list.innerHTML = `<div style="text-align:center;padding:24px;color:#94a3b8;font-size:.82rem;"><i class="fas fa-check-circle" aria-hidden="true" style="color:#10b981;font-size:1.8rem;display:block;margin-bottom:8px;"></i>ไม่พบน้ำขึ้นเกิน ${alertThreshold.toFixed(1)} เมตร ใน 30 วันข้างหน้า</div>`; return; }
+        const lvNames = { watch:'เฝ้าระวัง', warning:'เตือนภัย', danger:'อันตราย' };
+        list.innerHTML = alerted.slice(0,25).map(ev => makeItem(ev, checkHighLevel(ev.height), lvNames[checkHighLevel(ev.height)], false)).join('');
+    } else {
+        if (!alertLowFeatureEnabled) {
+            list.innerHTML = `<div style="text-align:center;padding:24px;color:#94a3b8;font-size:.82rem;"><i class="fas fa-bell-slash" aria-hidden="true" style="color:#94a3b8;font-size:1.8rem;display:block;margin-bottom:8px;"></i>ผู้ดูแลปิดการแจ้งเตือนน้ำลงต่ำไว้</div>`;
+            return;
+        }
+        const alerted = events.filter(e => e.type === 'low' && checkLowLevel(e.height));
+        if (!alerted.length) { list.innerHTML = `<div style="text-align:center;padding:24px;color:#94a3b8;font-size:.82rem;"><i class="fas fa-check-circle" aria-hidden="true" style="color:#16a34a;font-size:1.8rem;display:block;margin-bottom:8px;"></i>ไม่พบน้ำลงต่ำกว่า ${alertThresholdLow.toFixed(1)} เมตร ใน 30 วันข้างหน้า</div>`; return; }
+        const lvNames = { 'low-watch':'เฝ้าระวัง', 'low-warning':'เตือนภัย', 'low-danger':'อันตราย' };
+        list.innerHTML = alerted.slice(0,25).map(ev => makeItem(ev, checkLowLevel(ev.height), lvNames[checkLowLevel(ev.height)], true)).join('');
+    }
+}
+
+/* ══════════════════════════════════════════════════
+   Monthly Tide Table
+   ══════════════════════════════════════════════════ */
+let monthOffset = 0;
+
+function renderMonthlyTable() {
+    const now  = new Date();
+    const base = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+    const year = base.getFullYear(), month = base.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const pad = n => String(n).padStart(2,'0');
+    const thMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
+                      'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+    const thDays   = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+    const thMonShort = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    document.getElementById('monthTitle').textContent = `${thMonths[month]} ${year + 543}`;
+
+    // Memoize past/future months that contain no "today" row — recomputing
+    // 30 days × 144 samples × 8 harmonics is wasteful when the user is just
+    // flipping back and forth. We don't cache the current month because the
+    // "today-row" highlight would go stale at midnight.
+    const isCurrentMonth = (year === now.getFullYear() && month === now.getMonth());
+    const cacheKey = `${year}-${month}-${currentStationKey}`;
+    if (!isCurrentMonth && monthlyTableCache.has(cacheKey)) {
+        document.getElementById('monthlyTableBody').innerHTML = monthlyTableCache.get(cacheKey);
+        return;
+    }
+
+    let rows = '';
+    for (let d = 1; d <= daysInMonth; d++) {
+        const day    = new Date(year, month, d);
+        const isToday = (year === now.getFullYear() && month === now.getMonth() && d === now.getDate());
+        const series = generateTideSeries(currentStation, day, 24, 10);
+        const events = findTideEvents(series, true);
+        const highs  = events.filter(e => e.type === 'high');
+        const lows   = events.filter(e => e.type === 'low');
+        const maxH   = highs.length ? Math.max(...highs.map(e => e.height)) : null;
+        const minH   = lows.length  ? Math.min(...lows.map(e => e.height))  : null;
+        const range  = (maxH !== null && minH !== null) ? maxH - minH : null;
+        const moonAge   = getMoonAge(day);
+        const moonEmoji = getMoonEmoji(moonAge);
+        const coeff     = getTidalCoeff(moonAge);
+        const rowCls    = coeff > 90 ? 'spring-tide' : coeff < 55 ? 'neap-tide' : '';
+        const coeffCls  = coeff > 90 ? 'coeff-spring' : coeff < 55 ? 'coeff-neap' : 'coeff-avg';
+        const highStr = highs.map(e =>
+            `<span class="td-high">${pad(e.time.getHours())}:${pad(e.time.getMinutes())} น.<small style="font-weight:500;display:block;color:#b91c1c;">▲ ${e.height.toFixed(2)} เมตร</small></span>`
+        ).join('<br>') || '<span style="color:#94a3b8;">—</span>';
+        const lowStr = lows.map(e =>
+            `<span class="td-low">${pad(e.time.getHours())}:${pad(e.time.getMinutes())} น.<small style="font-weight:500;display:block;color:#15803d;">▼ ${e.height.toFixed(2)} เมตร</small></span>`
+        ).join('<br>') || '<span style="color:#94a3b8;">—</span>';
+        rows += `
+        <tr class="${rowCls}${isToday ? ' today-row' : ''}">
+            <td class="td-date">${isToday ? '&#9658; ' : ''}${d} ${thMonShort[month]}<br><span style="font-size:.7rem; color:#94a3b8; font-weight:400;">${thDays[day.getDay()]}</span></td>
+            <td class="td-moon">${moonEmoji}</td>
+            <td>${highStr}</td>
+            <td>${lowStr}</td>
+            <td class="td-range">${range !== null ? range.toFixed(2) + ' ม.' : '—'}</td>
+            <td class="td-coeff ${coeffCls}">${coeff}</td>
+        </tr>`;
+    }
+    document.getElementById('monthlyTableBody').innerHTML = rows;
+    if (!isCurrentMonth) {
+        monthlyTableCache.set(cacheKey, rows);
+    }
+}
+function changeMonth(delta) {
+    monthOffset += delta;
+    renderMonthlyTable();
+}
+function printMonthlyTable() {
+    const monthTitle = document.getElementById('monthTitle').textContent;
+    const stationName = currentStation.name || 'สมุทรปราการ';
+    const tableBody   = document.getElementById('monthlyTableBody').innerHTML;
+    const now = new Date();
+    const generated = `${now.getDate()}/${now.getMonth()+1}/${now.getFullYear()+543} เวลา ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')} น.`;
+
+    const html = `<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>ตารางน้ำขึ้นน้ำลง — ${stationName} — ${monthTitle}</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap');
+  @page { size: A4 portrait; margin: 14mm 12mm 14mm 12mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Sarabun', 'Prompt', sans-serif; font-size: 11pt; color: #1e293b;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* ── Header ── */
+  .ph-header { display:flex; align-items:center; justify-content:space-between;
+               border-bottom: 2.5px solid #0c4a6e; padding-bottom: 8px; margin-bottom: 10px; }
+  .ph-left { display:flex; align-items:center; gap:10px; }
+  .ph-logo { width:36px; height:36px; background:#0ea5e9; border-radius:50%;
+             display:flex; align-items:center; justify-content:center;
+             font-size:18px; color:#fff; flex-shrink:0; }
+  .ph-title { font-size:15pt; font-weight:800; color:#0c4a6e; line-height:1.2; }
+  .ph-sub   { font-size:9.5pt; color:#0ea5e9; font-weight:600; margin-top:1px; }
+  .ph-right { text-align:right; font-size:8.5pt; color:#64748b; line-height:1.6; }
+
+  /* ── Legend ── */
+  .ph-legend { display:flex; gap:18px; flex-wrap:wrap; margin-bottom:8px;
+               font-size:8.5pt; color:#475569; }
+  .ph-legend span { display:flex; align-items:center; gap:4px; }
+  .ph-dot { width:10px; height:10px; border-radius:2px; flex-shrink:0; }
+
+  /* ── Table ── */
+  table { width:100%; border-collapse:collapse; font-size:9.5pt; }
+  thead tr { background:#0c4a6e; color:#fff; }
+  thead th { padding:7px 6px; text-align:center; font-weight:700;
+             border: 1px solid #1e4a7a; font-size:9pt; line-height:1.3; }
+  tbody td { padding:5px 5px; border:1px solid #cbd5e1; vertical-align:middle;
+             text-align:center; line-height:1.4; }
+  tbody tr:nth-child(even) { background:#f8fafc; }
+
+  /* Row types */
+  .spring-tide td { background:#fff1f2 !important; }
+  .neap-tide   td { background:#f5f3ff !important; }
+  .today-row   td { background:#fffbeb !important; outline:1.5px solid #fbbf24; }
+
+  /* Text colors */
+  .td-date  { font-weight:700; text-align:left; padding-left:7px; }
+  .td-high  { color:#b91c1c; font-weight:600; }
+  .td-low   { color:#15803d; font-weight:600; }
+  .td-range { color:#0369a1; font-weight:600; }
+  .coeff-spring { color:#dc2626; font-weight:800; font-size:10pt; }
+  .coeff-neap   { color:#6d28d9; font-weight:700; }
+  .coeff-avg    { color:#1e293b; font-weight:600; }
+
+  /* ── Footer ── */
+  .ph-footer { margin-top:8px; font-size:8pt; color:#64748b;
+               border-top:1px solid #e2e8f0; padding-top:6px;
+               display:flex; justify-content:space-between; }
+  .ph-note   { font-size:8pt; color:#94a3b8; margin-top:4px; }
+</style>
+</head>
+<body>
+
+<div class="ph-header">
+  <div class="ph-left">
+    <div class="ph-logo">🌊</div>
+    <div>
+      <div class="ph-title">ตารางน้ำขึ้นน้ำลงรายเดือน — ${monthTitle}</div>
+      <div class="ph-sub">สถานีตรวจวัด: ${stationName}</div>
+    </div>
+  </div>
+  <div class="ph-right">
+    <div>ระบบตรวจสอบน้ำขึ้นน้ำลง — Tide Monitor</div>
+    <div>สร้างเมื่อ ${generated}</div>
+  </div>
+</div>
+
+<div class="ph-legend">
+  <span><div class="ph-dot" style="background:#fca5a5;"></div> น้ำเกิด — น้ำขึ้นสูงมาก (ดัชนีน้ำ &gt; 90)</span>
+  <span><div class="ph-dot" style="background:#c4b5fd;"></div> น้ำตาย — น้ำขึ้นต่ำ (ดัชนีน้ำ &lt; 55)</span>
+  <span><div class="ph-dot" style="background:#fef08a;"></div> วันนี้</span>
+  <span>↑ = น้ำขึ้นสูงสุด &nbsp;↓ = น้ำลงต่ำสุด &nbsp;ระดับติดลบ = ต่ำกว่าระดับท้องน้ำอ้างอิง (CD)</span>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width:13%;">วันที่</th>
+      <th style="width:6%;">🌙</th>
+      <th style="width:24%;">น้ำขึ้นสูงสุด<br><small style="font-weight:400;font-size:8pt;">เวลา · ระดับน้ำ</small></th>
+      <th style="width:24%;">น้ำลงต่ำสุด<br><small style="font-weight:400;font-size:8pt;">เวลา · ระดับน้ำ</small></th>
+      <th style="width:16%;">ช่วงห่างน้ำ<br><small style="font-weight:400;font-size:8pt;">(เมตร)</small></th>
+      <th style="width:17%;">ดัชนีน้ำ<br><small style="font-weight:400;font-size:8pt;">(0–120)</small></th>
+    </tr>
+  </thead>
+  <tbody>${tableBody}</tbody>
+</table>
+
+<div class="ph-footer">
+  <span>ข้อมูลจากการคำนวณคลื่นแฮร์มอนิก (Harmonic Tidal Prediction) — เพื่อการวางแผนเป็นแนวทางเท่านั้น</span>
+  <span>หน้า 1/1</span>
+</div>
+<div class="ph-note">ระดับน้ำติดลบ หมายถึง น้ำลงต่ำกว่าระดับท้องน้ำอ้างอิง &nbsp;|ดัชนี &gt;90 = น้ำเกิด &nbsp;|ดัชนี &lt;55 = น้ำตาย</div>
+
+<script>window.onload = function(){ window.print(); window.onafterprint = function(){ window.close(); }; };<\/script>
+</body></html>`;
+
+    const w = window.open('', '_blank', 'width=820,height=1000,scrollbars=yes');
+    if (!w) { alert('กรุณาอนุญาต Popup สำหรับเว็บไซต์นี้เพื่อพิมพ์'); return; }
+    w.document.write(html);
+    w.document.close();
+}
+
+/* ── Refresh button ── */
+function refreshAll() {
+    ['refreshBtn', 'refreshBtnTop'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.add('spinning');
+    });
+    ['refreshIcon', 'refreshIconTop'].forEach(id => {
+        const ico = document.getElementById(id);
+        if (ico) ico.classList.add('fa-spin');
+    });
+    loadAll();
+    setTimeout(() => {
+        ['refreshBtn', 'refreshBtnTop'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (btn) btn.classList.remove('spinning');
+        });
+        ['refreshIcon', 'refreshIconTop'].forEach(id => {
+            const ico = document.getElementById(id);
+            if (ico) ico.classList.remove('fa-spin');
+        });
+    }, 1200);
+}
+
+/* ── Section quick nav ── */
+(function initTideQuickNav() {
+    const nav = document.getElementById('tideQuickNav');
+    if (!nav) return;
+    const pills = nav.querySelectorAll('.tide-nav-pill');
+    const sections = Array.from(document.querySelectorAll('.tide-section'));
+
+    pills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            const id = pill.dataset.target;
+            const target = document.getElementById(id);
+            if (!target) return;
+            if (target.tagName === 'DETAILS' && !target.open) target.open = true;
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            pills.forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+        });
+    });
+
+    const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            const id = entry.target.id;
+            pills.forEach(p => {
+                p.classList.toggle('active', p.dataset.target === id);
+            });
+        });
+    }, { rootMargin: '-40% 0px -45% 0px', threshold: 0 });
+
+    sections.forEach(sec => observer.observe(sec));
+})();
+
+/* ── Auto-refresh every 10 min ──
+ * Skip refresh when the tab is hidden — avoids burning mobile battery and
+ * spamming the marine proxy when the user has the page in a background tab
+ * all day. We also do a single catch-up refresh when the tab regains focus
+ * after being hidden for more than 10 minutes.
+ */
+let lastRefreshAt = Date.now();
+refreshInterval = setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    loadAll();
+    lastRefreshAt = Date.now();
+}, 600000);
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - lastRefreshAt > 600000) {
+        loadAll();
+        lastRefreshAt = Date.now();
+    }
+});
+
+/* ── Apply admin tab-disabled state ── */
+function applyAlertFeatureToggles() {
+    const tH = document.getElementById('tabHigh');
+    const tL = document.getElementById('tabLow');
+    if (tH) {
+        tH.disabled = !alertHighFeatureEnabled;
+        tH.title = alertHighFeatureEnabled ? '' : 'ผู้ดูแลปิดการแจ้งเตือนน้ำขึ้นสูง';
+        tH.style.opacity = alertHighFeatureEnabled ? '' : '0.55';
+    }
+    if (tL) {
+        tL.disabled = !alertLowFeatureEnabled;
+        tL.title = alertLowFeatureEnabled ? '' : 'ผู้ดูแลปิดการแจ้งเตือนน้ำลงต่ำ';
+        tL.style.opacity = alertLowFeatureEnabled ? '' : '0.55';
+    }
+    // If currently-selected tab is disabled, flip to the other one.
+    if (alertTab === 'high' && !alertHighFeatureEnabled && alertLowFeatureEnabled) {
+        switchAlertTab('low');
+    } else if (alertTab === 'low' && !alertLowFeatureEnabled && alertHighFeatureEnabled) {
+        switchAlertTab('high');
+    }
+}
+
+/* ── Load server-side admin settings, then init ── */
+async function loadServerSettings() {
+    try {
+        const res = await fetch('{{ url_for("main.api_tide_settings") }}');
+        if (!res.ok) throw new Error('api error');
+        const cfg = await res.json();
+
+        // Admin feature flags — wired into findNextAlert + renderUpcomingAlerts.
+        alertHighFeatureEnabled = cfg.alert_enabled     !== false;
+        alertLowFeatureEnabled  = cfg.alert_low_enabled !== false;
+
+        const sel = document.getElementById('stationSelect');
+        const savedStation = localStorage.getItem('tideStation');
+        const stationKey = (savedStation && STATIONS[savedStation])
+            ? savedStation
+            : ((cfg.default_station && STATIONS[cfg.default_station]) ? cfg.default_station : PRIMARY_STATION_KEY);
+        currentStation = STATIONS[stationKey];
+        currentStationKey = stationKey;
+        if (sel) sel.value = stationKey;
+        updateLocationDisplay();
+
+        // Apply thresholds from server (server is source of truth; user can still override via slider)
+        const savedHigh = localStorage.getItem('tideAlertThreshold');
+        const savedLow  = localStorage.getItem('tideAlertThresholdLow');
+        if (!savedHigh) {
+            alertThreshold = cfg.alert_high_threshold;
+            localStorage.setItem('tideAlertThreshold', alertThreshold);
+        }
+        if (!savedLow) {
+            alertThresholdLow = cfg.alert_low_threshold;
+            localStorage.setItem('tideAlertThresholdLow', alertThresholdLow);
+        }
+        updateThresholdUI();
+        applyAlertFeatureToggles();
+
+        // Maintenance mode notice — the server now also redirects /tide to
+        // the maintenance page when status=maintenance, so this banner is
+        // mostly belt-and-suspenders for clients that arrived via cache.
+        if (cfg.status === 'maintenance') {
+            const msg = cfg.maintenance_message || 'ระบบน้ำขึ้นน้ำลงปิดปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง';
+            const banner = document.getElementById('alertBanner');
+            if (banner) {
+                banner.className = 'tide-alert-banner warning';
+                banner.innerHTML = `<span class="tide-alert-icon" aria-hidden="true">🔧</span><div class="tide-alert-body"><div class="tide-alert-title">ปิดปรับปรุงระบบชั่วคราว</div><div class="tide-alert-sub">${msg}</div></div>`;
+                banner.style.display = 'flex';
+            }
+        }
+    } catch(e) {
+        // Silently fall back to localStorage defaults already set above
+        applyAlertFeatureToggles();
+    }
+    loadAll();
+}
+loadServerSettings();
+</script>
+{% endblock %}

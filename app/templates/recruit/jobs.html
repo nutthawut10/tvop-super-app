@@ -1,0 +1,209 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<header class="rc-top rc-job-head">
+    <div>
+        <p class="rc-kicker">{{ rc_company }} · ประกาศรับสมัคร</p>
+        <h1>ประกาศตำแหน่งที่เปิดรับสมัคร</h1>
+        <p class="rc-note">
+            {% if rc_is_recruiter %}
+            นี่คือหน้าเดียวกับที่พนักงานทั่วไปเห็น ทีมสรรหายังเข้าแดชบอร์ด ฐานผู้สมัคร และรายงานได้จากเมนูด้านซ้าย
+            {% else %}
+            บัญชีทั่วไปเห็นเฉพาะประกาศนี้ เมื่อสมัครหรือแนะนำคนรู้จัก ระบบลงข้อมูลและให้ AI อ่านเรซูเม่เป็นชุดเดียวกับทีมสรรหา
+            {% endif %}
+        </p>
+    </div>
+    <div class="rc-actions">
+        <div class="rc-test-tag" role="status">
+            <span class="rc-test-dot" aria-hidden="true"></span>
+            <span>
+                <b>กำลังทดสอบ</b>
+                <small>ยังไม่ใช้งานจริง</small>
+            </span>
+        </div>
+    </div>
+</header>
+
+<form method="get" class="rc-filters rc-job-filters">
+    <label class="rc-search">
+        <i class="fas fa-magnifying-glass"></i>
+        <input class="rc-input" name="q" value="{{ q|default('') }}" placeholder="ค้นหาชื่อตำแหน่ง แผนก หรือรายละเอียดงาน">
+    </label>
+    <select class="rc-select" name="dept" onchange="this.form.submit()">
+        <option value="">ทุกแผนก</option>
+        {% for d in depts|default([]) %}
+        <option value="{{ d }}" {% if dept == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+    </select>
+    <button class="rc-btn rc-btn-primary" type="submit">ค้นหา</button>
+    {% if q or dept %}
+    <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.jobs') }}">ล้างตัวกรอง</a>
+    {% endif %}
+    <span class="rc-job-count">{{ rows|length }} ตำแหน่งที่เปิดรับ</span>
+</form>
+
+<section class="rc-job-apply" id="rcJobApply" hidden>
+    <form method="post" enctype="multipart/form-data" class="rc-form rc-job-form" id="rcJobForm">
+        <div class="rc-job-apply-head">
+            <div>
+                <p class="rc-kicker" id="rcApplyKicker">ลงข้อมูลด้วยระบบเดียวกับทีมสรรหา</p>
+                <h2 id="rcApplyTitle">เลือกตำแหน่งจากประกาศ</h2>
+                <p class="rc-note" id="rcApplyMeta"></p>
+            </div>
+            <button class="rc-btn rc-btn-ghost rc-btn-sm" type="button" id="rcApplyClose">ปิด</button>
+        </div>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="requisition_id" id="rcApplyReqId" value="">
+        <input type="hidden" id="f_requisition_id" value="">
+        <input type="hidden" name="uploaded_resume_path" id="rcUploadedResumePath" value="">
+        <input type="hidden" name="uploaded_resume_name" id="rcUploadedResumeName" value="">
+        <input type="hidden" name="education" id="f_education" value="">
+        <input type="hidden" name="jd_match" id="f_jd_match" value="">
+        <input type="hidden" name="sensitive_hidden" id="f_sensitive_hidden" value="0">
+
+        {% set box_class = 'rc-job-ai' %}
+        {% set parse_url = url_for('recruit_bp.api_parse_resume') %}
+        {% set lock_req = true %}
+        {% set file_name = 'resume_file' %}
+        {% include 'recruit/_resume_box.html' %}
+
+        <div class="rc-mode">
+            <label><input type="radio" name="apply_mode" value="referral" checked> แนะนำคนรู้จัก</label>
+            <label><input type="radio" name="apply_mode" value="internal"> สมัครย้ายสายงานภายใน</label>
+        </div>
+        <div class="rc-job-fields">
+            <p class="rc-field-legend">ข้อมูลติดต่อ</p>
+            <label>ชื่อ-นามสกุลผู้สมัคร *
+                <input class="rc-input" name="full_name" id="f_full_name" required placeholder="ระบุชื่อ-นามสกุล">
+            </label>
+            <label>อีเมล
+                <input class="rc-input" type="email" name="email" id="f_email" placeholder="email@domain.com">
+            </label>
+            <label>เบอร์โทรศัพท์
+                <input class="rc-input" name="phone" id="f_phone" placeholder="08X-XXX-XXXX">
+            </label>
+            <label>พื้นที่ / จังหวัด
+                <input class="rc-input" name="location" id="f_location" placeholder="ระบุเมื่อมีในเรซูเม่">
+            </label>
+            <p class="rc-field-legend">การศึกษา</p>
+            <label>วุฒิ
+                <input class="rc-input" name="degree" id="f_degree" placeholder="เช่น ปริญญาตรี">
+            </label>
+            <label>สาขา
+                <input class="rc-input" name="major" id="f_major" placeholder="เช่น การตลาด">
+            </label>
+            <label>สถาบัน
+                <input class="rc-input" name="university" id="f_university" placeholder="เช่น มหาวิทยาลัยกรุงเทพ">
+            </label>
+            <label>ปีที่จบ
+                <input class="rc-input" name="graduation_year" id="f_graduation_year" placeholder="เช่น 2565">
+            </label>
+            <label>เกรดเฉลี่ย
+                <input class="rc-input" name="gpa" id="f_gpa" placeholder="ระบุเมื่อมีในเรซูเม่">
+            </label>
+            <label>ประกาศนียบัตร
+                <input class="rc-input" name="certificate" id="f_certificate" placeholder="ชื่อหลักสูตรและสถาบัน">
+            </label>
+            <p class="rc-field-legend">การทำงาน</p>
+            <label>ตำแหน่งล่าสุด
+                <input class="rc-input" name="current_title" id="f_current_title" placeholder="เช่น Marketing Executive">
+            </label>
+            <label>บริษัทล่าสุด
+                <input class="rc-input" name="current_company" id="f_current_company" placeholder="ชื่อบริษัท">
+            </label>
+            <label>ช่วงเวลาตำแหน่งล่าสุด
+                <input class="rc-input" name="employment_period" id="f_employment_period" placeholder="เช่น ม.ค. 2565 - ปัจจุบัน">
+            </label>
+            <label>ประสบการณ์รวม (ปี)
+                <input class="rc-input" type="number" min="0" max="60" name="experience_years" id="f_experience_years" placeholder="ระบุเมื่อเรซูเม่เขียนจำนวนปี">
+            </label>
+            <label>ตำแหน่งก่อนหน้า
+                <input class="rc-input" name="previous_title" id="f_previous_title" placeholder="เว้นว่างถ้ามีตำแหน่งเดียว">
+            </label>
+            <label>บริษัทก่อนหน้า
+                <input class="rc-input" name="previous_company" id="f_previous_company">
+            </label>
+            <label>ช่วงเวลาก่อนหน้า
+                <input class="rc-input" name="previous_period" id="f_previous_period">
+            </label>
+            <p class="rc-field-legend">ค่าตอบแทน</p>
+            <label>เงินเดือนปัจจุบัน
+                <input class="rc-input" type="number" min="0" name="current_salary" id="f_current_salary" placeholder="ระบุเมื่อมีในเรซูเม่">
+            </label>
+            <label>เงินเดือนที่คาดหวัง
+                <input class="rc-input" type="number" min="0" name="expected_salary" id="f_expected_salary" placeholder="ระบุเมื่อมีในเรซูเม่">
+            </label>
+            <label>พร้อมเริ่มงาน (วัน)
+                <input class="rc-input" type="number" min="0" name="available_days" id="f_available_days" placeholder="ระบุเมื่อมีในเรซูเม่">
+            </label>
+            <label class="rc-span-2">ทักษะ
+                <input class="rc-input" name="skills" id="f_skills" placeholder="คั่นด้วยจุลภาค">
+            </label>
+            <label class="rc-span-2">ผลงานที่มีในเรซูเม่
+                <textarea class="rc-textarea" name="achievements" id="f_achievements" rows="3" placeholder="หนึ่งผลงานต่อหนึ่งบรรทัด เฉพาะตัวเลขที่เขียนไว้ในเอกสาร"></textarea>
+            </label>
+            <label class="rc-span-2">สรุปหน้าที่ที่เหลือ
+                <textarea class="rc-textarea rc-summary" name="summary" id="f_summary" rows="4" placeholder="หน้าที่ความรับผิดชอบที่ไม่ได้แยกช่องด้านบน แก้ไขก่อนส่งได้"></textarea>
+            </label>
+        </div>
+        <label class="rc-check">
+            <input type="checkbox" name="pdpa" value="valid" required>
+            <span>ได้รับความยินยอมจากเจ้าของข้อมูลตาม PDPA แล้ว และยืนยันว่าข้อมูลนี้ใช้เพื่อการสรรหาเท่านั้น</span>
+        </label>
+        <div class="rc-job-actions">
+            <button class="rc-btn rc-btn-primary" type="submit"><i class="fas fa-paper-plane"></i> ส่งข้อมูลให้ทีมสรรหา</button>
+            <button class="rc-btn rc-btn-ghost" type="button" id="rcApplyCancel">ยกเลิก</button>
+        </div>
+    </form>
+</section>
+
+<section class="rc-job-grid" id="rcJobGrid">
+    {% for row in rows %}
+    <article class="rc-card rc-job-card" data-req-id="{{ row.req.id }}">
+        <div class="rc-job-card-top">
+            <span>{{ row.req.req_no }} · {{ row.req.department }}</span>
+            {% if rc_is_recruiter %}
+            <span class="rc-pill {{ row.state.tone }}">{{ row.state.label }}</span>
+            {% else %}
+            <span class="rc-pill ok">เปิดรับ</span>
+            {% endif %}
+        </div>
+        <h2>{{ row.req.title }}</h2>
+        <div class="rc-job-tags">
+            {% if row.req.jl %}<span class="rc-pill muted">{{ row.req.jl }}</span>{% endif %}
+            <span class="rc-pill ok">ว่าง {{ row.state.open_slots }} / {{ row.req.vacancy or 1 }} อัตรา</span>
+        </div>
+        <p class="rc-job-desc">{{ row.req.description or 'ติดต่อทีมทรัพยากรบุคคลเพื่อสอบถามรายละเอียดเพิ่มเติม' }}</p>
+        <p class="rc-job-date"><i class="fas fa-calendar"></i> เป้าหมายรับเข้า {{ row.req.target_date.strftime('%d %b %Y') if row.req.target_date else 'เปิดรับต่อเนื่อง' }}</p>
+        <button class="rc-btn rc-btn-primary rc-job-open" type="button"
+            data-req-id="{{ row.req.id }}"
+            data-title="{{ row.req.title }}"
+            data-meta="{{ row.req.req_no }} · {{ row.req.department }}{% if row.req.jl %} · {{ row.req.jl }}{% endif %} · ว่าง {{ row.state.open_slots }} อัตรา">
+            <i class="fas fa-paper-plane"></i> สมัครหรือแนะนำคนรู้จัก
+        </button>
+    </article>
+    {% else %}
+    <article class="rc-card rc-job-empty"><p class="rc-note">ขณะนี้ไม่มีตำแหน่งที่เปิดรับตามเงื่อนไขที่เลือก</p></article>
+    {% endfor %}
+</section>
+
+{% if mine %}
+<section class="rc-card" style="margin-top:14px">
+    <h2><i class="fas fa-user-check" style="color:var(--rc-green-2)"></i> รายชื่อที่คุณแนะนำหรือส่งใบสมัครไว้ ({{ mine|length }} รายการ)</h2>
+    <div class="rc-table-wrap">
+        <table class="rc-table">
+            <thead><tr><th>ชื่อที่คุณส่ง</th><th>ตำแหน่ง</th><th>สถานะที่เปิดให้คุณเห็น</th><th>วันที่ส่ง</th></tr></thead>
+            <tbody>
+            {% for c in mine %}
+            <tr>
+                <td><b>{{ c.full_name }}</b></td>
+                <td>{{ c.requisition.title if c.requisition else '—' }}</td>
+                <td><span class="rc-pill ok">{{ rc_public_status(c.stage) }}</span></td>
+                <td>{{ c.created_at.strftime('%d %b %Y') if c.created_at else '' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,557 @@
+{% extends "base.html" %}
+{% block title %}จัดการ Quiz - {{ course.title }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set total_questions = namespace(val=0) %}
+{% set total_attempts = namespace(val=0) %}
+{% set total_passed = namespace(val=0) %}
+{% for qz in quizzes %}
+    {% set total_questions.val = total_questions.val + qz.questions|length %}
+    {% set total_attempts.val = total_attempts.val + qz.attempts|length %}
+    {% for a in qz.attempts %}{% if a.passed %}{% set total_passed.val = total_passed.val + 1 %}{% endif %}{% endfor %}
+{% endfor %}
+
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div class="min-width-0">
+                <h1 class="lms-page-title">แบบทดสอบ</h1>
+                <p class="lms-page-subtitle lms-text-clamp-1">{{ course.title }}</p>
+            </div>
+            <div class="lms-page-actions">
+                <a href="{{ url_for('lms_bp.admin_question_bank', course_id=course.id) }}" class="lms-btn-outline">
+                    <i class="fas fa-database"></i>คลังคำถาม
+                </a>
+                <button type="button" class="lms-btn-primary" onclick="toggleCreatePanel(true)">
+                    <i class="fas fa-plus"></i>สร้าง Quiz
+                </button>
+            </div>
+        </div>
+
+        {% set active_tab = 'quizzes' %}
+        {% include 'lms_admin_course_subnav.html' %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        {% set total_legacy = namespace(val=0) %}
+        {% for qz in quizzes %}{% set total_legacy.val = total_legacy.val + legacy_counts.get(qz.id, 0) %}{% endfor %}
+        {% if total_legacy.val > 0 %}
+        <div class="alert alert-info d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <span>
+                <i class="fas fa-info-circle me-1"></i>
+                มี {{ total_legacy.val }} คำถามที่ยังไม่ได้อยู่ในคลัง — ย้ายเข้าคลังเพื่อจัดหมวดเนื้อหาและใช้ซ้ำได้
+            </span>
+            <form method="POST" action="{{ url_for('lms_bp.admin_migrate_course_questions_to_bank', course_id=course.id) }}" class="mb-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="lms-btn-primary lms-btn-sm">
+                    <i class="fas fa-database"></i> ย้ายทั้งหมดเข้าคลัง
+                </button>
+            </form>
+        </div>
+        {% endif %}
+
+        <div class="lms-stat-row">
+            <div class="lms-stat-card">
+                <div class="lms-stat-num">{{ quizzes|length }}</div>
+                <div class="lms-stat-label">แบบทดสอบ</div>
+            </div>
+            <div class="lms-stat-card">
+                <div class="lms-stat-num">{{ total_questions.val }}</div>
+                <div class="lms-stat-label">คำถามทั้งหมด</div>
+            </div>
+            <div class="lms-stat-card">
+                <div class="lms-stat-num">{{ total_attempts.val }}</div>
+                <div class="lms-stat-label">ครั้งที่ทำ</div>
+            </div>
+            <div class="lms-stat-card">
+                <div class="lms-stat-num">{{ total_passed.val }}</div>
+                <div class="lms-stat-label">ผ่านเกณฑ์</div>
+            </div>
+        </div>
+
+        <div class="qz-create-panel{% if not quizzes %} open{% endif %}" id="createPanel">
+            <div class="qz-create-panel-head" onclick="toggleCreatePanel()">
+                <h3><i class="fas fa-plus-circle"></i> สร้างแบบทดสอบใหม่</h3>
+                <i class="fas fa-chevron-down qz-chevron"></i>
+            </div>
+            <div class="qz-create-panel-body">
+                <form method="POST" action="{{ url_for('lms_bp.admin_create_quiz', course_id=course.id) }}" class="qz-create-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="qz-create-row qz-create-row-main">
+                        <div class="qz-field qz-field-type">
+                            <label for="newQuizType">ประเภท</label>
+                            <div class="qz-field-body">
+                                <select name="quiz_type" id="newQuizType" class="form-control form-control-sm">
+                                    <option value="pre_test">Pre-Test (ก่อนเรียน)</option>
+                                    <option value="post_test">Post-Test (หลังเรียน)</option>
+                                </select>
+                                <div class="qz-field-hint is-empty" aria-hidden="true">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="qz-field qz-field-grow">
+                            <label for="newQuizTitle">ชื่อแบบทดสอบ</label>
+                            <div class="qz-field-body">
+                                <input type="text" name="title" id="newQuizTitle" class="form-control form-control-sm" placeholder="เช่น แบบทดสอบก่อนเรียน" required>
+                                <div class="qz-field-hint is-empty" aria-hidden="true">&nbsp;</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="qz-create-row qz-create-row-options">
+                        <div class="qz-field">
+                            <label for="newQuizTime">เวลา (นาที)</label>
+                            <div class="qz-field-body">
+                                <input type="number" name="time_limit" id="newQuizTime" class="form-control form-control-sm" value="0" min="0">
+                                <div class="qz-field-hint">0 = ไม่จำกัดเวลา</div>
+                            </div>
+                        </div>
+                        <div class="qz-field">
+                            <label for="newQuizPass">คะแนนผ่าน (%)</label>
+                            <div class="qz-field-body">
+                                <input type="number" name="passing_score" id="newQuizPass" class="form-control form-control-sm" value="60" min="0" max="100">
+                                <div class="qz-field-hint is-empty" aria-hidden="true">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="qz-field">
+                            <label for="newQuizRandom">การสุ่มคำถาม</label>
+                            <div class="qz-field-body">
+                                <select name="randomize_mode" id="newQuizRandom" class="form-control form-control-sm">
+                                    <option value="none">ไม่สุ่ม</option>
+                                    <option value="shuffle">สุ่มไม่ซ้ำ</option>
+                                    <option value="random">สุ่มปกติ</option>
+                                </select>
+                                <div class="qz-field-hint is-empty" aria-hidden="true">&nbsp;</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="qz-create-actions">
+                        <button type="submit" class="lms-btn-primary">
+                            <i class="fas fa-plus"></i> สร้างแบบทดสอบ
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {% for quiz in quizzes %}
+        <article class="qz-card" id="quiz-{{ quiz.id }}">
+            <header class="qz-card-head">
+                <div class="qz-card-head-main">
+                    <div class="qz-card-title-row">
+                        <span class="qz-type-badge {% if quiz.quiz_type == 'pre_test' %}qz-type-pre{% elif quiz.quiz_type == 'post_test' %}qz-type-post{% else %}qz-type-lesson{% endif %}">
+                            {% if quiz.quiz_type == 'pre_test' %}
+                            <i class="fas fa-play-circle"></i> Pre-Test
+                            {% elif quiz.quiz_type == 'post_test' %}
+                            <i class="fas fa-flag-checkered"></i> Post-Test
+                            {% else %}
+                            <i class="fas fa-book-open"></i> Quiz บทเรียน
+                            {% endif %}
+                        </span>
+                        <h2 class="qz-card-title" title="{{ quiz.title }}">{{ quiz.title }}</h2>
+                        {% if quiz.is_active %}
+                        <span class="lms-badge lms-badge-success">เปิดใช้งาน</span>
+                        {% else %}
+                        <span class="lms-badge lms-badge-neutral">ปิดอยู่</span>
+                        {% endif %}
+                    </div>
+                    <div class="qz-meta-row">
+                        <span class="lms-badge lms-badge-primary"><i class="fas fa-list-ol"></i> {{ quiz.questions|length }} ข้อ</span>
+                        <span class="lms-badge lms-badge-neutral"><i class="fas fa-percent"></i> ผ่าน {{ quiz.passing_score }}%</span>
+                        <span class="lms-badge lms-badge-neutral">
+                            <i class="fas fa-clock"></i>
+                            {% if quiz.time_limit_minutes %}{{ quiz.time_limit_minutes }} นาที{% else %}ไม่จำกัดเวลา{% endif %}
+                        </span>
+                        <span class="lms-badge lms-badge-neutral"><i class="fas fa-user-check"></i> {{ quiz.attempts|length }} ครั้ง</span>
+                        {% if quiz.is_required %}
+                        <span class="lms-badge lms-badge-warning"><i class="fas fa-lock"></i> บังคับทำ</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="qz-card-actions">
+                    <button type="button" class="lms-btn-outline lms-btn-sm" onclick="toggleSettings('{{ quiz.id }}')" title="ตั้งค่า">
+                        <i class="fas fa-cog"></i> ตั้งค่า
+                    </button>
+                    <form method="POST" action="{{ url_for('lms_bp.admin_toggle_quiz', quiz_id=quiz.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="lms-btn-outline lms-btn-sm" style="{% if quiz.is_active %}color:var(--lms-warning);border-color:#fde68a;{% else %}color:var(--lms-success);border-color:#bbf7d0;{% endif %}">
+                            {% if quiz.is_active %}<i class="fas fa-pause"></i> ปิด{% else %}<i class="fas fa-play"></i> เปิด{% endif %}
+                        </button>
+                    </form>
+                </div>
+            </header>
+
+            <div class="qz-settings" id="settings-{{ quiz.id }}">
+                <form method="POST" action="{{ url_for('lms_bp.admin_update_quiz_settings', quiz_id=quiz.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="title" value="{{ quiz.title }}">
+                    <div class="qz-settings-grid">
+                        <div class="qz-field">
+                            <label>บังคับทำ</label>
+                            <div class="qz-field-body">
+                                <div class="qz-toggle-row">
+                                    <label class="qz-switch">
+                                        <input type="checkbox" name="is_required" {% if quiz.is_required %}checked{% endif %}>
+                                        <span class="qz-switch-slider"></span>
+                                    </label>
+                                    <span class="qz-switch-label">
+                                        {% if quiz.quiz_type == 'pre_test' %}ต้องทำก่อนเรียน{% else %}ต้องทำหลังเรียนจบ{% endif %}
+                                    </span>
+                                </div>
+                                <div class="qz-field-hint is-empty" aria-hidden="true">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="qz-field">
+                            <label>โหมดสุ่มคำถาม</label>
+                            <div class="qz-field-body">
+                                <select name="randomize_mode" class="form-control form-control-sm">
+                                    <option value="none" {% if quiz.randomize_mode == 'none' %}selected{% endif %}>ไม่สุ่ม</option>
+                                    <option value="shuffle" {% if quiz.randomize_mode == 'shuffle' %}selected{% endif %}>สุ่มไม่ซ้ำ</option>
+                                    <option value="random" {% if quiz.randomize_mode == 'random' %}selected{% endif %}>สุ่มปกติ</option>
+                                </select>
+                                <div class="qz-field-hint is-empty" aria-hidden="true">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="qz-field qz-field-narrow">
+                            <label>คะแนนผ่าน (%)</label>
+                            <div class="qz-field-body">
+                                <input type="number" name="passing_score" value="{{ quiz.passing_score }}" class="form-control form-control-sm" min="0" max="100">
+                                <div class="qz-field-hint is-empty" aria-hidden="true">&nbsp;</div>
+                            </div>
+                        </div>
+                        <div class="qz-field qz-field-narrow">
+                            <label>เวลาทำ (นาที)</label>
+                            <div class="qz-field-body">
+                                <input type="number" name="time_limit" value="{{ quiz.time_limit_minutes }}" class="form-control form-control-sm" min="0">
+                                <div class="qz-field-hint">0 = ไม่จำกัด</div>
+                            </div>
+                        </div>
+                        <div class="qz-field qz-field-narrow">
+                            <label>ทำได้สูงสุด</label>
+                            <div class="qz-field-body">
+                                <input type="number" name="max_attempts" value="{{ quiz.max_attempts }}" class="form-control form-control-sm" min="0">
+                                <div class="qz-field-hint">0 = ไม่จำกัด</div>
+                            </div>
+                        </div>
+                        <div class="qz-settings-save">
+                            <button type="submit" class="lms-btn-primary lms-btn-sm">
+                                <i class="fas fa-save"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <section class="qz-section">
+                <button type="button" class="qz-section-toggle open" id="qtitle-{{ quiz.id }}" onclick="toggleSection('questions-{{ quiz.id }}', 'qtitle-{{ quiz.id }}')">
+                    <i class="fas fa-list-ol" style="color:var(--lms-primary)"></i>
+                    รายการคำถาม
+                    <span class="qz-count">{{ quiz.questions|length }}</span>
+                    <i class="fas fa-chevron-down qz-chevron"></i>
+                </button>
+                <div class="qz-section-body open" id="questions-{{ quiz.id }}">
+                    {% if legacy_counts.get(quiz.id, 0) > 0 %}
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
+                        <span class="small text-muted">{{ legacy_counts.get(quiz.id, 0) }} คำถามยังไม่อยู่ในคลัง</span>
+                        <form method="POST" action="{{ url_for('lms_bp.admin_migrate_quiz_to_bank', quiz_id=quiz.id) }}" class="mb-0">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="lms-btn-outline lms-btn-sm"><i class="fas fa-database"></i> ย้าย Quiz นี้เข้าคลัง</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                    {% for q in quiz.questions %}
+                    <div class="qz-q-item" id="qcard-{{ q.id }}">
+                        <div class="qz-q-num">{{ loop.index }}</div>
+                        <div class="qz-q-body">
+                            <div class="qz-q-text">{{ q.question_text }} <span class="badge bg-light text-dark">{{ q.question_type or 'mc_single' }}</span></div>
+                            <div class="qz-options">
+                                {% set qtype = q.question_type or 'mc_single' %}
+                                {% if qtype == 'true_false' %}
+                                {% set opts = [('a', q.option_a or 'จริง'), ('b', q.option_b or 'เท็จ')] %}
+                                {% else %}
+                                {% set opts = [('a', q.option_a), ('b', q.option_b), ('c', q.option_c), ('d', q.option_d)] %}
+                                {% endif %}
+                                {% for letter, text in opts %}
+                                {% if text %}
+                                <div class="qz-opt {% if qtype != 'mc_multi' and q.correct_answer|lower == letter %}correct{% endif %}">
+                                    <span class="qz-opt-letter">{{ letter|upper }}</span>
+                                    <span class="qz-opt-text" title="{{ text }}">{{ text }}</span>
+                                </div>
+                                {% endif %}
+                                {% endfor %}
+                            </div>
+                            {% if qtype == 'mc_multi' and q.correct_answers_json %}
+                            <div class="small text-success mt-1"><i class="fas fa-check"></i> คำตอบที่ถูก: {{ q.correct_answers_json }}</div>
+                            {% endif %}
+                            {% if q.bank_category %}
+                            <div class="small text-muted mt-1"><i class="fas fa-tag"></i> {{ q.bank_category }}</div>
+                            {% endif %}
+                            {% if q.explanation %}
+                            <div class="qz-q-expl"><i class="fas fa-lightbulb"></i> {{ q.explanation }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="qz-q-actions">
+                            {% if q.bank_item_id %}
+                            <a href="{{ url_for('lms_bp.admin_question_bank', course_id=course.id, edit=q.bank_item_id) }}" class="qz-icon-btn" title="แก้ไขในคลัง"><i class="fas fa-pen"></i></a>
+                            {% else %}
+                            <span class="qz-icon-btn opacity-50" title="ย้ายเข้าคลังก่อนแก้ไข"><i class="fas fa-pen"></i></span>
+                            {% endif %}
+                            <form method="POST" action="{{ url_for('lms_bp.admin_delete_question', question_id=q.id) }}"
+                                data-lms-confirm="นำคำถามออกจาก Quiz นี้? (ยังอยู่ในคลังถ้าย้ายแล้ว)"
+                                data-lms-confirm-title="ลบคำถาม"
+                                data-lms-confirm-danger>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="qz-icon-btn danger" title="ลบ">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="qz-inline-empty">
+                        <i class="fas fa-inbox"></i>
+                        ยังไม่มีคำถาม — กด「นำเข้าจากคลังคำถาม」ด้านล่างเพื่อเพิ่ม
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="qz-section qz-import-section">
+                {% set imported = quiz_bank_ids.get(quiz.id, []) %}
+                {% set bank_ns = namespace(total=0, importable=0, imported_n=0) %}
+                {% for topic in bank_topics %}
+                    {% for bi in bank_by_topic.get(topic.id, []) %}
+                        {% set bank_ns.total = bank_ns.total + 1 %}
+                        {% if bi.id in imported %}{% set bank_ns.imported_n = bank_ns.imported_n + 1 %}
+                        {% else %}{% set bank_ns.importable = bank_ns.importable + 1 %}{% endif %}
+                    {% endfor %}
+                {% endfor %}
+                {% for bi in bank_untagged %}
+                    {% set bank_ns.total = bank_ns.total + 1 %}
+                    {% if bi.id in imported %}{% set bank_ns.imported_n = bank_ns.imported_n + 1 %}
+                    {% else %}{% set bank_ns.importable = bank_ns.importable + 1 %}{% endif %}
+                {% endfor %}
+
+                <button type="button" class="qz-section-toggle qz-import-toggle" id="import-toggle-{{ quiz.id }}"
+                    onclick="toggleSection('import-body-{{ quiz.id }}', 'import-toggle-{{ quiz.id }}')"
+                    aria-expanded="false" aria-controls="import-body-{{ quiz.id }}">
+                    <i class="fas fa-database qz-import-icon"></i>
+                    <span class="qz-import-toggle-main">
+                        <span class="qz-import-toggle-title">นำเข้าจากคลังคำถาม</span>
+                        <span class="qz-import-toggle-hint">คลิกเพื่อเลือกคำถามจากคลังมาเพิ่มใน Quiz นี้</span>
+                    </span>
+                    {% if bank_ns.total == 0 %}
+                    <span class="qz-count qz-count-muted">ว่าง</span>
+                    {% elif bank_ns.importable > 0 %}
+                    <span class="qz-count">{{ bank_ns.importable }} รอนำเข้า</span>
+                    {% else %}
+                    <span class="qz-count qz-count-done">ครบแล้ว</span>
+                    {% endif %}
+                    <i class="fas fa-chevron-down qz-chevron"></i>
+                </button>
+
+                <div class="qz-section-body qz-import-body" id="import-body-{{ quiz.id }}">
+                    <div class="qz-import-intro">
+                        <div class="qz-import-steps">
+                            <span><strong>1.</strong> สร้าง/แก้ไขคำถามที่ <a href="{{ url_for('lms_bp.admin_question_bank', course_id=course.id) }}">คลังคำถาม</a></span>
+                            <span><strong>2.</strong> เลือกคำถามด้านล่าง</span>
+                            <span><strong>3.</strong> กด「นำเข้าที่เลือก」</span>
+                        </div>
+                        {% if bank_ns.imported_n > 0 %}
+                        <div class="qz-import-summary">
+                            <i class="fas fa-check-circle"></i>
+                            <span>มี {{ bank_ns.imported_n }}/{{ bank_ns.total }} คำถามในคลังที่อยู่ใน Quiz แล้ว</span>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    {% if bank_topics or bank_untagged %}
+                    <form method="POST" action="{{ url_for('lms_bp.admin_import_bank_questions', quiz_id=quiz.id) }}"
+                        id="import-form-{{ quiz.id }}" class="qz-import-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                        <div class="qz-import-toolbar">
+                            <div class="qz-import-filter">
+                                <label for="import-filter-{{ quiz.id }}">หมวดเนื้อหา</label>
+                                <select id="import-filter-{{ quiz.id }}" class="form-select form-select-sm"
+                                    onchange="filterImportTopic({{ quiz.id }}, this.value)">
+                                    <option value="">ทุกหมวด ({{ bank_ns.total }})</option>
+                                    {% for topic in bank_topics %}
+                                    {% set topic_items = bank_by_topic.get(topic.id, []) %}
+                                    {% if topic_items %}
+                                    <option value="topic-{{ topic.id }}">{{ topic.name }} ({{ topic_items|length }})</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                    {% if bank_untagged %}
+                                    <option value="topic-untagged">ไม่ระบุหมวด ({{ bank_untagged|length }})</option>
+                                    {% endif %}
+                                </select>
+                            </div>
+                            <label class="qz-import-select-all">
+                                <input type="checkbox" class="form-check-input" id="import-all-{{ quiz.id }}"
+                                    onchange="toggleImportSelectAll({{ quiz.id }}, this.checked)">
+                                <span>เลือกทั้งหมดที่นำเข้าได้</span>
+                            </label>
+                        </div>
+
+                        <div class="qz-import-list" id="import-list-{{ quiz.id }}">
+                            {% for topic in bank_topics %}
+                            {% set topic_items = bank_by_topic.get(topic.id, []) %}
+                            {% if topic_items %}
+                            <div class="qz-import-topic" data-topic="topic-{{ topic.id }}">
+                                <div class="qz-import-topic-head">
+                                    <span class="qz-import-topic-dot" style="background:{{ topic.color }}"></span>
+                                    <span class="qz-import-topic-name">{{ topic.name }}</span>
+                                    <span class="qz-import-topic-count">{{ topic_items|length }} ข้อ</span>
+                                </div>
+                                <div class="qz-import-topic-items">
+                                    {% for bi in topic_items %}
+                                    <label class="qz-import-row{% if bi.id in imported %} is-imported{% endif %}">
+                                        <input type="checkbox" name="bank_item_ids" value="{{ bi.id }}"
+                                            class="qz-import-cb" data-quiz="{{ quiz.id }}"
+                                            {% if bi.id in imported %}disabled checked{% endif %}
+                                            onchange="updateImportCount({{ quiz.id }})">
+                                        <span class="qz-import-row-text">{{ bi.question_text[:140] }}{% if bi.question_text|length > 140 %}…{% endif %}</span>
+                                        {% if bi.id in imported %}
+                                        <span class="qz-import-row-badge">มีแล้ว</span>
+                                        {% endif %}
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+
+                            {% if bank_untagged %}
+                            <div class="qz-import-topic" data-topic="topic-untagged">
+                                <div class="qz-import-topic-head">
+                                    <span class="qz-import-topic-dot qz-import-topic-dot-muted"></span>
+                                    <span class="qz-import-topic-name">ไม่ระบุหมวด</span>
+                                    <span class="qz-import-topic-count">{{ bank_untagged|length }} ข้อ</span>
+                                </div>
+                                <div class="qz-import-topic-items">
+                                    {% for bi in bank_untagged %}
+                                    <label class="qz-import-row{% if bi.id in imported %} is-imported{% endif %}">
+                                        <input type="checkbox" name="bank_item_ids" value="{{ bi.id }}"
+                                            class="qz-import-cb" data-quiz="{{ quiz.id }}"
+                                            {% if bi.id in imported %}disabled checked{% endif %}
+                                            onchange="updateImportCount({{ quiz.id }})">
+                                        <span class="qz-import-row-text">{{ bi.question_text[:140] }}{% if bi.question_text|length > 140 %}…{% endif %}</span>
+                                        {% if bi.id in imported %}
+                                        <span class="qz-import-row-badge">มีแล้ว</span>
+                                        {% endif %}
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="qz-import-foot">
+                            <span class="qz-import-selected" id="import-selected-{{ quiz.id }}">เลือกแล้ว 0 รายการ</span>
+                            <button type="submit" class="lms-btn-primary lms-btn-sm" id="import-btn-{{ quiz.id }}" disabled>
+                                <i class="fas fa-download"></i><span>นำเข้าที่เลือก</span>
+                            </button>
+                        </div>
+                    </form>
+                    {% else %}
+                    <div class="qz-import-empty">
+                        <i class="fas fa-inbox"></i>
+                        <p>ยังไม่มีคำถามในคลังสำหรับหลักสูตรนี้</p>
+                        <a href="{{ url_for('lms_bp.admin_question_bank', course_id=course.id) }}" class="lms-btn-outline lms-btn-sm">
+                            <i class="fas fa-plus"></i><span>ไปเพิ่มที่คลังคำถาม</span>
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+        </article>
+        {% else %}
+        <div class="lms-empty-state">
+            <i class="fas fa-clipboard-list d-block"></i>
+            <h5>ยังไม่มีแบบทดสอบ</h5>
+            <p>กด「สร้าง Quiz」ด้านบนเพื่อเริ่มต้น Pre-Test หรือ Post-Test</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function toggleCreatePanel(forceOpen) {
+    const panel = document.getElementById('createPanel');
+    if (!panel) return;
+    if (forceOpen === true) {
+        panel.classList.add('open');
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+    }
+    panel.classList.toggle('open');
+}
+
+function toggleSettings(quizId) {
+    const el = document.getElementById('settings-' + quizId);
+    if (!el) return;
+    el.classList.toggle('open');
+    if (el.classList.contains('open')) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+function toggleSection(bodyId, toggleId) {
+    const body = document.getElementById(bodyId);
+    const toggle = document.getElementById(toggleId);
+    if (!body || !toggle) return;
+    body.classList.toggle('open');
+    toggle.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', toggle.classList.contains('open') ? 'true' : 'false');
+}
+
+function filterImportTopic(quizId, topicId) {
+    const list = document.getElementById('import-list-' + quizId);
+    if (!list) return;
+    list.querySelectorAll('.qz-import-topic').forEach((block) => {
+        const show = !topicId || block.dataset.topic === topicId;
+        block.style.display = show ? '' : 'none';
+    });
+}
+
+function toggleImportSelectAll(quizId, checked) {
+    const form = document.getElementById('import-form-' + quizId);
+    if (!form) return;
+    form.querySelectorAll('.qz-import-cb:not(:disabled)').forEach((cb) => {
+        const row = cb.closest('.qz-import-topic');
+        if (row && row.style.display === 'none') return;
+        cb.checked = checked;
+    });
+    updateImportCount(quizId);
+}
+
+function updateImportCount(quizId) {
+    const form = document.getElementById('import-form-' + quizId);
+    const label = document.getElementById('import-selected-' + quizId);
+    const btn = document.getElementById('import-btn-' + quizId);
+    const selectAll = document.getElementById('import-all-' + quizId);
+    if (!form || !label || !btn) return;
+    const enabled = form.querySelectorAll('.qz-import-cb:not(:disabled)');
+    const checked = form.querySelectorAll('.qz-import-cb:not(:disabled):checked');
+    label.textContent = 'เลือกแล้ว ' + checked.length + ' รายการ';
+    btn.disabled = checked.length === 0;
+    if (selectAll) {
+        selectAll.indeterminate = checked.length > 0 && checked.length < enabled.length;
+        selectAll.checked = enabled.length > 0 && checked.length === enabled.length;
+    }
+}
+</script>
+{% endblock %}

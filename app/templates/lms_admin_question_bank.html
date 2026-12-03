@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block title %}คลังคำถาม — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+<style>
+.qb-filter-bar { display:flex; flex-wrap:wrap; gap:.75rem; align-items:end; margin-bottom:1rem; }
+.qb-topic-pills { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem; }
+.qb-topic-pill { display:inline-flex; align-items:center; gap:.35rem; padding:.35rem .75rem; border-radius:999px; border:1px solid var(--lms-border,#e5e7eb); font-size:.85rem; text-decoration:none; color:inherit; }
+.qb-topic-pill.active { background:var(--lms-primary,#6366f1); color:#fff; border-color:transparent; }
+.qb-topic-dot { width:8px; height:8px; border-radius:50%; }
+.qb-item-actions { display:flex; gap:.25rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-database me-2"></i>คลังคำถาม</h1>
+                <p class="lms-page-subtitle">สร้างและจัดหมวดคำถาม แล้วนำไปใส่ใน Quiz แต่ละชุด</p>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show" role="alert">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}{% endif %}
+        {% endwith %}
+
+        <!-- Filters -->
+        <div class="lms-card mb-3">
+            <div class="lms-card-body">
+                <form method="GET" class="qb-filter-bar">
+                    <div>
+                        <label class="form-label fw-semibold small">หลักสูตร</label>
+                        <select name="course_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">ทุกหลักสูตร / กลาง</option>
+                            {% for c in courses %}
+                            <option value="{{ c.id }}" {% if selected_course_id == c.id %}selected{% endif %}>{{ c.title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="flex-grow-1">
+                        <label class="form-label fw-semibold small">ค้นหา</label>
+                        <input type="text" name="q" class="form-control form-control-sm" value="{{ search or '' }}" placeholder="ค้นหาโจทย์...">
+                    </div>
+                    {% if selected_topic_id %}<input type="hidden" name="topic_id" value="{{ selected_topic_id }}">{% endif %}
+                    <div><button type="submit" class="lms-btn-outline lms-btn-sm mt-4"><i class="fas fa-search"></i> ค้นหา</button></div>
+                </form>
+
+                <div class="qb-topic-pills">
+                    <a href="{{ url_for('lms_bp.admin_question_bank', course_id=selected_course_id) }}"
+                        class="qb-topic-pill {% if not selected_topic_id %}active{% endif %}">ทั้งหมด</a>
+                    {% for t in topics %}
+                    <a href="{{ url_for('lms_bp.admin_question_bank', course_id=selected_course_id, topic_id=t.id) }}"
+                        class="qb-topic-pill {% if selected_topic_id == t.id %}active{% endif %}">
+                        <span class="qb-topic-dot" style="background:{{ t.color }}"></span>
+                        {{ t.name }} ({{ topic_counts.get(t.id, 0) }})
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <!-- Topics -->
+            <div class="col-lg-4">
+                <div class="lms-card mb-3">
+                    <div class="lms-card-header"><h2 class="lms-card-title">หมวดเนื้อหา</h2></div>
+                    <div class="lms-card-body">
+                        <form method="POST" class="mb-3">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="add_topic">
+                            <input type="hidden" name="course_id" value="{{ selected_course_id or '' }}">
+                            <label class="form-label fw-semibold small">ชื่อหมวดใหม่</label>
+                            <input type="text" name="topic_name" class="form-control form-control-sm mb-2" placeholder="เช่น พื้นฐาน Python, ฟังก์ชัน" required>
+                            <div class="row g-2">
+                                <div class="col-8">
+                                    <input type="text" name="topic_description" class="form-control form-control-sm" placeholder="คำอธิบาย (ไม่บังคับ)">
+                                </div>
+                                <div class="col-4">
+                                    <input type="color" name="topic_color" class="form-control form-control-sm form-control-color w-100" value="#6366f1">
+                                </div>
+                            </div>
+                            <button type="submit" class="lms-btn-primary lms-btn-sm mt-2 w-100"><i class="fas fa-plus"></i> เพิ่มหมวด</button>
+                        </form>
+                        <ul class="list-group list-group-flush small">
+                            {% for t in topics %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span><span class="qb-topic-dot d-inline-block me-1" style="background:{{ t.color }}"></span>{{ t.name }}</span>
+                                <form method="POST" class="d-inline" data-lms-confirm="ลบหมวดนี้? คำถามจะไม่ถูกลบ" data-lms-confirm-danger>
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="action" value="delete_topic">
+                                    <input type="hidden" name="topic_id" value="{{ t.id }}">
+                                    <input type="hidden" name="course_id" value="{{ selected_course_id or '' }}">
+                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0">ลบ</button>
+                                </form>
+                            </li>
+                            {% else %}
+                            <li class="list-group-item text-muted px-0">ยังไม่มีหมวด — สร้างด้านบน</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Add / Edit question -->
+            <div class="col-lg-8">
+                <div class="lms-card mb-3" id="qbFormCard">
+                    <div class="lms-card-header">
+                        <h2 class="lms-card-title">{% if edit_item %}แก้ไขคำถาม{% else %}เพิ่มคำถาม{% endif %}</h2>
+                    </div>
+                    <div class="lms-card-body">
+                        <form method="POST" id="qbItemForm">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="{% if edit_item %}edit_item{% else %}add_item{% endif %}">
+                            {% if edit_item %}<input type="hidden" name="item_id" value="{{ edit_item.id }}">{% endif %}
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">หลักสูตร</label>
+                                    <select name="course_id" class="form-select form-select-sm">
+                                        <option value="">กลาง (ใช้ได้ทุกหลักสูตร)</option>
+                                        {% for c in courses %}
+                                        <option value="{{ c.id }}" {% if (edit_item and edit_item.course_id == c.id) or (not edit_item and selected_course_id == c.id) %}selected{% endif %}>{{ c.title }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">หมวดเนื้อหา</label>
+                                    <select name="topic_id" class="form-select form-select-sm">
+                                        <option value="">— ไม่ระบุ —</option>
+                                        {% for t in topics %}
+                                        <option value="{{ t.id }}" {% if (edit_item and edit_item.topic_id == t.id) or (not edit_item and selected_topic_id == t.id) %}selected{% endif %}>{{ t.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">ประเภทคำถาม</label>
+                                    <select name="question_type" class="form-select form-select-sm qb-qtype-select">
+                                        <option value="mc_single" {% if edit_item and edit_item.question_type == 'mc_single' %}selected{% endif %}>ปรนัย (เลือกข้อเดียว)</option>
+                                        <option value="mc_multi" {% if edit_item and edit_item.question_type == 'mc_multi' %}selected{% endif %}>ปรนัย (หลายคำตอบ)</option>
+                                        <option value="true_false" {% if edit_item and edit_item.question_type == 'true_false' %}selected{% endif %}>ถูก / ผิด</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">โจทย์</label>
+                                    <textarea name="question_text" class="form-control" rows="2" required>{{ edit_item.question_text if edit_item else '' }}</textarea>
+                                </div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">A</label><input type="text" name="option_a" class="form-control form-control-sm qb-opt-a" value="{{ edit_item.option_a if edit_item else '' }}" required></div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">B</label><input type="text" name="option_b" class="form-control form-control-sm qb-opt-b" value="{{ edit_item.option_b if edit_item else '' }}" required></div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">C</label><input type="text" name="option_c" class="form-control form-control-sm qb-opt-c" value="{{ edit_item.option_c if edit_item else '' }}"></div>
+                                <div class="col-md-6"><label class="form-label fw-semibold">D</label><input type="text" name="option_d" class="form-control form-control-sm qb-opt-d" value="{{ edit_item.option_d if edit_item else '' }}"></div>
+                                <div class="col-md-4 qb-correct-single">
+                                    <label class="form-label fw-semibold">คำตอบที่ถูก</label>
+                                    <select name="correct_answer" class="form-select form-select-sm">
+                                        {% for letter in ['a','b','c','d'] %}
+                                        <option value="{{ letter }}" {% if edit_item and edit_item.correct_answer|lower == letter %}selected{% endif %}>{{ letter|upper }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-8 qb-correct-multi d-none">
+                                    <label class="form-label fw-semibold">คำตอบที่ถูก (หลายข้อ)</label>
+                                    <div class="d-flex gap-3 flex-wrap">
+                                        {% for letter in ['a','b','c','d'] %}
+                                        <label class="form-check"><input type="checkbox" name="correct_answers_multi" value="{{ letter }}" class="form-check-input" {% if letter in edit_multi %}checked{% endif %}> {{ letter|upper }}</label>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">คำอธิบายเฉลย</label>
+                                    <textarea name="explanation" class="form-control form-control-sm" rows="2">{{ edit_item.explanation if edit_item else '' }}</textarea>
+                                </div>
+                                <div class="col-12 d-flex gap-2">
+                                    <button type="submit" class="lms-btn-primary"><i class="fas fa-save me-1"></i> บันทึก</button>
+                                    {% if edit_item %}
+                                    <a href="{{ url_for('lms_bp.admin_question_bank', course_id=selected_course_id, topic_id=selected_topic_id) }}" class="lms-btn-outline">ยกเลิก</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Question list -->
+        <div class="lms-card">
+            <div class="lms-card-header d-flex justify-content-between align-items-center">
+                <h2 class="lms-card-title mb-0">คำถามในคลัง ({{ items|length }})</h2>
+            </div>
+            <div class="lms-card-body p-0">
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th>หมวดเนื้อหา</th>
+                                <th>โจทย์</th>
+                                <th class="text-center">ประเภท</th>
+                                <th class="text-center" width="100"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for it in items %}
+                            <tr>
+                                <td class="small text-nowrap">
+                                    {% if it.topic %}
+                                    <span class="badge" style="background:{{ it.topic.color }}22;color:{{ it.topic.color }};border:1px solid {{ it.topic.color }}55;">{{ it.topic.name }}</span>
+                                    {% else %}<span class="text-muted">—</span>{% endif %}
+                                </td>
+                                <td>{{ it.question_text[:100] }}{% if it.question_text|length > 100 %}…{% endif %}</td>
+                                <td class="text-center"><span class="badge bg-secondary">{{ it.question_type }}</span></td>
+                                <td class="text-center">
+                                    <div class="qb-item-actions justify-content-center">
+                                        <a href="{{ url_for('lms_bp.admin_question_bank', course_id=selected_course_id, topic_id=selected_topic_id, edit=it.id) }}#qbFormCard" class="lms-btn-icon" title="แก้ไข"><i class="fas fa-pen"></i></a>
+                                        <form method="POST" action="{{ url_for('lms_bp.admin_question_bank_delete', item_id=it.id) }}" class="d-inline" data-lms-confirm="ลบคำถามจากคลัง?" data-lms-confirm-danger>
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="lms-btn-icon danger"><i class="fas fa-trash"></i></button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-5">ยังไม่มีคำถาม — เพิ่มด้านบน</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function applyQbQtypeUi(form) {
+    const sel = form.querySelector('.qb-qtype-select');
+    if (!sel) return;
+    const t = sel.value;
+    form.querySelector('.qb-correct-single')?.classList.toggle('d-none', t === 'mc_multi');
+    form.querySelector('.qb-correct-multi')?.classList.toggle('d-none', t !== 'mc_multi');
+    const c = form.querySelector('.qb-opt-c');
+    const d = form.querySelector('.qb-opt-d');
+    if (c) c.classList.toggle('d-none', t === 'true_false');
+    if (d) d.classList.toggle('d-none', t === 'true_false');
+    if (t === 'true_false') {
+        const a = form.querySelector('.qb-opt-a');
+        const b = form.querySelector('.qb-opt-b');
+        if (a && !a.value) a.value = 'จริง';
+        if (b && !b.value) b.value = 'เท็จ';
+    }
+}
+const qbForm = document.getElementById('qbItemForm');
+if (qbForm) {
+    qbForm.querySelector('.qb-qtype-select')?.addEventListener('change', () => applyQbQtypeUi(qbForm));
+    applyQbQtypeUi(qbForm);
+}
+{% if edit_item %}document.getElementById('qbFormCard')?.scrollIntoView({ behavior: 'smooth' });{% endif %}
+</script>
+{% endblock %}

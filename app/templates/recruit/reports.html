@@ -1,0 +1,170 @@
+{% extends "recruit/base.html" %}
+{% block rc %}
+<header class="rc-top">
+    <div>
+        <p class="rc-kicker">{{ rc_company }} · Reports & Analytics</p>
+        <h1>รายงานวิเคราะห์การสรรหา (Reports & Analytics)</h1>
+        <p class="rc-note">เปลี่ยนข้อมูลการสรรหาให้เป็นการตัดสินใจที่แม่นยำ คำนวณสดจากฐานข้อมูล</p>
+    </div>
+    <div class="rc-actions">
+        <button type="button" class="rc-btn rc-btn-ghost" onclick="window.print()"><i class="fas fa-file-pdf"></i> พิมพ์ / PDF</button>
+        <a class="rc-btn rc-btn-primary" href="{{ url_for('recruit_bp.export', kind='summary') }}"><i class="fas fa-file-excel"></i> Export Excel (ครบทุกชีต)</a>
+    </div>
+</header>
+
+{% include "recruit/_period.html" %}
+
+<form method="get" class="rc-filters">
+    <input type="hidden" name="range" value="{{ period.key }}">
+    {% if period.key == 'custom' %}
+    <input type="hidden" name="from" value="{{ period.from_ym }}">
+    <input type="hidden" name="to" value="{{ period.to_ym }}">
+    {% endif %}
+    <select class="rc-select" name="dept" onchange="this.form.submit()">
+        <option value="">แผนก: ทุกแผนก</option>
+        {% for d in depts_list %}
+        <option value="{{ d }}" {% if dept_filter == d %}selected{% endif %}>แผนก: {{ d }}</option>
+        {% endfor %}
+    </select>
+    <select class="rc-select" name="jl" onchange="this.form.submit()">
+        <option value="">ระดับงาน: ทุก JL</option>
+        {% for lvl in levels_list %}
+        <option value="{{ lvl }}" {% if jl_filter == lvl %}selected{% endif %}>ระดับ: {{ lvl }}</option>
+        {% endfor %}
+    </select>
+    {% if dept_filter or jl_filter %}
+    <a class="rc-btn rc-btn-ghost" href="{{ url_for('recruit_bp.reports', range=period.key, **({'from': period.from_ym, 'to': period.to_ym} if period.key == 'custom' else {})) }}"><i class="fas fa-rotate-left"></i> ล้างตัวกรอง</a>
+    {% endif %}
+</form>
+
+<section class="rc-kpis">
+    <div class="rc-kpi"><i class="fas fa-user-check"></i><div><span>รับเข้าทำงานรวม</span><b>{{ metrics.hired }}</b><small>จากผู้สมัคร {{ metrics.candidates }} คน</small></div></div>
+    <div class="rc-kpi"><i class="fas fa-clock"></i><div><span>เวลาเฉลี่ยปิดตำแหน่ง</span><b>{{ metrics.avg_fill }} วัน</b><small>Avg. Time to Fill</small></div></div>
+    <div class="rc-kpi"><i class="fas fa-hourglass-half"></i><div><span>เวลาเฉลี่ยรับเข้า</span><b>{{ metrics.avg_hire }} วัน</b><small>Avg. Time to Hire</small></div></div>
+    <div class="rc-kpi"><i class="fas fa-file-signature"></i><div><span>อัตราตอบรับข้อเสนอ</span><b>{{ metrics.offer_rate }}%</b><small>Offer Acceptance</small></div></div>
+    <div class="rc-kpi"><i class="fas fa-bullseye"></i><div><span>SLA Achievement</span><b>{{ metrics.sla }}%</b><small>ตามแผน {{ metrics.on_track }} ตำแหน่ง</small></div></div>
+    <div class="rc-kpi"><i class="fas fa-filter-circle-dollar"></i><div><span>อัตราแปลงรวม</span><b>{{ overall_conversion }}%</b><small>สมัคร → รับเข้าทำงาน</small></div></div>
+</section>
+
+<section class="rc-grid">
+    <article class="rc-card">
+        <h2>
+            <span>HIRING PLAN VS ACTUAL</span>
+            <span class="rc-legend">
+                <span><i class="rc-dot" style="background:#d6b25e"></i>แผน ({{ metrics.plan_total }})</span>
+                <span><i class="rc-dot" style="background:#0f3d32"></i>รับจริง ({{ metrics.actual_total }})</span>
+                <span class="rc-pill {{ 'bad' if metrics.plan_total > metrics.actual_total else 'ok' }}">คงเหลือ {{ [metrics.plan_total - metrics.actual_total, 0]|max }}</span>
+            </span>
+        </h2>
+        <div class="rc-bars">
+            {% for m in metrics.months %}
+            <div class="rc-bar {% if m.is_current %}is-now{% endif %}" title="{{ m.label }} — แผน {{ m.plan }} / จริง {{ m.actual }}">
+                <span class="rc-pair">
+                    <span class="rc-col-bar" style="--h: {{ (100 * m.plan / metrics.plan_actual_peak)|round if m.plan > 0 else 4 }}">
+                        {% if m.plan > 0 %}<em>{{ m.plan }}</em>{% endif %}
+                        <i class="plan {% if m.plan == 0 %}zero{% endif %}"></i>
+                    </span>
+                    <span class="rc-col-bar" style="--h: {{ (100 * m.actual / metrics.plan_actual_peak)|round if m.actual > 0 else 4 }}">
+                        {% if m.actual > 0 %}<em>{{ m.actual }}</em>{% endif %}
+                        <i class="{% if m.actual == 0 %}zero{% endif %}"></i>
+                    </span>
+                </span>
+                <span class="rc-bar-lbl" title="{{ m.label }}">{{ m.short_label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </article>
+
+    <article class="rc-card">
+        <h2>
+            <span>RECRUITMENT FUNNEL</span>
+            <span class="rc-pill ok">Overall Conversion {{ overall_conversion }}%</span>
+        </h2>
+        <div class="rc-funnel">
+            {% for row in metrics.funnel %}
+            <a class="rc-funnel-row" href="{{ url_for('recruit_bp.candidates', stage=row.key) }}">
+                <div class="rc-funnel-track">
+                    <div class="rc-funnel-bar" style="width: {{ row.bar_pct }}%; background: {{ row.color }};">
+                        <span>{{ row.label }}</span>
+                        <small>{{ row.count }} คน</small>
+                    </div>
+                </div>
+                <div class="rc-funnel-stat">
+                    <b>{{ row.count }}</b>
+                    <small>({{ row.pct }}%)</small>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+    </article>
+</section>
+
+<section class="rc-grid-3">
+    <article class="rc-card">
+        <h2>TIME TO FILL BY DEPARTMENT</h2>
+        {% for row in departments %}
+        <div style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px">
+                <span><b>{{ row.name }}</b> <small class="rc-note">(รับแล้ว {{ row.hires }}/{{ row.vacancies }})</small></span>
+                <b style="color:{{ '#dc2626' if row.days > 35 else ('#d97706' if row.days > 25 else '#166534') }}">{{ row.days }} วัน</b>
+            </div>
+            <div class="rc-h">
+                <i style="width: {{ (100 * row.days / dept_max)|round }}%; background: {{ '#ef4444' if row.days > 35 else ('#f59e0b' if row.days > 25 else '#1f7a4d') }}"></i>
+            </div>
+        </div>
+        {% else %}
+        <p class="rc-note">ยังไม่มีข้อมูล</p>
+        {% endfor %}
+    </article>
+
+    <article class="rc-card">
+        <h2>SOURCE EFFECTIVENESS</h2>
+        <div class="rc-chart-split">
+            <div class="rc-donut" style="background: conic-gradient({% for row in source_rows %}{{ row.color }} {{ row.pct_start }}% {{ row.pct_end }}%{% if not loop.last %}, {% endif %}{% else %}#e5e7eb 0% 100%{% endfor %})">
+                <span><b>{{ metrics.candidates }}</b><small>ผู้สมัคร</small></span>
+            </div>
+            <div>
+                {% for row in source_rows %}
+                <div class="rc-list-item" style="padding:5px 0">
+                    <span><i class="rc-dot" style="background:{{ row.color }}"></i><b>{{ row.name }}</b></span>
+                    <span>แปลง <b>{{ row.conversion }}%</b> ({{ row.hires }}/{{ row.count }})</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </article>
+
+    <article class="rc-card">
+        <h2>REQUISITION AGING</h2>
+        {% set ok_pct = (100 * aging.ok / aging_total)|round|int %}
+        {% set warn_pct = (100 * aging.warn / aging_total)|round|int %}
+        <div class="rc-chart-split">
+            <div class="rc-donut" style="background: conic-gradient(#1f7a4d 0% {{ ok_pct }}%, #f59e0b {{ ok_pct }}% {{ ok_pct + warn_pct }}%, #ef4444 {{ ok_pct + warn_pct }}% 100%)">
+                <span><b>{{ metrics.open_positions }}</b><small>ตำแหน่งเปิด</small></span>
+            </div>
+            <div>
+                <div class="rc-list-item" style="padding:6px 0"><span><i class="rc-dot" style="background:#1f7a4d"></i>ตามแผน (On Track)</span><b>{{ aging.ok }} ตำแหน่ง</b></div>
+                <div class="rc-list-item" style="padding:6px 0"><span><i class="rc-dot" style="background:#f59e0b"></i>เสี่ยง (At Risk)</span><b>{{ aging.warn }} ตำแหน่ง</b></div>
+                <div class="rc-list-item" style="padding:6px 0"><span><i class="rc-dot" style="background:#ef4444"></i>เกินกำหนด (Overdue)</span><b>{{ aging.bad }} ตำแหน่ง</b></div>
+            </div>
+        </div>
+    </article>
+</section>
+
+<section class="rc-card" style="margin-top:12px">
+    <h2>
+        <span><i class="fas fa-lightbulb" style="color:#d97706"></i> KEY INSIGHTS & ACTIONABLE RECOMMENDATIONS</span>
+        <a class="rc-btn rc-btn-primary rc-btn-sm" href="{{ url_for('recruit_bp.requisitions') }}">ดูรายละเอียดตำแหน่ง →</a>
+    </h2>
+    <div class="rc-grid-3" style="margin-top:6px">
+        {% for kind, text in insights %}
+        <div style="padding:10px 12px;border-radius:12px;background:var(--rc-surface);border:1px solid var(--rc-line)">
+            <span class="rc-pill {{ 'bad' if kind=='bad' else ('warn' if kind=='slow' else 'ok') }}" style="margin-bottom:6px">{{ 'ต้องเร่งดำเนินการ' if kind=='bad' else ('จุดที่ควรติดตาม' if kind=='slow' else 'จุดแข็งของการสรรหา') }}</span>
+            <p style="margin:4px 0 0;font-size:0.84rem;font-weight:600">{{ text }}</p>
+        </div>
+        {% else %}
+        <p class="rc-note">ยังมีข้อมูลไม่พอสำหรับข้อสังเกต</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

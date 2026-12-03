@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+
+{% block content %}
+{% set cat_label = {'shirt':'เสื้อ','pants':'กางเกง','set':'ชุดเซ็ต'} %}
+{% set gender_label = {'male':'ชาย','female':'หญิง','unisex':'ทุกเพศ'} %}
+<div class="uf-app">
+    {% include "uniform/_proxy.html" %}
+    <a href="{{ url_for('uniform_bp.shop') }}" class="uf-chip" style="margin-bottom:12px"><i class="fas fa-arrow-left"></i> ร้านค้า</a>
+    <div class="uf-detail">
+        {% set photo = uniform_image(product) %}
+        <div class="uf-gallery{% if photo %} has-photo{% endif %}">
+            <button type="button" class="uf-fav {{ 'on' if favorited }}" data-uf-fav="{{ product.id }}" aria-label="รายการโปรด" aria-pressed="{{ 'true' if favorited else 'false' }}">
+                <i class="{{ 'fas' if favorited else 'far' }} fa-heart"></i>
+            </button>
+            {% if photo %}
+            <button type="button" class="uf-zoom-stage" data-uf-zoom="{{ url_for('static', filename=photo) }}" data-uf-zoom-name="{{ product.name }}" aria-label="ซูมดู {{ product.name }}">
+                <img src="{{ url_for('static', filename=photo) }}" alt="{{ product.name }}">
+                <span class="uf-zoom-hint"><i class="fas fa-search-plus"></i> ซูมดูสินค้า</span>
+            </button>
+            {% else %}
+            <i class="{{ product.icon or 'fas fa-shirt' }}"></i>
+            {% endif %}
+        </div>
+        <div>
+            <div class="uf-card-cat">{{ cat_label.get(product.category, product.category) }} · {{ gender_label.get(product.gender, product.gender) }}</div>
+            <h1 style="font-size:1.6rem;font-weight:800;margin:4px 0 8px">{{ product.name }}</h1>
+            <p class="uf-note">{{ product.description }}</p>
+            {% if product.fabric_info %}<p class="uf-note"><i class="fas fa-layer-group"></i> {{ product.fabric_info }}</p>{% endif %}
+            {% if product.care_notes %}<p class="uf-note"><i class="fas fa-soap"></i> {{ product.care_notes }}</p>{% endif %}
+
+            <div style="margin-top:16px;font-weight:700">เลือกขนาด{% if product.size_mode == 'waist' %} (เอว){% endif %}</div>
+            {% if recommended %}
+            <p class="uf-rec">{{ suggestion_note }}: {{ recommended|join(', ') }}</p>
+            {% endif %}
+            <div class="uf-sizes" role="group" aria-label="เลือกขนาด">
+                {% for v in variants %}
+                <button type="button" class="uf-size {{ 'rec' if v.size_label in recommended }}" data-uf-size="{{ v.id }}" aria-pressed="false">{{ v.size_label }}</button>
+                {% endfor %}
+            </div>
+
+            {% if cuts %}
+            <div class="uf-step-label">เลือกแบบชุด</div>
+            <div class="uf-cuts" role="group" aria-label="เลือกแบบชุด">
+                {% for code, label in cuts %}
+                <button type="button" class="uf-cut" data-uf-cut="{{ code }}" aria-pressed="false">{{ label }}</button>
+                {% endfor %}
+            </div>
+            {% for code, label in cuts if 'เฉพาะแผนก' in label %}
+            <p class="uf-note">แบบกางเกงซิปใช้กับแผนกที่กำหนด แอดมินตรวจอีกครั้งตอนยืนยันคำขอ</p>
+            {% endfor %}
+            {% endif %}
+
+            {% if extra_sizes %}
+            <div style="font-weight:700">ขนาดกางเกง (เอว)</div>
+            <div class="uf-sizes" role="group" aria-label="เลือกเอวกางเกง">
+                {% for s in extra_sizes %}
+                <button type="button" class="uf-size {{ 'rec' if s in recommended }}" data-uf-extra="{{ s }}" aria-pressed="false">{{ s }}</button>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <label class="uf-qty-field">จำนวน
+                <input id="ufQty" class="uf-input" type="number" min="1" max="20" value="1" inputmode="numeric">
+            </label>
+            {% if product.needs_hemming %}
+            <label class="uf-check"><input type="checkbox" id="ufHemming"> ตัดขากางเกง ({{ campaign.hemming_fee if campaign else 30 }} บาท/ตัว)</label>
+            {% endif %}
+
+            {% if order %}
+            <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.order_view', order_id=order.id) }}">ดูคำขอ {{ order.order_no }}</a>
+            <p class="uf-note" style="margin-top:8px">ส่งคำขอในรอบนี้แล้ว หากต้องการเปลี่ยนต้องยกเลิกคำขอก่อน</p>
+            {% elif not allowed %}
+            <button type="button" class="uf-btn uf-btn-primary" disabled><i class="fas fa-lock"></i> ไม่ใช่ชุดของหน่วยงานคุณ</button>
+            <p class="uf-note" style="margin-top:8px;color:var(--uf-warn)">{{ lock_reason or 'สินค้านี้ไม่ตรงกับชุดของหน่วยงานคุณ' }}{% if job_profile %} · สิทธิ์ของคุณ: {{ job_profile.track }} ({{ job_profile.badge }}){% endif %}</p>
+            {% else %}
+            <button type="button" class="uf-btn uf-btn-primary" id="ufAddCart" data-product="{{ product.id }}" data-size-mode="{{ product.size_mode }}" {% if not campaign_open %}disabled{% endif %}>
+                <i class="fas fa-bag-shopping"></i> {% if campaign_open %}ใส่ตะกร้า{% else %}ยังไม่เปิดรอบ{% endif %}
+            </button>
+            <a id="ufGoCart" class="uf-btn uf-btn-ghost" href="{{ url_for('uniform_bp.cart') }}" hidden style="margin-top:8px;width:100%">ไปตะกร้า</a>
+            {% endif %}
+            {% if pants_follow %}
+            <section id="ufPantsStep" class="uf-pants-step" hidden>
+                <h2>ขั้นต่อไป เลือกกางเกง</h2>
+                <p class="uf-note">เลือกไซซ์เสื้อแล้ว เลือกทรงกางเกงที่เข้ากับเพศ</p>
+                <div class="uf-pants-grid">
+                    {% for pant in pants_follow if pant.style != 'factory_pants' %}
+                    <a class="uf-pants-card" href="{{ url_for('uniform_bp.product_detail', slug=pant.slug) }}">
+                        <b>{{ pant.name }}</b>
+                        <span>เลือกไซซ์กางเกง</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% if pants_follow|selectattr('style', 'equalto', 'factory_pants')|list %}
+                <h3>กางเกงโรงงาน</h3>
+                <p class="uf-note">ฝ่ายผลิตและโรงงานเลือกคู่เสื้อโปโลได้ 2 สี</p>
+                <div class="uf-pants-grid">
+                    {% for pant in pants_follow if pant.style == 'factory_pants' %}
+                    <a class="uf-pants-card" href="{{ url_for('uniform_bp.product_detail', slug=pant.slug) }}">
+                        <b>{{ pant.name }}</b>
+                        <span>เลือกไซซ์เอว</span>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </section>
+            {% endif %}
+            <p class="uf-note" style="margin-top:10px">นับโควต้า:
+                {% if product.shirt_units %}เสื้อ {{ product.shirt_units }} ตัว{% endif %}
+                {% if product.shirt_units and product.pants_units %} + {% endif %}
+                {% if product.pants_units %}กางเกง {{ product.pants_units }} ตัว{% endif %}
+                ต่อ 1 ชิ้น
+            </p>
+        </div>
+    </div>
+
+    {% if chart %}
+    <h2 style="margin:22px 0 8px;font-size:1.1rem">ตารางไซซ์</h2>
+    <div class="uf-table-wrap">
+        <table class="uf-table">
+            <thead>
+                <tr>
+                    <th>ไซซ์</th>
+                    {% for col in chart_cols or [] %}<th>{{ col.label }}</th>{% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+            {% for row in chart %}
+            <tr>
+                <td>{{ row.size }}</td>
+                {% for col in chart_cols or [] %}<td>{{ row.get(col.key, '') }}</td>{% endfor %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% if related %}
+    <h2 style="margin:22px 0 8px;font-size:1.1rem">คุณอาจสนใจ</h2>
+    <div class="uf-grid uf-also">
+        {% for r in related %}
+        <a class="uf-card" href="{{ url_for('uniform_bp.product_detail', slug=r.slug) }}">
+            <div class="uf-card-media" style="aspect-ratio: 16/10">
+                {% set related_photo = uniform_image(r) %}
+                {% if related_photo %}
+                <img src="{{ url_for('static', filename=related_photo) }}" alt="{{ r.name }}" loading="lazy">
+                {% else %}
+                <i class="{{ r.icon or 'fas fa-shirt' }}"></i>
+                {% endif %}
+            </div>
+            <div class="uf-card-body"><div class="uf-card-name">{{ r.name }}</div></div>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if campaign and campaign_open %}
+    <div class="uf-sticky-cart">
+        <a class="uf-sticky-inner" href="{{ url_for('uniform_bp.cart') }}">
+            <span class="uf-sticky-label"><i class="fas fa-bag-shopping"></i> ตะกร้า <strong id="ufCartCount" data-uf-cart-count>{{ totals.count }}</strong> ชิ้น</span>
+            <span class="uf-sticky-meta">ไปตะกร้า</span>
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js', v='zoom2') }}"></script>
+{% endblock %}

@@ -1,0 +1,734 @@
+/* Native app shell — iOS / Android feel on mobile & PWA */
+:root {
+    --app-bg: #f2f2f7;
+    --app-card: #ffffff;
+    --app-border: rgba(60, 60, 67, 0.12);
+    --app-tabbar-h: 56px;
+    --app-primary: #4361ee;
+    --app-safe-top: env(safe-area-inset-top, 0px);
+    --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --app-gutter-x: max(16px, env(safe-area-inset-left, 0px));
+    --app-gutter-x-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+body.dark-mode {
+    --app-bg: #000000;
+    --app-card: #1c1c1e;
+    --app-border: rgba(84, 84, 88, 0.65);
+}
+
+/* Per-module accent colors */
+body.app-native-kaizen { --module-accent: #10b981; }
+body.app-native-lms { --module-accent: #6366f1; }
+body.app-native-car { --module-accent: #f59e0b; }
+body.app-native-oil { --module-accent: #22c55e; }
+body.app-native-oil-sales { --module-accent: #4361ee; }
+body.app-native-uniform { --module-accent: #c4a35a; }
+body.app-native-skill { --module-accent: #0f766e; }
+body.app-native-tide { --module-accent: #0ea5e9; }
+body.app-native-portal { --module-accent: #4361ee; }
+
+/* ── Mobile content shell — all pages ── */
+@media (max-width: 768px) {
+    body > .main-content-shell {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding-left: var(--app-gutter-x) !important;
+        padding-right: var(--app-gutter-x-right) !important;
+        box-sizing: border-box;
+    }
+
+    body:not(.portal-has-mobile-bar):not(.app-native) > .main-content-shell {
+        margin-top: 80px !important;
+    }
+
+    body.portal-has-mobile-bar > .main-content-shell,
+    body.app-native > .main-content-shell {
+        margin-top: 0 !important;
+    }
+
+    body.app-native:not(.portal-has-mobile-bar) > .main-content-shell {
+        padding-top: max(8px, var(--app-safe-top));
+    }
+
+    body.app-native .alert {
+        margin: 10px 0 0;
+        border-radius: 14px;
+        border: none;
+        font-size: 0.84rem;
+    }
+
+    /* Avoid double horizontal inset from inner wrappers */
+    body.app-native-portal .sa-portal {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    body.app-native-kaizen .kz-app,
+    body.app-native-kaizen .kz-page {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    body.app-native-kaizen .kz-topbar {
+        margin-left: 0;
+        margin-right: 0;
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    body.app-native-portal .sa-toolbar {
+        margin-left: 0;
+        margin-right: 0;
+    }
+
+    body.app-native-tide > .main-content-shell .tide-wrap,
+    body .tide-wrap {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    body.app-native-oil-sales .os-app,
+    .os-app {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    body.app-native-uniform .uf-app,
+    .uf-app {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    body.app-native-portal .pf-wrap,
+    .pf-wrap {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    .lms-hero {
+        margin-left: 0;
+        margin-right: 0;
+        border-radius: 14px;
+    }
+
+    .lms-page {
+        padding-left: 0;
+        padding-right: 0;
+    }
+
+    body > .main-content-shell:has(.cd-page),
+    body > .main-content-shell:has(.lp-page) {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        background: var(--lu-bg);
+    }
+
+    body:has(.cd-page),
+    body:has(.lp-page) {
+        background: var(--lu-bg) !important;
+    }
+
+    body.app-native-lms > .main-content-shell:has(.cd-page),
+    body.app-native-lms > .main-content-shell:has(.lp-page) {
+        background: var(--lu-bg) !important;
+    }
+
+    .cd-page,
+    .lp-page {
+        min-height: auto;
+    }
+
+    body.app-native {
+        background: var(--app-bg) !important;
+    }
+
+    /* container-fluid inside shell — inherit inset from parent */
+    body > .main-content-shell > .container-fluid {
+        padding-left: 0;
+        padding-right: 0;
+        max-width: 100%;
+    }
+}
+
+/* ── Global native body ── */
+body.app-native {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    font-family: 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+@media (max-width: 768px) {
+    body.app-native {
+        background: var(--app-bg) !important;
+        overscroll-behavior-y: contain;
+    }
+
+    body.app-native .navbar,
+    body.portal-has-mobile-bar .navbar {
+        display: none !important;
+    }
+
+    /* Native-shell notification bell (navbar bell is hidden with navbar) */
+    .app-native-notif-btn {
+        display: none;
+        position: fixed;
+        top: max(10px, var(--app-safe-top));
+        right: max(12px, var(--app-gutter-x-right));
+        z-index: 1050;
+        width: 44px;
+        height: 44px;
+        border: none;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: saturate(180%) blur(12px);
+        -webkit-backdrop-filter: saturate(180%) blur(12px);
+        color: #64748b;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+        border: 0.5px solid var(--app-border);
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body.portal-has-mobile-bar .app-native-notif-btn {
+        display: none !important;
+    }
+
+    body.app-native:not(.portal-has-mobile-bar) .app-native-notif-btn {
+        display: flex;
+    }
+
+    body.dark-mode.app-native .app-native-notif-btn {
+        background: rgba(28, 28, 30, 0.92);
+        color: #a1a1aa;
+    }
+
+    .app-native-notif-btn:active {
+        transform: scale(0.94);
+    }
+
+    .app-native-notif-badge {
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #fff;
+        font-size: 0.62rem;
+        font-weight: 700;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        border: 2px solid var(--app-card, #fff);
+    }
+
+    body.app-native .dev-footer {
+        display: none !important;
+    }
+
+    body.app-native > .main-content-shell {
+        flex: 1;
+    }
+}
+
+/* ── Bottom tab bar (Portal super-app) ── */
+.app-tabbar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    body.app-native-portal {
+        padding-bottom: calc(var(--app-tabbar-h) + var(--app-safe-bottom));
+    }
+
+    .app-tabbar {
+        display: flex;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 1040;
+        height: calc(var(--app-tabbar-h) + var(--app-safe-bottom));
+        padding: 0 max(8px, env(safe-area-inset-left, 0px)) var(--app-safe-bottom) max(8px, env(safe-area-inset-right, 0px));
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(14px) saturate(1.4);
+        -webkit-backdrop-filter: blur(14px) saturate(1.4);
+        border-top: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 -4px 24px rgba(15, 23, 42, 0.06);
+        justify-content: space-around;
+        align-items: stretch;
+    }
+
+    body.dark-mode .app-tabbar {
+        background: rgba(16, 16, 36, 0.92);
+        border-top-color: #2a2a4a;
+    }
+
+    .app-tab {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 6px 4px;
+        margin: 6px 2px;
+        border-radius: 12px;
+        text-decoration: none;
+        color: #64748b;
+        font-size: 0.62rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        transition: color 0.15s ease, background 0.15s ease;
+        min-height: 44px;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    .app-tab i {
+        font-size: 1.15rem;
+        line-height: 1;
+    }
+
+    .app-tab.active {
+        color: var(--portal-nav-accent, var(--app-primary));
+        background: var(--portal-nav-accent-soft, rgba(67, 97, 238, 0.1));
+    }
+
+    body.dark-mode .app-tab { color: #94a3b8; }
+    body.dark-mode .app-tab.active {
+        color: #a5b4fc;
+        background: rgba(99, 102, 241, 0.18);
+    }
+
+    .app-tab:active {
+        opacity: 0.65;
+    }
+
+    html[lang="en"] .app-tab {
+        font-size: 0.58rem;
+        letter-spacing: -0.02em;
+    }
+
+    /* Hide portal tabbar inside apps with own module nav */
+    body.app-native-kaizen .app-tabbar,
+    body.app-native-lms .app-tabbar,
+    body.app-native-car .app-tabbar,
+    body.app-native-oil .app-tabbar,
+    body.app-native-oil-sales .app-tabbar,
+    body.app-native-tide .app-tabbar,
+    body.app-native-uniform .app-tabbar {
+        display: none !important;
+    }
+}
+
+/* ── Shared bottom module navigation (all apps) ── */
+.app-bottom-tabbar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    body.app-native-lms,
+    body.app-native-car,
+    body.app-native-oil,
+    body.app-native-oil-sales,
+    body.app-native-tide,
+    body.app-native-uniform {
+        padding-bottom: calc(64px + var(--app-safe-bottom));
+    }
+
+    body.app-native .floating-actions {
+        bottom: calc(64px + var(--app-safe-bottom) + 12px);
+        right: 16px;
+    }
+
+    /* Fixed bottom tab bar (injected at end of body) */
+    body.app-native .app-bottom-tabbar {
+        display: flex;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 1040;
+        justify-content: space-around;
+        align-items: stretch;
+        gap: 0;
+        margin: 0;
+        padding: 0;
+        padding-bottom: var(--app-safe-bottom);
+        height: calc(56px + var(--app-safe-bottom));
+        overflow: visible;
+        background: rgba(255, 255, 255, 0.82);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        border-top: 0.5px solid var(--app-border);
+        border-radius: 0;
+    }
+
+    body.dark-mode.app-native .app-bottom-tabbar {
+        background: rgba(28, 28, 30, 0.88);
+    }
+
+    /* Kaizen nav in header — fixed bottom on mobile */
+    body.app-native-kaizen .kz-nav.app-module-nav {
+        display: flex;
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 1040;
+        justify-content: space-around;
+        align-items: stretch;
+        gap: 0;
+        margin: 0;
+        padding: 0;
+        padding-bottom: var(--app-safe-bottom);
+        height: calc(56px + var(--app-safe-bottom));
+        overflow: visible;
+        background: rgba(255, 255, 255, 0.82);
+        backdrop-filter: saturate(180%) blur(20px);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        border-top: 0.5px solid var(--app-border);
+        border-radius: 0;
+    }
+
+    body.app-native-kaizen .kz-nav.app-module-nav .kz-nav-item {
+        min-width: 0;
+    }
+
+    body.app-native-kaizen .kz-nav.app-module-nav .kz-nav-item span {
+        display: block !important;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.1;
+    }
+
+    body.dark-mode.app-native-kaizen .kz-nav.app-module-nav {
+        background: rgba(28, 28, 30, 0.88);
+    }
+
+    body.app-native .app-module-nav-item {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 6px 2px;
+        margin: 0;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        font-size: clamp(0.48rem, 2.2vw, 0.6rem);
+        font-weight: 600;
+        color: #8e8e93;
+        min-height: 48px;
+        min-width: 0;
+        text-decoration: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    body.app-native .app-module-nav-item i {
+        font-size: 1.2rem;
+        line-height: 1;
+    }
+
+    body.app-native .app-module-nav-item span {
+        display: block !important;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        line-height: 1.1;
+    }
+
+    html[lang="en"] body.app-native .app-module-nav-item span,
+    html[lang="en"] body.app-native-kaizen .kz-nav.app-module-nav .kz-nav-item span {
+        font-size: 0.62rem;
+        letter-spacing: -0.02em;
+        padding: 0 2px;
+    }
+
+    body.app-native .app-module-nav-item.active {
+        background: transparent;
+        color: var(--module-accent, var(--app-primary));
+        box-shadow: none;
+    }
+
+    body.app-native .app-module-nav-item.app-module-nav-admin.active {
+        color: #6366f1;
+    }
+
+    body.app-native .app-module-nav-item:active {
+        opacity: 0.6;
+    }
+
+    /* Center FAB-style primary action */
+    body.app-native .app-module-nav-fab {
+        position: relative;
+    }
+
+    body.app-native .app-module-nav-fab i {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--module-accent, #4361ee), color-mix(in srgb, var(--module-accent, #4361ee) 80%, #000));
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.05rem;
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--module-accent, #4361ee) 40%, transparent);
+        margin-top: -16px;
+    }
+
+    body.app-native .app-module-nav-fab.active i {
+        filter: brightness(0.92);
+    }
+
+    body.app-native .app-module-nav-fab span {
+        margin-top: -2px;
+    }
+}
+
+/* ── Kaizen: bottom tab navigation on mobile ── */
+@media (max-width: 768px) {
+    body.app-native-kaizen {
+        padding-bottom: calc(64px + var(--app-safe-bottom));
+    }
+
+    body.app-native-kaizen .kz-app {
+        max-width: 100%;
+        padding-top: 0;
+    }
+
+    body.app-native-kaizen .kz-page {
+        padding-bottom: calc(24px + var(--app-safe-bottom));
+    }
+
+    body.app-native-kaizen .kz-topbar {
+        position: sticky;
+        top: var(--portal-mobile-sticky-top, 0);
+        z-index: 50;
+        padding: 8px 0 6px;
+        background: rgba(242, 242, 247, 0.75);
+        backdrop-filter: saturate(180%) blur(16px);
+        -webkit-backdrop-filter: saturate(180%) blur(16px);
+        border-bottom: 0.5px solid var(--app-border);
+    }
+
+    body.app-native-kaizen .kz-topbar-shell {
+        border-radius: 16px;
+        box-shadow: 0 2px 14px rgba(15, 23, 42, 0.05);
+    }
+
+    body.dark-mode.app-native-kaizen .kz-topbar {
+        background: var(--kz-topbar-wrap-bg, rgba(26, 26, 46, 0.96));
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border-bottom-color: rgba(51, 65, 85, 0.55);
+    }
+
+    /* Legacy kz-nav-item aliases — inherit from .app-module-nav-item */
+    body.app-native-kaizen .kz-nav-item.active {
+        color: var(--kz-primary, var(--module-accent));
+    }
+
+    body.app-native-kaizen .kz-nav-admin.active {
+        color: #6366f1;
+    }
+}
+
+/* ── Portal mobile native polish ── */
+@media (max-width: 768px) {
+    body.app-native-portal .sa-portal {
+        padding: 0 0 calc(16px + var(--app-safe-bottom));
+        padding-top: 0;
+        background: var(--app-bg);
+        min-height: 100dvh;
+    }
+
+    body.app-native-portal .sa-header {
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+
+    body.app-native-portal .sa-spotlight {
+        margin-bottom: 10px;
+    }
+
+    body.app-native-portal .sa-search-top .sa-search {
+        border-radius: 12px;
+        background: rgba(118, 118, 128, 0.12);
+        border: none;
+        padding: 11px 14px 11px 40px;
+        font-size: 1rem;
+    }
+
+    body.app-native-portal .sa-launcher-head {
+        position: sticky;
+        top: var(--portal-mobile-sticky-top, 0);
+        z-index: 30;
+        background: rgba(242, 242, 247, 0.96);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 0.5px solid var(--app-border);
+    }
+
+    body.dark-mode.app-native-portal .sa-launcher-head {
+        background: rgba(28, 28, 30, 0.96);
+    }
+
+    body.app-native-portal .sa-toolbar {
+        position: static;
+        background: transparent;
+        border: none;
+        padding: 0;
+    }
+
+    body.app-native-portal .sa-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+
+    body.app-native-portal .sa-app {
+        border-radius: 20px;
+        padding: 16px 14px;
+        min-height: 148px;
+        border: none;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    body.app-native-portal .sa-app:active {
+        transform: scale(0.97);
+        transition: transform 0.1s ease;
+    }
+
+    body.app-native-portal .sa-app-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        margin-bottom: 10px;
+    }
+
+    body.app-native-portal .sa-search {
+        border-radius: 12px;
+        background: rgba(118, 118, 128, 0.12);
+        border: none;
+        padding: 11px 14px 11px 40px;
+        font-size: 1rem;
+    }
+
+    body.app-native-portal .pt-tide-wrap {
+        margin-bottom: 6px;
+    }
+
+    body.app-native-portal .sa-cat-btn {
+        border-radius: 999px;
+        padding: 7px 14px;
+        border: none;
+        background: rgba(118, 118, 128, 0.1);
+    }
+
+    body.app-native-portal .sa-cat-btn.active {
+        background: var(--sa-primary);
+    }
+}
+
+/* ── Desktop: keep kaizen nav as pills ── */
+@media (min-width: 769px) {
+    body.app-native-kaizen .kz-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: var(--kz-topbar-wrap-bg, rgba(241, 245, 249, 0.9));
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        margin-bottom: 4px;
+    }
+
+    body.dark-mode.app-native-kaizen .kz-topbar {
+        background: var(--kz-topbar-wrap-bg, rgba(26, 26, 46, 0.96));
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+}
+
+/* Smooth page feel */
+body.app-native a,
+body.app-native button {
+    touch-action: manipulation;
+}
+
+body.app-native input,
+body.app-native select,
+body.app-native textarea {
+    font-size: 16px; /* prevent iOS zoom on focus */
+}
+
+@media (max-width: 768px) {
+    body.app-native-kaizen .kz-page-form {
+        padding-bottom: calc(80px + var(--app-safe-bottom));
+    }
+
+    /* LMS: hide horizontal subnav — bottom tabs replace it */
+    body.app-native-lms .lms-user-nav-bar .lms-subnav,
+    body.app-native-lms .lms-user-nav-bar .lms-nav-primary {
+        display: none;
+    }
+
+    body.app-native-lms .lms-user-nav-bar {
+        justify-content: flex-end;
+        margin-top: 8px;
+        background: transparent;
+        border: 0;
+        box-shadow: none;
+        padding: 0;
+    }
+
+    body.app-native-lms .lms-hero {
+        padding-bottom: 8px;
+    }
+
+    body.app-native-lms .lms-page {
+        padding-bottom: calc(16px + var(--app-safe-bottom));
+    }
+
+    /* Car */
+    body.app-native-car .car-crumb {
+        display: none;
+    }
+
+    /* Oil welfare */
+    body.app-native-oil .d-flex.justify-content-end.mb-3 {
+        display: none !important;
+    }
+
+    /* Oil sales: bottom tabs replace horizontal tabs */
+    body.app-native-oil-sales .os-tabs {
+        display: none;
+    }
+
+    body.app-native-oil-sales .os-app {
+        padding-bottom: calc(16px + var(--app-safe-bottom));
+    }
+
+    body.app-native-oil-sales .os-back {
+        display: none;
+    }
+
+    /* Tide */
+    body.app-native-tide .tide-wrap {
+        padding-bottom: calc(24px + var(--app-safe-bottom));
+    }
+}

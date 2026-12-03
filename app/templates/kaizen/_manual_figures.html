@@ -1,0 +1,102 @@
+{# Visual figure blocks for Kaizen user manual — prefer real screenshots #}
+{% macro figure(kind, caption='', shots=none) %}
+<figure class="kz-manual-figure kz-manual-figure--{{ kind }}">
+    {# Prefer explicit shots arg; fall back to page context figure_images (needs import with context) #}
+    {% set img_map = shots if shots is not none else (figure_images if figure_images is defined else {}) %}
+    {% set shot = img_map.get(kind) if img_map else none %}
+    {% if shot %}
+    <div class="kz-mf-shot">
+        <img src="{{ shot }}" alt="{{ caption or kind }}" loading="lazy">
+    </div>
+    {% elif kind == 'roles' %}
+    <div class="kz-mf-roles" aria-hidden="true">
+        <div class="kz-mf-role tone-emerald"><i class="fas fa-user"></i><strong>พนักงาน</strong><span>ส่ง · ติดตาม · แกลเลอรี</span></div>
+        <div class="kz-mf-role tone-sky"><i class="fas fa-chart-line"></i><strong>หัวหน้า JL7+</strong><span>Dashboard ทีม</span></div>
+        <div class="kz-mf-role tone-violet"><i class="fas fa-user-tie"></i><strong>หัวหน้าตรวจ</strong><span>อนุมัติ / ส่งกลับ</span></div>
+        <div class="kz-mf-role tone-slate"><i class="fas fa-shield-halved"></i><strong>Admin</strong><span>คะแนน · รายงาน</span></div>
+    </div>
+
+    {% elif kind == 'nav' %}
+    <div class="kz-mf-nav" aria-hidden="true">
+        <span class="is-on"><i class="fas fa-home"></i>หน้าหลัก</span>
+        <span><i class="fas fa-plus-circle"></i>ส่งงาน</span>
+        <span><i class="fas fa-folder-open"></i>งานของฉัน</span>
+        <span><i class="fas fa-trophy"></i>อันดับ</span>
+        <span><i class="fas fa-chart-line"></i>ทีม</span>
+        <span><i class="fas fa-user-tie"></i>ตรวจงาน</span>
+        <span><i class="fas fa-shield-halved"></i>จัดการ</span>
+        <span class="is-book"><i class="fas fa-book-open"></i>คู่มือ</span>
+    </div>
+
+    {% elif kind == 'wizard' %}
+    <div class="kz-mf-wizard" aria-hidden="true">
+        <div class="kz-mf-step is-done"><em>1</em><strong>ข้อมูล</strong><span>หัวข้อ · แผนก · หัวหน้า</span></div>
+        <div class="kz-mf-conn"></div>
+        <div class="kz-mf-step is-done"><em>2</em><strong>ปัญหา</strong><span>Waste · Before</span></div>
+        <div class="kz-mf-conn"></div>
+        <div class="kz-mf-step is-current"><em>3</em><strong>แก้ไข</strong><span>วิธี · After</span></div>
+        <div class="kz-mf-conn"></div>
+        <div class="kz-mf-step"><em>4</em><strong>ประโยชน์</strong><span>ผลลัพธ์</span></div>
+        <div class="kz-mf-conn"></div>
+        <div class="kz-mf-step"><em>5</em><strong>สรุป</strong><span>ส่งงาน</span></div>
+    </div>
+    <div class="kz-mf-mock">
+        <div class="kz-mf-mock-bar"><span></span><span></span><span></span><b>ส่งงาน Kaizen · ขั้น 3/5</b></div>
+        <div class="kz-mf-mock-body">
+            <label>วิธีการปรับปรุง *</label>
+            <div class="kz-mf-mock-input">อธิบายสิ่งที่ทำเพื่อแก้ปัญหา...</div>
+            <div class="kz-mf-mock-photos">
+                <div class="ph before"><i class="fas fa-image"></i> Before</div>
+                <div class="ph after"><i class="fas fa-image"></i> After</div>
+            </div>
+            <div class="kz-mf-mock-actions"><span class="ghost">ย้อนกลับ</span><span class="primary">ถัดไป</span></div>
+        </div>
+    </div>
+
+    {% elif kind == 'workflow' %}
+    <div class="kz-mf-flow" aria-hidden="true">
+        <div class="kz-mf-flow-node done"><i class="fas fa-paper-plane"></i><b>ส่งงาน</b></div>
+        <span class="kz-mf-flow-arrow"></span>
+        <div class="kz-mf-flow-node current"><i class="fas fa-user-tie"></i><b>หัวหน้า</b><em>หรือข้าม</em></div>
+        <span class="kz-mf-flow-arrow"></span>
+        <div class="kz-mf-flow-node"><i class="fas fa-user-shield"></i><b>Admin</b></div>
+        <span class="kz-mf-flow-arrow"></span>
+        <div class="kz-mf-flow-node ok"><i class="fas fa-flag-checkered"></i><b>เสร็จสิ้น</b></div>
+    </div>
+
+    {% elif kind == 'review' %}
+    <div class="kz-mf-actions" aria-hidden="true">
+        <div class="act approve"><i class="fas fa-check-circle"></i><strong>อนุมัติ</strong><span>ส่งต่อ Admin</span></div>
+        <div class="act return"><i class="fas fa-undo"></i><strong>ส่งกลับ</strong><span>ให้ผู้ส่งแก้ไข</span></div>
+        <div class="act reject"><i class="fas fa-times-circle"></i><strong>ปฏิเสธ</strong><span>จบ workflow</span></div>
+    </div>
+
+    {% elif kind == 'team' %}
+    <div class="kz-mf-team" aria-hidden="true">
+        <div class="chip on"><i class="fas fa-sitemap"></i> ทีมแผนก</div>
+        <div class="chip"><i class="fas fa-user-check"></i> งานที่มอบหมาย</div>
+        <div class="chip"><i class="fas fa-layer-group"></i> รวมทั้งหมด</div>
+    </div>
+    <div class="kz-mf-team-kpis" aria-hidden="true">
+        <div><b>12</b><span>สมาชิกทีม</span></div>
+        <div><b>58%</b><span>Participation</span></div>
+        <div><b>24</b><span>ไอเดีย</span></div>
+        <div><b>3</b><span>ค้างตรวจ</span></div>
+    </div>
+
+    {% elif kind == 'leaderboard' %}
+    <div class="kz-mf-leaderboard" aria-hidden="true">
+        <div class="kz-mf-lb-head"><i class="fas fa-trophy"></i> อันดับคะแนน (ตัวอย่าง)</div>
+        <ol class="kz-mf-lb-list">
+            <li><em>1</em><strong>สมชาย ใจดี</strong><span>480 คะแนน</span></li>
+            <li><em>2</em><strong>สมหญิง รักงาน</strong><span>360 คะแนน</span></li>
+            <li><em>3</em><strong>วิชัย พัฒนา</strong><span>280 คะแนน</span></li>
+        </ol>
+    </div>
+    {% endif %}
+
+    {% if caption %}
+    <figcaption>{{ caption }}{% if shot %} · ภาพจากระบบจริง{% endif %}</figcaption>
+    {% endif %}
+</figure>
+{% endmacro %}

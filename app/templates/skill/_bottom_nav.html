@@ -1,0 +1,28 @@
+<nav class="app-module-nav app-bottom-tabbar app-module-nav--skill" aria-label="{{ _('tab.skill.menu') }}">
+    {% set qs = qs|default({}) %}
+    <a href="{{ url_for('skill_bp.home', **qs) }}" class="app-module-nav-item{% if page == 'home' %} active{% endif %}">
+        <i class="fas fa-chart-pie"></i><span>{{ _('tab.skill.dash') }}</span>
+    </a>
+    <a href="{{ url_for('skill_bp.my_matrix', **qs) }}" class="app-module-nav-item{% if page == 'matrix' %} active{% endif %}">
+        <i class="fas fa-th"></i><span>Matrix</span>
+    </a>
+    <a href="{{ url_for('skill_bp.my_idp', **qs) }}" class="app-module-nav-item{% if page == 'idp' %} active{% endif %}">
+        <i class="fas fa-list-check"></i><span>IDP</span>
+    </a>
+    <a href="{{ url_for('skill_bp.my_jd', **qs) }}" class="app-module-nav-item{% if page == 'jd' %} active{% endif %}">
+        <i class="fas fa-file-lines"></i><span>JD</span>
+    </a>
+    <a href="{{ url_for('skill_bp.my_promotion', **qs) }}" class="app-module-nav-item{% if page == 'promotion' %} active{% endif %}">
+        <i class="fas fa-stairs"></i><span>{{ _('tab.skill.ready') }}</span>
+    </a>
+    {% if is_skill_admin %}
+    <a href="{{ url_for('skill_bp.team', **qs) }}" class="app-module-nav-item{% if page == 'team' %} active{% endif %}">
+        <i class="fas fa-users"></i><span>{{ _('tab.skill.team') }}</span>
+    </a>
+    {% endif %}
+    {% if is_skill_admin %}
+    <a href="{{ url_for('skill_bp.admin_dashboard', **qs) }}" class="app-module-nav-item app-module-nav-admin">
+        <i class="fas fa-shield-halved"></i><span>{{ _('tab.manage') }}</span>
+    </a>
+    {% endif %}
+</nav>

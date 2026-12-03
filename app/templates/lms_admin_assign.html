@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+
+{% block title %}มอบหมายหลักสูตร - LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main asgn-page">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title">มอบหมายหลักสูตร</h1>
+                <p class="lms-page-subtitle">เลือกผู้เรียนและหลักสูตร ระบบจะลงทะเบียนและแจ้งเตือนให้อัตโนมัติ</p>
+            </div>
+            <div class="lms-page-actions">
+                <a href="{{ url_for('lms_bp.admin_bulk_assign') }}" class="lms-btn-outline">
+                    <i class="fas fa-file-import"></i>Import CSV
+                </a>
+                <a href="{{ url_for('lms_bp.admin_enrollments') }}" class="lms-btn-outline">
+                    <i class="fas fa-list"></i>ลงทะเบียน
+                </a>
+            </div>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show asgn-flash">{{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}{% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('lms_bp.admin_assign_course') }}" id="assignForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="asgn-grid">
+                <!-- User Selection -->
+                <section class="lms-card lms-animate-in asgn-panel">
+                    <div class="asgn-panel-head">
+                        <div class="asgn-panel-icon asgn-panel-icon-users"><i class="fas fa-users"></i></div>
+                        <div>
+                            <h2 class="asgn-section-title">เลือกผู้เรียน</h2>
+                            <p class="asgn-section-desc">ค้นหาชื่อ รหัสพนักงาน แผนก หรือกรองตาม Personal Class</p>
+                        </div>
+                    </div>
+
+                    <div class="asgn-toolbar">
+                        <div class="asgn-search-wrap">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input type="search" class="form-control asgn-search" id="userSearch"
+                                placeholder="ค้นหาชื่อ, รหัสพนักงาน, แผนก…" oninput="filterUsers()"
+                                autocomplete="off">
+                        </div>
+                        <div class="asgn-filter-wrap">
+                            <i class="fas fa-user-tag" aria-hidden="true"></i>
+                            <select id="pcFilter" class="form-select asgn-filter" onchange="filterUsers()">
+                                <option value="">Personal Class ทั้งหมด</option>
+                                {% for pc in personal_classes %}
+                                <option value="{{ pc|lower }}">{{ pc }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="button" class="asgn-filter-clear" onclick="clearPcFilter()"
+                                title="ล้างตัวกรอง PC">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="asgn-select-bar">
+                        <label class="asgn-select-all">
+                            <input type="checkbox" class="form-check-input" id="selectAll"
+                                onchange="toggleAll(this.checked)">
+                            <span>เลือกทั้งหมดที่แสดง</span>
+                        </label>
+                        <span class="asgn-count" id="selectedCount">0 / {{ users|length }} คน</span>
+                    </div>
+
+                    <div class="asgn-user-list" id="userList">
+                        {% for u in users %}
+                        <label class="asgn-user-row user-item"
+                            data-name="{{ u.name|lower }}"
+                            data-emp="{{ u.employee_id|lower if u.employee_id else '' }}"
+                            data-dept="{{ u.department|lower if u.department else '' }}"
+                            data-pc="{{ u.job_title|lower if u.job_title else '' }}">
+                            <input type="checkbox" name="user_ids" value="{{ u.id }}"
+                                class="form-check-input user-cb" onchange="updateCount()">
+                            <span class="lms-avatar lms-avatar-sm" aria-hidden="true">{{ u.name[0] if u.name else '?' }}</span>
+                            <span class="asgn-user-body">
+                                <span class="asgn-user-name">{{ u.name }}</span>
+                                <span class="asgn-user-meta">
+                                    {% if u.employee_id %}<span class="asgn-meta-id">{{ u.employee_id }}</span>{% endif %}
+                                    {% if u.employee_id and u.department %}<span class="asgn-meta-sep">·</span>{% endif %}
+                                    <span class="asgn-meta-dept">{{ u.department or 'ไม่ระบุแผนก' }}</span>
+                                    {% if u.job_title %}
+                                    <span class="asgn-pc-chip">{{ u.job_title }}</span>
+                                    {% endif %}
+                                </span>
+                            </span>
+                        </label>
+                        {% endfor %}
+                        <p class="asgn-empty-filter" id="emptyFilterMsg" hidden>ไม่พบผู้เรียนที่ตรงกับตัวกรอง</p>
+                    </div>
+                </section>
+
+                <!-- Course Selection -->
+                <section class="lms-card lms-animate-in asgn-panel asgn-panel-course">
+                    <div class="asgn-panel-head">
+                        <div class="asgn-panel-icon asgn-panel-icon-course"><i class="fas fa-book-open"></i></div>
+                        <div>
+                            <h2 class="asgn-section-title">เลือกหลักสูตร</h2>
+                            <p class="asgn-section-desc">เลือกหลักสูตรที่ต้องการมอบหมายให้ผู้เรียนที่เลือก</p>
+                        </div>
+                    </div>
+
+                    <div class="asgn-course-body">
+                        <div class="asgn-field">
+                            <label class="asgn-field-label" for="courseSelect">หลักสูตร</label>
+                            <select name="course_id" class="form-select asgn-course-select" id="courseSelect" required
+                                onchange="updateCoursePreview()">
+                                <option value="">— เลือกหลักสูตร —</option>
+                                {% for c in courses %}
+                                <option value="{{ c.id }}"
+                                    data-lessons="{{ c.total_lessons }}"
+                                    data-hours="{{ c.estimated_hours or 0 }}"
+                                    data-diff="{{ c.difficulty or 'beginner' }}">{{ c.title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="asgn-course-preview" id="coursePreview" hidden>
+                            <div class="asgn-preview-stat">
+                                <i class="fas fa-layer-group"></i>
+                                <span><strong id="previewLessons">0</strong> บทเรียน</span>
+                            </div>
+                            <div class="asgn-preview-stat">
+                                <i class="fas fa-clock"></i>
+                                <span><strong id="previewHours">0</strong> ชม.</span>
+                            </div>
+                            <div class="asgn-preview-stat">
+                                <i class="fas fa-signal"></i>
+                                <span id="previewDiff">—</span>
+                            </div>
+                        </div>
+
+                        <div class="asgn-field">
+                            <label class="asgn-field-label" for="dueDate">ครบกำหนด <span class="asgn-optional">(ไม่บังคับ)</span></label>
+                            <input type="date" name="due_date" id="dueDate" class="form-control asgn-date-input">
+                        </div>
+                    </div>
+
+                    <div class="asgn-course-actions">
+                        <button type="submit" class="lms-btn-primary asgn-submit-btn" id="submitBtn" disabled>
+                            <i class="fas fa-paper-plane"></i>
+                            <span class="asgn-submit-text">มอบหมายหลักสูตร</span>
+                        </button>
+                        <p class="asgn-submit-meta" id="submitMeta">เลือกผู้เรียนและหลักสูตรก่อนมอบหมาย</p>
+                    </div>
+
+                    <div class="asgn-hint-box">
+                        <div class="asgn-hint-title"><i class="fas fa-circle-info"></i> หลังกดมอบหมาย</div>
+                        <ul class="asgn-hint-list">
+                            <li>ลงทะเบียนผู้เรียนที่เลือกให้อัตโนมัติ</li>
+                            <li>ข้ามผู้ที่ลงทะเบียนหลักสูตรนี้แล้ว</li>
+                            <li>ส่งแจ้งเตือนไปยังผู้เรียนแต่ละคน</li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
+        </form>
+
+        {% if recent_assignments %}
+        <section class="lms-card lms-animate-in asgn-recent">
+            <div class="asgn-panel-head asgn-panel-head-compact">
+                <div class="asgn-panel-icon asgn-panel-icon-recent"><i class="fas fa-clock-rotate-left"></i></div>
+                <div>
+                    <h2 class="asgn-section-title">การมอบหมายล่าสุด</h2>
+                    <p class="asgn-section-desc">20 รายการล่าสุดที่มอบหมายโดยผู้ดูแล</p>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="lms-table asgn-table">
+                    <thead>
+                        <tr>
+                            <th>ผู้เรียน</th>
+                            <th>แผนก</th>
+                            <th>หลักสูตร</th>
+                            <th class="text-center">สถานะ</th>
+                            <th class="text-center">ความก้าวหน้า</th>
+                            <th>วันที่</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for e in recent_assignments %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('lms_bp.admin_user_progress', user_id=e.user_id) }}"
+                                    class="asgn-table-user">
+                                    <span class="lms-avatar lms-avatar-sm">{{ (e.user.name[0] if e.user and e.user.name else '?') }}</span>
+                                    <span class="asgn-table-name">{{ e.user.name if e.user else '-' }}</span>
+                                </a>
+                            </td>
+                            <td class="asgn-table-muted">{{ e.user.department if e.user else '-' }}</td>
+                            <td class="asgn-table-course">{{ e.course.title if e.course else '-' }}</td>
+                            <td class="text-center">
+                                {% if e.status == 'completed' %}
+                                <span class="lms-badge lms-badge-success"><i class="fas fa-check"></i>เรียนจบ</span>
+                                {% else %}
+                                <span class="lms-badge lms-badge-primary"><i class="fas fa-spinner"></i>กำลังเรียน</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <div class="asgn-progress-cell">
+                                    <div class="lms-progress">
+                                        <div class="lms-progress-bar {{ 'completed' if e.progress_percent == 100 }}"
+                                            style="width: {{ e.progress_percent }}%;"></div>
+                                    </div>
+                                    <span class="asgn-progress-pct">{{ e.progress_percent }}%</span>
+                                </div>
+                            </td>
+                            <td class="asgn-table-muted asgn-table-date">
+                                {{ e.enrolled_at.strftime('%d/%m/%y %H:%M') if e.enrolled_at else '-' }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+let lastPC = '';
+
+const DIFF_LABELS = {
+    beginner: 'เริ่มต้น',
+    intermediate: 'ปานกลาง',
+    advanced: 'ขั้นสูง'
+};
+
+function clearPcFilter() {
+    document.getElementById('pcFilter').value = '';
+    filterUsers();
+}
+
+function filterUsers() {
+    const q = (document.getElementById('userSearch').value || '').toLowerCase().trim();
+    const pc = (document.getElementById('pcFilter').value || '').toLowerCase();
+    lastPC = pc;
+    let visible = 0;
+
+    document.querySelectorAll('.user-item').forEach(el => {
+        const textMatch = !q || (el.dataset.name || '').includes(q) ||
+            (el.dataset.emp || '').includes(q) ||
+            (el.dataset.dept || '').includes(q);
+        const pcMatch = !pc || (el.dataset.pc || '') === pc;
+        const show = textMatch && pcMatch;
+        el.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+
+    const emptyMsg = document.getElementById('emptyFilterMsg');
+    if (emptyMsg) emptyMsg.hidden = visible > 0;
+}
+
+function toggleAll(checked) {
+    document.querySelectorAll('.user-item').forEach(el => {
+        if (el.style.display === 'none') return;
+        const cb = el.querySelector('.user-cb');
+        if (cb) cb.checked = checked;
+    });
+    updateCount();
+}
+
+function updateCount() {
+    const visibleItems = Array.from(document.querySelectorAll('.user-item')).filter(
+        el => el.style.display !== 'none'
+    );
+    const selected = document.querySelectorAll('.user-cb:checked').length;
+    document.getElementById('selectedCount').textContent =
+        selected + ' / ' + visibleItems.length + ' คน';
+
+    const btn = document.getElementById('submitBtn');
+    const meta = document.getElementById('submitMeta');
+    const courseSel = document.getElementById('courseSelect');
+    const hasCourse = courseSel && courseSel.value;
+    btn.disabled = selected === 0 || !hasCourse;
+    if (meta) {
+        if (selected === 0) {
+            meta.textContent = 'เลือกผู้เรียนอย่างน้อย 1 คน';
+        } else if (!hasCourse) {
+            meta.textContent = 'เลือกหลักสูตรที่จะมอบหมาย';
+        } else {
+            meta.textContent = 'พร้อมมอบหมายให้ ' + selected + ' คน';
+        }
+    }
+}
+
+function updateCoursePreview() {
+    const sel = document.getElementById('courseSelect');
+    const opt = sel.options[sel.selectedIndex];
+    const box = document.getElementById('coursePreview');
+    if (!opt || !opt.value) {
+        box.hidden = true;
+        updateCount();
+        return;
+    }
+    document.getElementById('previewLessons').textContent = opt.dataset.lessons || '0';
+    document.getElementById('previewHours').textContent = opt.dataset.hours || '0';
+    document.getElementById('previewDiff').textContent =
+        DIFF_LABELS[opt.dataset.diff] || opt.dataset.diff || '—';
+    box.hidden = false;
+    updateCount();
+}
+
+updateCount();
+</script>
+{% endblock %}

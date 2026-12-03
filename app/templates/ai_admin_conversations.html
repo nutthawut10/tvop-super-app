@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}บทสนทนา AI{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}">
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+        <div class="ai-admin-head">
+            <div>
+                <h1>บทสนทนา</h1>
+                <p>ดูประวัติเพื่อปรับปรุง knowledge และตรวจคุณภาพคำตอบ</p>
+            </div>
+        </div>
+        <form class="ai-card ai-conv-search" method="GET">
+            <input name="q" value="{{ q }}" placeholder="ค้นหาชื่อผู้ใช้ / หัวข้อ">
+            <button class="ai-btn ai-btn-ghost" type="submit"><i class="fas fa-search"></i> ค้นหา</button>
+        </form>
+        <div class="ai-card ai-table-wrap">
+            <table class="ai-table ai-table--stack">
+                <thead><tr><th>หัวข้อ</th><th>ผู้ใช้</th><th>อัปเดต</th><th></th></tr></thead>
+                <tbody>
+                {% for c in conversations %}
+                    <tr>
+                        <td class="ai-td-main" data-label=""><strong>{{ c.title or 'บทสนทนาใหม่' }}</strong></td>
+                        <td data-label="ผู้ใช้">{{ c.user.name if c.user else c.user_id }}</td>
+                        <td data-label="อัปเดต">{{ c.last_message_at.strftime('%d/%m/%Y %H:%M') if c.last_message_at else '—' }}</td>
+                        <td data-label="">
+                            <div class="ai-actions">
+                                <a class="ai-btn ai-btn-ghost" href="{{ url_for('ai_bp.admin_conversation_view', conv_id=c.id) }}">ดู</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="4" style="color:var(--muted)">ยังไม่มีบทสนทนา</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

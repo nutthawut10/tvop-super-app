@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}แดชบอร์ดรายงานชุดยูนิฟอร์ม{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+{% endblock %}
+{% block content %}
+<div class="uf-app uf-admin-page uf-viz">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin · แดชบอร์ดรายงาน</p>
+            <h1>{{ payload.campaign }}</h1>
+            <p class="uf-note" style="margin-top:4px">แดชบอร์ดของรอบนี้ · ตัวเลขชุดเดียวกับไฟล์ Excel ทั้ง {{ payload.sheets|length }} ชีต · ค่าตัดขา ฿{{ payload.fee }}/ตัว</p>
+        </div>
+        <div class="uf-admin-head-stats" id="ufVizHead"></div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+    {% include "uniform/_report_rounds.html" %}
+
+    <div class="uf-viz-bar">
+        <div class="uf-viz-tools">
+            <label>แผนก
+                <select id="ufVizDept" aria-label="กรองตามแผนก">
+                    <option value="">ทุกแผนก</option>
+                </select>
+            </label>
+            <a class="uf-btn uf-rpt-ghost" href="{{ url_for('uniform_bp.admin_reports', campaign=campaign.id if campaign else none) }}"><i class="fas fa-table"></i> ตารางรายงาน</a>
+            <a class="uf-btn uf-btn-primary" href="{{ url_for('uniform_bp.admin_export', campaign=campaign.id if campaign else none) }}"><i class="fas fa-file-excel"></i> Excel</a>
+        </div>
+        <nav class="uf-viz-jump" id="ufVizJump" aria-label="ไปยังชีต"></nav>
+    </div>
+
+    <div class="uf-kpi" id="ufVizKpi"></div>
+    <div id="ufVizSheets"></div>
+</div>
+<script id="ufVizData" type="application/json">{{ payload|tojson }}</script>
+<script src="{{ url_for('static', filename='js/uniform_viz.js') }}?v=viz11" nonce="{{ csp_nonce() if csp_nonce else '' }}"></script>
+{% endblock %}

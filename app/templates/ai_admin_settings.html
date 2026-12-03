@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}ตั้งค่า AI Chat{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}">
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+        <div class="ai-admin-head">
+            <div>
+                <h1>ตั้งค่า LLM และแชท</h1>
+                <p>ใช้ Groq (Llama) หรือ Google Gemini — ทั้งคู่มีโควตาฟรี · คีย์เก็บในฐานข้อมูลหรือตัวแปรสภาพแวดล้อม</p>
+            </div>
+        </div>
+        <form method="POST" class="ai-card">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h2>การเปิดใช้</h2>
+            <div class="ai-form-grid">
+                <div>
+                    <label>เปิด AI Chat</label>
+                    <select name="enabled">
+                        <option value="true" {{ 'selected' if settings.enabled != 'false' }}>เปิด</option>
+                        <option value="false" {{ 'selected' if settings.enabled == 'false' }}>ปิด</option>
+                    </select>
+                </div>
+                <div>
+                    <label>ปุ่มลอยทุกหน้า</label>
+                    <select name="widget_enabled">
+                        <option value="true" {{ 'selected' if settings.widget_enabled != 'false' }}>เปิด</option>
+                        <option value="false" {{ 'selected' if settings.widget_enabled == 'false' }}>ปิด</option>
+                    </select>
+                </div>
+                <div>
+                    <label>กลุ่มผู้ใช้</label>
+                    <select name="chat_audience">
+                        <option value="all" {{ 'selected' if settings.chat_audience != 'admin_only' }}>พนักงานทุกคน</option>
+                        <option value="admin_only" {{ 'selected' if settings.chat_audience == 'admin_only' }}>เฉพาะแอดมิน</option>
+                    </select>
+                </div>
+            </div>
+
+            <h2 class="mt-4">ผู้ให้บริการ (ฟรี)</h2>
+            <div class="ai-form-grid">
+                <div>
+                    <label>Provider</label>
+                    <select name="provider">
+                        <option value="auto" {{ 'selected' if settings.provider in ['auto',''] }}>Auto (Groq ก่อน แล้ว Gemini)</option>
+                        <option value="groq" {{ 'selected' if settings.provider == 'groq' }}>Groq เท่านั้น</option>
+                        <option value="gemini" {{ 'selected' if settings.provider == 'gemini' }}>Gemini เท่านั้น</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Groq model</label>
+                    <input name="groq_model" value="{{ settings.groq_model or 'qwen/qwen3.8-27b' }}" placeholder="qwen/qwen3.8-27b">
+                    <div class="form-text" style="font-size:.72rem;color:var(--muted)">แนะนำ: qwen/qwen3.8-27b · openai/gpt-oss-20b</div>
+                </div>
+                <div>
+                    <label>Gemini model</label>
+                    <input name="gemini_model" value="{{ settings.gemini_model or 'gemini-3.6-flash' }}" placeholder="gemini-3.6-flash">
+                    <div class="form-text" style="font-size:.72rem;color:var(--muted)">แนะนำ: gemini-3.6-flash</div>
+                </div>
+                <div>
+                    <label>Temperature</label>
+                    <input name="temperature" type="number" step="0.1" min="0" max="2" value="{{ settings.temperature or '0.3' }}">
+                </div>
+                <div>
+                    <label>Groq API Key {% if groq_set %}<span class="ai-badge ready">มีคีย์แล้ว</span>{% endif %}</label>
+                    <input name="groq_api_key" type="password" placeholder="{{ '********' if groq_set else 'gsk_...' }}" autocomplete="off">
+                </div>
+                <div>
+                    <label>Gemini API Key {% if gem_set %}<span class="ai-badge ready">มีคีย์แล้ว</span>{% endif %}</label>
+                    <input name="gemini_api_key" type="password" placeholder="{{ '********' if gem_set else 'AIza...' }}" autocomplete="off">
+                </div>
+            </div>
+            <p style="font-size:.8rem;color:var(--muted);margin-top:8px">
+                สมัครฟรี: <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>
+                · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>
+                · หรือใส่ใน .env เป็น GROQ_API_KEY / GEMINI_API_KEY
+            </p>
+
+            <h2 class="mt-4">Governance</h2>
+            <div class="ai-form-grid">
+                <div>
+                    <label>เก็บบทสนทนา (วัน)</label>
+                    <input name="retention_days" type="number" min="0" step="1" value="{{ settings.retention_days or '90' }}">
+                </div>
+                <div>
+                    <label>ปิดบัง PII ก่อนส่งโมเดล</label>
+                    <select name="pii_mask_enabled">
+                        <option value="true" {{ 'selected' if settings.pii_mask_enabled != 'false' }}>เปิด</option>
+                        <option value="false" {{ 'selected' if settings.pii_mask_enabled == 'false' }}>ปิด</option>
+                    </select>
+                </div>
+                <div>
+                    <label>จำนวนรอบสนทนาย้อนหลัง</label>
+                    <input name="max_history_turns" type="number" min="0" max="30" step="1" value="{{ settings.max_history_turns or '8' }}">
+                </div>
+            </div>
+
+            <div class="ai-field mt-3">
+                <label for="hrContact">ช่องทางติดต่อ HR (บอทจะแนะนำเมื่อปฏิเสธคำถาม PDPA)</label>
+                <input id="hrContact" name="hr_contact" type="text" maxlength="200"
+                       value="{{ settings.hr_contact }}" placeholder="{{ default_hr_contact }} เช่น HR ชั้น 3 โทร 1234 / hr@company.co.th">
+            </div>
+
+            <div class="ai-field mt-3">
+                <label for="systemPrompt">System prompt</label>
+                <textarea id="systemPrompt" name="system_prompt" rows="5">{{ settings.system_prompt }}</textarea>
+            </div>
+
+            <h2 class="mt-4">คำถามแนะนำ</h2>
+            <div id="promptRows">
+                {% for p in prompts %}
+                <div class="ai-prompt-row">
+                    <input name="prompt_icon" value="{{ p.icon }}" placeholder="fa-comment">
+                    <input name="prompt_text" value="{{ p.text }}" placeholder="คำถาม">
+                </div>
+                {% else %}
+                <div class="ai-prompt-row">
+                    <input name="prompt_icon" value="fa-wine-bottle" placeholder="fa-comment">
+                    <input name="prompt_text" value="โควตาน้ำมันพืชของฉันเหลือเท่าไหร่?" placeholder="คำถาม">
+                </div>
+                {% endfor %}
+            </div>
+            <button type="button" class="ai-btn ai-btn-ghost mb-3" onclick="addPromptRow()">+ เพิ่มคำถาม</button>
+            <div>
+                <button class="ai-btn ai-btn-primary" type="submit">บันทึกการตั้งค่า</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function addPromptRow() {
+    var wrap = document.getElementById('promptRows');
+    var row = document.createElement('div');
+    row.className = 'ai-prompt-row';
+    row.innerHTML = '<input name="prompt_icon" value="fa-comment" placeholder="fa-comment"><input name="prompt_text" placeholder="คำถาม">';
+    wrap.appendChild(row);
+}
+</script>
+{% endblock %}

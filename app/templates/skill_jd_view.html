@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.code }} — {{ doc.position }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app jd-page">
+    {% if is_skill_admin %}{% include 'skill/_admin_nav.html' %}{% endif %}
+    <div class="jd-toolbar">
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_jds', **qs) if is_skill_admin else url_for('skill_bp.my_jd') }}">{{ 'คลัง JD' if is_skill_admin else 'ค้นหา JD' }}</a>
+        {% if is_skill_admin %}
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_jd_edit', jd_id=jd.id) }}"><i class="fas fa-pen"></i> แก้ไข</a>
+        {% endif %}
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_pdf', jd_id=jd.id) }}"><i class="fas fa-file-pdf"></i> PDF</a>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_excel', jd_id=jd.id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_print', jd_id=jd.id) }}"><i class="fas fa-print"></i> พิมพ์</a>
+        {% if can_recruit or is_skill_admin %}
+        <a class="sk-btn" href="{{ url_for('recruit_bp.requisition_form', jd_code=jd.jd_code) }}" title="เปิดใบขออัตรารับสมัครงานใหม่ใน Smart Recruit โดยดึงข้อมูลจาก JD นี้ทันที"><i class="fas fa-user-plus"></i> เปิดรับสมัครจาก JD นี้ (Smart Recruit)</a>
+        {% endif %}
+        {% if is_skill_admin %}
+        <form method="post" action="{{ url_for('skill_bp.admin_jd_sync', jd_id=jd.id) }}" data-sk-confirm="ปรับผลรอบปัจจุบันของผู้ดำรง {{ jd.jd_code }} ให้ครบตาม requirement นี้ ? (ไม่ทับคะแนน Actual)">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="overwrite" value="1">
+            {% if cycle and cycle.id %}<input type="hidden" name="cycle" value="{{ cycle.id }}">{% endif %}
+            <button class="sk-btn-lite" type="submit" title="สร้าง/ปรับแถวประเมินของผู้ดำรงตำแหน่งในรอบปัจจุบัน"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> ปรับผลรอบนี้</button>
+        </form>
+        <form method="post" action="{{ url_for('skill_bp.admin_jd_delete', jd_id=jd.id) }}" data-sk-confirm="ลบ {{ jd.jd_code }} ? ลบได้เมื่อไม่มีพนักงานผูก JD นี้">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="sk-btn-lite sk-btn-danger" type="submit"><i class="fas fa-trash"></i> ลบ</button>
+        </form>
+        {% endif %}
+    </div>
+    {% if holders %}
+    <p class="sk-sub">ผู้ดำรงตำแหน่ง: {{ holders|join(', ') }}</p>
+    {% endif %}
+    {% if recruit_reqs %}
+    <div class="sk-card" style="margin:0 0 14px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#f0fdf4;border:1px solid #bbf7d0">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="sk-badge" style="background:#166534;color:#fff"><i class="fas fa-briefcase"></i> TVOP Smart Recruit</span>
+            <span style="font-size:0.9rem;color:#14532d">มีใบขออัตรากำลังที่เชื่อมโยงกับ JD นี้ <b>{{ recruit_reqs|length }}</b> รายการ:</span>
+            {% for r in recruit_reqs %}
+            <a href="{{ url_for('recruit_bp.pipeline', req=r.id) }}" class="sk-btn-lite" style="font-size:0.82rem;padding:4px 10px">
+                <b>{{ r.req_no }}</b> · {{ r.title }} ({{ r.candidates|length }} ผู้สมัคร · {{ 'เปิดรับ' if r.status == 'open' else r.status }})
+            </a>
+            {% endfor %}
+        </div>
+        <a class="sk-btn-lite" href="{{ url_for('recruit_bp.dashboard') }}" style="font-size:0.82rem"><i class="fas fa-chart-pie"></i> ไปที่ Smart Recruit →</a>
+    </div>
+    {% endif %}
+    {% include 'skill/_jd_doc.html' %}
+</div>
+{% endblock %}

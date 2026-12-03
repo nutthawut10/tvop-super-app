@@ -1,0 +1,1043 @@
+{% extends "base.html" %}
+{% block title %}Feedback Dashboard{% endblock %}
+
+{% block content %}
+<div class="fb-wrap">
+    <!-- Breadcrumb -->
+    <div class="admin-breadcrumb">
+        <a href="{{ url_for('admin.dashboard') }}"><i class="fas fa-home" style="font-size:.7rem"></i> Admin</a>
+        <i class="fas fa-chevron-right ab-sep"></i>
+        <span class="ab-current">Feedback & Rating</span>
+    </div>
+
+    <!-- Header -->
+    <div class="fb-header">
+        <div>
+            <h1 class="fb-title"><i class="fas fa-star" style="color:#f59e0b;margin-right:8px;"></i>Feedback Dashboard</h1>
+            <p class="fb-subtitle">วิเคราะห์ความพึงพอใจของผู้ใช้แต่ละแอป</p>
+        </div>
+        <div class="fb-controls">
+            <button class="fb-toggle-btn {{ 'active' if enabled }}" id="toggleFeedback" onclick="toggleFeedback()">
+                <i class="fas fa-power-off"></i>
+                <span>{{ 'เปิดอยู่' if enabled else 'ปิดอยู่' }}</span>
+            </button>
+            <button class="fb-toggle-btn fb-force {{ 'active' if force }}" id="toggleForce" onclick="toggleForce()">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>{{ 'บังคับ' if force else 'ไม่บังคับ' }}</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Round Filter & Management -->
+    <div class="fb-round-bar">
+        <div class="fb-round-filter">
+            <i class="fas fa-filter" style="color:#94a3b8;font-size:.75rem"></i>
+            <select id="roundFilter" onchange="filterByRound(this.value)" class="fb-round-select">
+                <option value="">📊 ทุกรอบ (รวม)</option>
+                {% for r in all_rounds %}
+                <option value="{{ r.id }}" {{ 'selected' if selected_round_id == r.id }}>
+                    {{ r.name }}{% if r.is_active %} ✅{% endif %}
+                    {% if r.start_date %} ({{ r.start_date.strftime('%d/%m/%y') }}–{{ r.end_date.strftime('%d/%m/%y') if r.end_date else '...' }}){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="fb-round-manage-btn" onclick="toggleRoundPanel()">
+            <i class="fas fa-cog"></i> จัดการรอบ
+        </button>
+    </div>
+
+    <!-- Round Management Panel -->
+    <div class="fb-round-panel" id="roundPanel" style="display:none">
+        <div class="fb-round-panel-title"><i class="fas fa-sync-alt"></i> จัดการรอบประเมิน</div>
+        <div class="fb-round-create">
+            <input type="text" id="newRoundName" placeholder="ชื่อรอบ เช่น รอบที่ 1/2569" class="fb-round-input">
+            <input type="date" id="newRoundStart" class="fb-round-input fb-round-date">
+            <input type="date" id="newRoundEnd" class="fb-round-input fb-round-date">
+            <button onclick="createRound()" class="fb-round-create-btn"><i class="fas fa-plus"></i> สร้างรอบใหม่</button>
+        </div>
+        <div class="fb-round-list">
+            {% for r in all_rounds %}
+            <div class="fb-round-item" id="roundItem_{{ r.id }}">
+                <div class="fb-round-info">
+                    <span class="fb-round-name">{{ r.name }}</span>
+                    {% if r.start_date %}
+                    <span class="fb-round-dates">{{ r.start_date.strftime('%d/%m/%Y') }} – {{ r.end_date.strftime('%d/%m/%Y') if r.end_date else '...' }}</span>
+                    {% endif %}
+                    <span class="fb-round-count">{{ r.feedbacks.count() }} feedback</span>
+                </div>
+                <div class="fb-round-actions">
+                    <button class="fb-round-toggle {{ 'active' if r.is_active }}" onclick="toggleRound({{ r.id }}, this)" title="{{ 'ใช้งานอยู่' if r.is_active else 'ปิดอยู่' }}">
+                        {{ '🟢 ใช้งาน' if r.is_active else '⚫ ปิด' }}
+                    </button>
+                    <button class="fb-round-del" onclick="deleteRound({{ r.id }})" title="ลบรอบ"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>
+            {% endfor %}
+            {% if not all_rounds %}
+            <div class="fb-round-empty"><i class="fas fa-info-circle"></i> ยังไม่มีรอบประเมิน — สร้างรอบแรกเลย!</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Overview Cards -->
+    <div class="fb-overview">
+        <div class="fb-ov-card">
+            <div class="fb-ov-icon" style="--c:#4361ee"><i class="fas fa-comments"></i></div>
+            <div class="fb-ov-val">{{ total_fb }}</div>
+            <div class="fb-ov-lbl">Feedback ทั้งหมด</div>
+        </div>
+        <div class="fb-ov-card">
+            <div class="fb-ov-icon" style="--c:#f59e0b"><i class="fas fa-star"></i></div>
+            <div class="fb-ov-val">{{ overall_avg }}</div>
+            <div class="fb-ov-lbl">คะแนนเฉลี่ยรวม</div>
+        </div>
+        <div class="fb-ov-card">
+            <div class="fb-ov-icon" style="--c:#10b981"><i class="fas fa-users"></i></div>
+            <div class="fb-ov-val">{{ total_users }}</div>
+            <div class="fb-ov-lbl">ผู้ใช้ทั้งหมด</div>
+        </div>
+        <div class="fb-ov-card">
+            <div class="fb-ov-icon" style="--c:#8b5cf6"><i class="fas fa-layer-group"></i></div>
+            <div class="fb-ov-val">{{ app_stats|length }}</div>
+            <div class="fb-ov-lbl">แอปทั้งหมด</div>
+        </div>
+    </div>
+
+    <h2 class="fb-section-title"><i class="fas fa-chart-line"></i> กราฟวิเคราะห์</h2>
+    <div class="fb-charts">
+        <div class="fb-chart-card">
+            <div class="fb-chart-title">คะแนนเฉลี่ยแต่ละแอป</div>
+            <div class="fb-chart-sub">เทียบความพึงพอใจทั้งพอร์ทัล</div>
+            <div class="fb-chart-box"><canvas id="fbAvgChart"></canvas></div>
+        </div>
+        <div class="fb-chart-card">
+            <div class="fb-chart-title">สัดส่วนดาวทั้งหมด</div>
+            <div class="fb-chart-sub">1 ถึง 5 ดาว จากทุกแอป</div>
+            <div class="fb-chart-box"><canvas id="fbDistChart"></canvas></div>
+        </div>
+        <div class="fb-chart-card fb-chart-wide">
+            <div class="fb-chart-title">แนวโน้มตามวัน</div>
+            <div class="fb-chart-sub">จำนวน feedback และคะแนนเฉลี่ย</div>
+            <div class="fb-chart-box fb-chart-box-tall"><canvas id="fbTrendChart"></canvas></div>
+        </div>
+        <div class="fb-chart-card">
+            <div class="fb-chart-title">คะแนนตามแผนก</div>
+            <div class="fb-chart-sub">12 แผนกที่ส่ง feedback มากสุด</div>
+            <div class="fb-chart-box fb-chart-box-tall"><canvas id="fbDeptChart"></canvas></div>
+        </div>
+        <div class="fb-chart-card">
+            <div class="fb-chart-title">คะแนนตามตำแหน่ง</div>
+            <div class="fb-chart-sub">12 ตำแหน่งที่ส่ง feedback มากสุด</div>
+            <div class="fb-chart-box fb-chart-box-tall"><canvas id="fbPcChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- Per-App Cards -->
+    <h2 class="fb-section-title"><i class="fas fa-chart-bar"></i> สถิติรายแอป</h2>
+    <div class="fb-app-grid">
+        {% for key, s in app_stats.items() %}
+        <div class="fb-app-card {{ '' if s.app_enabled else 'fb-app-off' }}" id="appCard_{{ key }}">
+            <div class="fb-app-head">
+                <div class="fb-app-ico" style="--ac:{{ s.color }}"><i class="{{ s.icon }}"></i></div>
+                <div style="flex:1;min-width:0">
+                    <div class="fb-app-name">{{ s.name }}</div>
+                    <div class="fb-app-count">{{ s.count }} feedback · {{ s.response_rate }}% response</div>
+                </div>
+                <label class="fb-sw" title="เปิด/ปิด feedback แอปนี้">
+                    <input type="checkbox" {{ 'checked' if s.app_enabled }} onchange="toggleApp('{{ key }}', this)">
+                    <span class="fb-sw-slider"></span>
+                </label>
+            </div>
+            <div class="fb-app-avg">
+                <span class="fb-app-avg-num">{{ s.avg }}</span>
+                <div class="fb-app-stars">
+                    {% for i in range(1, 6) %}
+                    <i class="fas fa-star" style="color:{{ '#f59e0b' if i <= s.avg|round(0,'floor')|int else '#e2e8f0' }};font-size:.9rem"></i>
+                    {% endfor %}
+                </div>
+            </div>
+            <!-- Distribution -->
+            <div class="fb-dist">
+                {% for i in range(5, 0, -1) %}
+                <div class="fb-dist-row">
+                    <span class="fb-dist-star">{{ i }}<i class="fas fa-star"></i></span>
+                    <div class="fb-dist-bar">
+                        <div class="fb-dist-fill" style="width:{{ (s.dist[i-1] / s.count * 100) if s.count else 0 }}%;background:{{ s.color }}"></div>
+                    </div>
+                    <span class="fb-dist-num">{{ s.dist[i-1] }}</span>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Schedule -->
+            <div class="fb-sched" id="sched_{{ key }}">
+                <div class="fb-sched-head" onclick="toggleSched('{{ key }}')">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span>ตั้งช่วงเวลา</span>
+                    {% if s.schedule_start and s.schedule_end %}
+                    <span class="fb-sched-badge active"><i class="fas fa-clock"></i> {{ s.schedule_start }} ~ {{ s.schedule_end }}</span>
+                    {% else %}
+                    <span class="fb-sched-badge">ไม่จำกัด</span>
+                    {% endif %}
+                    <i class="fas fa-chevron-down fb-sched-arrow"></i>
+                </div>
+                <div class="fb-sched-body" id="schedBody_{{ key }}" style="display:none">
+                    <div class="fb-sched-row">
+                        <label>เริ่ม</label>
+                        <input type="date" id="schedStart_{{ key }}" value="{{ s.schedule_start }}" class="fb-sched-input">
+                    </div>
+                    <div class="fb-sched-row">
+                        <label>ถึง</label>
+                        <input type="date" id="schedEnd_{{ key }}" value="{{ s.schedule_end }}" class="fb-sched-input">
+                    </div>
+                    <div class="fb-sched-actions">
+                        <button class="fb-sched-save" onclick="saveSched('{{ key }}')"><i class="fas fa-check"></i> บันทึก</button>
+                        <button class="fb-sched-clear" onclick="clearSched('{{ key }}')"><i class="fas fa-times"></i> ล้าง</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Department & PC Analytics -->
+    <div class="fb-analytics-grid">
+        <!-- Per-Department -->
+        <div class="fb-analytics-card">
+            <div class="fb-ana-head">
+                <div class="fb-ana-ico" style="--anc:#6366f1"><i class="fas fa-building"></i></div>
+                <div>
+                    <div class="fb-ana-title">วิเคราะห์ตามแผนก</div>
+                    <div class="fb-ana-sub">คะแนนเฉลี่ยแยกตามแผนก</div>
+                </div>
+            </div>
+            <div class="fb-ana-body">
+                {% if dept_stats %}
+                {% for d in dept_stats %}
+                <div class="fb-ana-row">
+                    <span class="fb-ana-rank">#{{ loop.index }}</span>
+                    <span class="fb-ana-name">{{ d.name }}</span>
+                    <div class="fb-ana-stars">
+                        {% for i in range(1, 6) %}
+                        <i class="fas fa-star" style="color:{{ '#f59e0b' if i <= d.avg|round(0,'floor')|int else '#e2e8f0' }};font-size:.6rem"></i>
+                        {% endfor %}
+                    </div>
+                    <span class="fb-ana-avg">{{ d.avg }}</span>
+                    <div class="fb-ana-bar-wrap">
+                        <div class="fb-ana-bar" style="width:{{ (d.count / dept_stats[0].count * 100) if dept_stats[0].count else 0 }}%;background:linear-gradient(90deg,#6366f1,#818cf8)"></div>
+                    </div>
+                    <span class="fb-ana-cnt">{{ d.count }}</span>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="fb-ana-empty"><i class="fas fa-chart-bar"></i> ยังไม่มีข้อมูล</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Per-PC (office_location) -->
+        <div class="fb-analytics-card">
+            <div class="fb-ana-head">
+                <div class="fb-ana-ico" style="--anc:#10b981"><i class="fas fa-user-tie"></i></div>
+                <div>
+                    <div class="fb-ana-title">วิเคราะห์ตาม Personal Class</div>
+                    <div class="fb-ana-sub">คะแนนเฉลี่ยแยกตามตำแหน่ง</div>
+                </div>
+            </div>
+            <div class="fb-ana-body">
+                {% if pc_stats %}
+                {% for p in pc_stats %}
+                <div class="fb-ana-row">
+                    <span class="fb-ana-rank">#{{ loop.index }}</span>
+                    <span class="fb-ana-name">{{ p.name }}</span>
+                    <div class="fb-ana-stars">
+                        {% for i in range(1, 6) %}
+                        <i class="fas fa-star" style="color:{{ '#f59e0b' if i <= p.avg|round(0,'floor')|int else '#e2e8f0' }};font-size:.6rem"></i>
+                        {% endfor %}
+                    </div>
+                    <span class="fb-ana-avg">{{ p.avg }}</span>
+                    <div class="fb-ana-bar-wrap">
+                        <div class="fb-ana-bar" style="width:{{ (p.count / pc_stats[0].count * 100) if pc_stats[0].count else 0 }}%;background:linear-gradient(90deg,#10b981,#34d399)"></div>
+                    </div>
+                    <span class="fb-ana-cnt">{{ p.count }}</span>
+                </div>
+                {% endfor %}
+                {% else %}
+                <div class="fb-ana-empty"><i class="fas fa-chart-bar"></i> ยังไม่มีข้อมูล</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Feedbacks Table -->
+    <h2 class="fb-section-title"><i class="fas fa-inbox"></i> Feedback ล่าสุด</h2>
+
+    <!-- Toolbar: Search + Filters -->
+    <div class="fbt-toolbar">
+        <div class="fbt-search-wrap">
+            <i class="fas fa-search fbt-search-ico"></i>
+            <input type="text" id="fbtSearch" placeholder="ค้นหาชื่อ, แผนก, ความคิดเห็น..." class="fbt-search" oninput="fbtRender()">
+        </div>
+        <div class="fbt-filters">
+            <select id="fbtApp" class="fbt-filter" onchange="fbtRender()">
+                <option value="">ทุกแอป</option>
+                {% for key, info in feedback_apps.items() %}
+                <option value="{{ key }}">{{ info.name }}</option>
+                {% endfor %}
+            </select>
+            <select id="fbtRating" class="fbt-filter" onchange="fbtRender()">
+                <option value="">ทุกคะแนน</option>
+                <option value="5">⭐ 5</option>
+                <option value="4">⭐ 4</option>
+                <option value="3">⭐ 3</option>
+                <option value="2">⭐ 2</option>
+                <option value="1">⭐ 1</option>
+            </select>
+            <select id="fbtRound" class="fbt-filter" onchange="fbtRender()">
+                <option value="">ทุกรอบ</option>
+                {% for r in all_rounds %}
+                <option value="{{ r.id }}">{{ r.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <div class="fb-table-wrap">
+        <table class="fb-table" id="fbtTable">
+            <thead>
+                <tr>
+                    <th class="fbt-sortable" data-col="name" onclick="fbtSort('name')">ผู้ใช้ <i class="fas fa-sort fbt-sort-ico"></i></th>
+                    <th class="fbt-sortable" data-col="app" onclick="fbtSort('app')">แอป <i class="fas fa-sort fbt-sort-ico"></i></th>
+                    <th class="fbt-sortable" data-col="rating" onclick="fbtSort('rating')">คะแนน <i class="fas fa-sort fbt-sort-ico"></i></th>
+                    <th>ความคิดเห็น</th>
+                    <th>รอบ</th>
+                    <th class="fbt-sortable" data-col="date" onclick="fbtSort('date')">วันที่ <i class="fas fa-sort fbt-sort-ico"></i></th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="fbtBody"></tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="fbt-pager">
+        <div class="fbt-pager-info" id="fbtInfo"></div>
+        <div class="fbt-pager-controls">
+            <select id="fbtPerPage" class="fbt-filter" onchange="fbtRender()" style="width:auto">
+                <option value="10">10 / หน้า</option>
+                <option value="25" selected>25 / หน้า</option>
+                <option value="50">50 / หน้า</option>
+                <option value="100">100 / หน้า</option>
+            </select>
+            <div class="fbt-pages" id="fbtPages"></div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    .fb-wrap { max-width:1200px; margin:0 auto; padding:0 20px 40px; font-family:'Inter',-apple-system,sans-serif; }
+
+    /* Round Filter Bar */
+    .fb-round-bar {
+        display:flex; align-items:center; justify-content:space-between; gap:12px;
+        background:#f8fafc; border:1px solid #e8ecf1; border-radius:12px;
+        padding:10px 16px; margin-bottom:20px;
+    }
+    .fb-round-filter { display:flex; align-items:center; gap:8px; flex:1; }
+    .fb-round-select {
+        flex:1; max-width:400px; padding:7px 12px; border:1px solid #e2e8f0; border-radius:8px;
+        font-size:.8rem; font-family:inherit; color:#1e293b; outline:none; cursor:pointer;
+        background:#fff; transition:border-color .2s;
+    }
+    .fb-round-select:focus { border-color:#4361ee; }
+    .fb-round-manage-btn {
+        padding:7px 14px; border:1px solid #e2e8f0; border-radius:8px;
+        background:#fff; color:#64748b; font-size:.75rem; font-weight:600;
+        cursor:pointer; transition:all .2s; font-family:inherit;
+    }
+    .fb-round-manage-btn:hover { border-color:#4361ee; color:#4361ee; }
+
+    /* Round Management Panel */
+    .fb-round-panel {
+        background:#fff; border:1px solid #e8ecf1; border-radius:14px;
+        padding:18px; margin-bottom:20px; box-shadow:0 2px 8px rgba(0,0,0,.04);
+    }
+    .fb-round-panel-title {
+        font-size:.88rem; font-weight:700; color:#0f172a; margin-bottom:14px;
+        padding-bottom:10px; border-bottom:1px solid #f1f5f9;
+    }
+    .fb-round-panel-title i { margin-right:6px; color:#4361ee; }
+    .fb-round-create { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+    .fb-round-input {
+        padding:7px 12px; border:1px solid #e2e8f0; border-radius:8px;
+        font-size:.78rem; font-family:inherit; outline:none; color:#1e293b;
+    }
+    .fb-round-input:focus { border-color:#4361ee; }
+    .fb-round-input:first-child { flex:1; min-width:180px; }
+    .fb-round-date { width:140px; }
+    .fb-round-create-btn {
+        padding:7px 16px; border:none; border-radius:8px;
+        background:#4361ee; color:#fff; font-size:.78rem; font-weight:700;
+        cursor:pointer; transition:all .2s; font-family:inherit;
+    }
+    .fb-round-create-btn:hover { background:#3451de; }
+    .fb-round-list { display:flex; flex-direction:column; gap:6px; }
+    .fb-round-item {
+        display:flex; align-items:center; justify-content:space-between; gap:12px;
+        padding:10px 14px; background:#f8fafc; border-radius:10px; transition:all .2s;
+    }
+    .fb-round-item:hover { background:#eef2ff; }
+    .fb-round-info { display:flex; align-items:center; gap:10px; flex:1; min-width:0; flex-wrap:wrap; }
+    .fb-round-name { font-size:.82rem; font-weight:700; color:#0f172a; }
+    .fb-round-dates { font-size:.7rem; color:#94a3b8; }
+    .fb-round-count {
+        font-size:.65rem; padding:2px 8px; border-radius:6px;
+        background:rgba(67,97,238,.08); color:#4361ee; font-weight:600;
+    }
+    .fb-round-actions { display:flex; gap:6px; flex-shrink:0; }
+    .fb-round-toggle {
+        padding:4px 10px; border:1px solid #e2e8f0; border-radius:6px;
+        background:#fff; font-size:.68rem; font-weight:600; cursor:pointer;
+        transition:all .2s; font-family:inherit; color:#94a3b8;
+    }
+    .fb-round-toggle.active { border-color:#10b981; color:#10b981; background:rgba(16,185,129,.05); }
+    .fb-round-del {
+        padding:4px 8px; border:1px solid #e2e8f0; border-radius:6px;
+        background:#fff; color:#d1d5db; font-size:.7rem; cursor:pointer; transition:all .2s;
+    }
+    .fb-round-del:hover { border-color:#ef4444; color:#ef4444; background:rgba(239,68,68,.05); }
+    .fb-round-empty { text-align:center; padding:20px; color:#94a3b8; font-size:.8rem; }
+    .fb-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:28px; padding-top:8px; }
+    .fb-title { font-size:1.6rem; font-weight:700; color:#0f172a; margin:0 0 4px; }
+    .fb-subtitle { font-size:.9rem; color:#94a3b8; margin:0; }
+    .fb-controls { display:flex; gap:10px; }
+    .fb-toggle-btn {
+        display:inline-flex; align-items:center; gap:6px; padding:8px 18px;
+        border-radius:12px; border:1px solid #e2e8f0; background:#f8fafc;
+        color:#64748b; font-size:.82rem; font-weight:600; cursor:pointer; transition:all .2s;
+    }
+    .fb-toggle-btn.active { background:#10b981; border-color:#10b981; color:#fff; }
+    .fb-toggle-btn.fb-force.active { background:#ef4444; border-color:#ef4444; }
+    .fb-toggle-btn:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(0,0,0,.1); }
+
+    /* Overview */
+    .fb-overview { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:32px; }
+    .fb-ov-card {
+        background:#fff; border-radius:16px; border:1px solid #e8ecf1; padding:20px;
+        text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.04);
+        transition:transform .2s, box-shadow .2s;
+    }
+    .fb-ov-card:hover { transform:translateY(-3px); box-shadow:0 8px 24px rgba(0,0,0,.08); }
+    .fb-ov-icon {
+        width:48px; height:48px; border-radius:14px; margin:0 auto 10px;
+        background:linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 70%, #000));
+        color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.2rem;
+        box-shadow:0 4px 14px color-mix(in srgb, var(--c) 30%, transparent);
+    }
+    .fb-ov-val { font-size:2rem; font-weight:700; color:#0f172a; }
+    .fb-ov-lbl { font-size:.75rem; color:#94a3b8; font-weight:600; text-transform:uppercase; letter-spacing:.3px; margin-top:2px; }
+
+    /* Section title */
+    .fb-section-title { font-size:1.1rem; font-weight:700; color:#1e293b; margin:0 0 16px; display:flex; align-items:center; gap:8px; }
+    .fb-section-title i { color:#4361ee; font-size:.9rem; }
+
+    /* App cards */
+    .fb-app-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px; margin-bottom:32px; }
+    .fb-charts { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; margin-bottom:32px; }
+    .fb-chart-card {
+        background:#fff; border:1px solid #e8ecf1; border-radius:16px; padding:16px 16px 8px;
+        box-shadow:0 2px 8px rgba(0,0,0,.04); min-width:0;
+    }
+    .fb-chart-wide { grid-column:1 / -1; }
+    .fb-chart-title { font-size:.92rem; font-weight:700; color:#0f172a; }
+    .fb-chart-sub { font-size:.72rem; color:#94a3b8; margin:2px 0 8px; }
+    .fb-chart-box { position:relative; height:260px; }
+    .fb-chart-box-tall { height:300px; }
+    .fb-app-card {
+        background:#fff; border-radius:16px; border:1px solid #e8ecf1; padding:20px;
+        box-shadow:0 2px 8px rgba(0,0,0,.04); transition:all .25s;
+    }
+    .fb-app-card:hover { transform:translateY(-3px); box-shadow:0 8px 24px rgba(0,0,0,.08); border-color:#c7d2fe; }
+    .fb-app-head { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+    .fb-app-ico {
+        width:40px; height:40px; border-radius:12px;
+        background:linear-gradient(135deg, var(--ac), color-mix(in srgb, var(--ac) 70%, #000));
+        color:#fff; display:flex; align-items:center; justify-content:center; font-size:1rem;
+        box-shadow:0 4px 12px color-mix(in srgb, var(--ac) 30%, transparent);
+    }
+    .fb-app-name { font-size:.95rem; font-weight:700; color:#0f172a; }
+    .fb-app-count { font-size:.72rem; color:#94a3b8; font-weight:500; }
+    .fb-app-avg { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+    .fb-app-avg-num { font-size:2rem; font-weight:800; color:#0f172a; }
+    .fb-app-stars { display:flex; gap:2px; }
+
+    /* Distribution bars */
+    .fb-dist { display:flex; flex-direction:column; gap:5px; }
+    .fb-dist-row { display:flex; align-items:center; gap:8px; }
+    .fb-dist-star { font-size:.7rem; color:#94a3b8; min-width:28px; text-align:right; font-weight:600; }
+    .fb-dist-star i { font-size:.5rem; color:#f59e0b; margin-left:2px; }
+    .fb-dist-bar { flex:1; height:8px; background:#f1f5f9; border-radius:4px; overflow:hidden; }
+    .fb-dist-fill { height:100%; border-radius:4px; transition:width .6s ease; }
+    .fb-dist-num { font-size:.7rem; font-weight:700; color:#64748b; min-width:20px; }
+
+    /* Table */
+    .fb-table-wrap { background:#fff; border-radius:16px; border:1px solid #e8ecf1; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+    .fb-table { width:100%; border-collapse:collapse; }
+    .fb-table th { padding:14px 16px; text-align:left; font-size:.72rem; color:#94a3b8; font-weight:600; text-transform:uppercase; letter-spacing:.5px; border-bottom:1px solid #f1f5f9; }
+    .fb-table td { padding:12px 16px; border-bottom:1px solid #f8fafc; vertical-align:middle; }
+    .fb-table tr:hover { background:#fafbfe; }
+    .fb-user { display:flex; align-items:center; gap:10px; }
+    .fb-user-av {
+        width:32px; height:32px; border-radius:10px; background:linear-gradient(135deg,#4361ee,#6366f1);
+        color:#fff; display:flex; align-items:center; justify-content:center; font-size:.8rem; font-weight:700; flex-shrink:0;
+    }
+    .fb-user-name { font-size:.85rem; font-weight:600; color:#1e293b; }
+    .fb-user-dept { font-size:.7rem; color:#94a3b8; }
+    .fb-app-badge {
+        display:inline-flex; align-items:center; gap:5px; font-size:.72rem; font-weight:600;
+        padding:4px 10px; border-radius:8px; color:var(--abc); background:color-mix(in srgb, var(--abc) 10%, transparent);
+    }
+    .fb-stars-sm { display:flex; gap:1px; }
+    .fb-stars-sm i { font-size:.7rem; }
+    .fb-comment { font-size:.82rem; color:#475569; max-width:200px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .fb-date { font-size:.75rem; color:#94a3b8; white-space:nowrap; }
+    .fb-del-btn {
+        background:none; border:none; color:#d1d5db; cursor:pointer; font-size:.8rem;
+        padding:6px 8px; border-radius:8px; transition:all .2s;
+    }
+    .fb-del-btn:hover { color:#ef4444; background:rgba(239,68,68,.08); }
+
+    /* Per-app toggle switch */
+    .fb-sw { position:relative; display:inline-block; width:36px; height:20px; flex-shrink:0; cursor:pointer; }
+    .fb-sw input { opacity:0; width:0; height:0; }
+    .fb-sw-slider {
+        position:absolute; top:0; left:0; right:0; bottom:0;
+        background:#e2e8f0; border-radius:10px; transition:all .3s;
+    }
+    .fb-sw-slider:before {
+        content:''; position:absolute; height:14px; width:14px; left:3px; bottom:3px;
+        background:#fff; border-radius:50%; transition:all .3s;
+        box-shadow:0 1px 3px rgba(0,0,0,.15);
+    }
+    .fb-sw input:checked + .fb-sw-slider { background:#10b981; }
+    .fb-sw input:checked + .fb-sw-slider:before { transform:translateX(16px); }
+    .fb-app-off { opacity:.55; }
+    .fb-app-off .fb-app-ico { filter:grayscale(.6); }
+
+    /* Schedule section */
+    .fb-sched { margin-top:14px; border-top:1px solid #f1f5f9; padding-top:10px; }
+    .fb-sched-head {
+        display:flex; align-items:center; gap:6px; cursor:pointer; font-size:.75rem;
+        color:#94a3b8; font-weight:600; transition:color .2s;
+    }
+    .fb-sched-head:hover { color:#4361ee; }
+    .fb-sched-arrow { margin-left:auto; font-size:.55rem; transition:transform .2s; }
+    .fb-sched-head.open .fb-sched-arrow { transform:rotate(180deg); }
+    .fb-sched-badge {
+        font-size:.6rem; padding:2px 8px; border-radius:6px;
+        background:#f1f5f9; color:#94a3b8; font-weight:600; margin-left:4px;
+    }
+    .fb-sched-badge.active { background:rgba(16,185,129,.1); color:#10b981; }
+    .fb-sched-body { padding-top:10px; }
+    .fb-sched-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+    .fb-sched-row label { font-size:.72rem; font-weight:600; color:#64748b; min-width:28px; }
+    .fb-sched-input {
+        flex:1; padding:5px 8px; border:1px solid #e2e8f0; border-radius:8px;
+        font-size:.75rem; color:#1e293b; font-family:inherit; outline:none; transition:border-color .2s;
+    }
+    .fb-sched-input:focus { border-color:#4361ee; }
+    .fb-sched-actions { display:flex; gap:6px; margin-top:8px; }
+    .fb-sched-save {
+        flex:1; padding:6px; border:none; border-radius:8px; font-size:.72rem; font-weight:700;
+        background:#4361ee; color:#fff; cursor:pointer; transition:all .2s;
+    }
+    .fb-sched-save:hover { background:#3451de; }
+    .fb-sched-clear {
+        padding:6px 12px; border:1px solid #e2e8f0; border-radius:8px; font-size:.72rem;
+        font-weight:600; background:#fff; color:#94a3b8; cursor:pointer; transition:all .2s;
+    }
+    .fb-sched-clear:hover { border-color:#ef4444; color:#ef4444; }
+
+    /* Analytics cards */
+    .fb-analytics-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-bottom:32px; }
+    .fb-analytics-card {
+        background:#fff; border-radius:16px; border:1px solid #e8ecf1; padding:20px;
+        box-shadow:0 2px 8px rgba(0,0,0,.04); transition:all .25s;
+    }
+    .fb-analytics-card:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.08); }
+    .fb-ana-head { display:flex; align-items:center; gap:12px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid #f1f5f9; }
+    .fb-ana-ico {
+        width:38px; height:38px; border-radius:11px;
+        background:linear-gradient(135deg, var(--anc), color-mix(in srgb, var(--anc) 70%, #000));
+        color:#fff; display:flex; align-items:center; justify-content:center; font-size:.9rem;
+        box-shadow:0 4px 12px color-mix(in srgb, var(--anc) 30%, transparent);
+    }
+    .fb-ana-title { font-size:.92rem; font-weight:700; color:#0f172a; }
+    .fb-ana-sub { font-size:.7rem; color:#94a3b8; }
+    .fb-ana-body { display:flex; flex-direction:column; gap:8px; max-height:320px; overflow-y:auto; }
+    .fb-ana-row { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; transition:background .2s; }
+    .fb-ana-row:hover { background:#f8fafc; }
+    .fb-ana-rank { font-size:.7rem; font-weight:800; color:#cbd5e1; min-width:20px; }
+    .fb-ana-name { font-size:.82rem; font-weight:600; color:#1e293b; min-width:80px; max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .fb-ana-stars { display:flex; gap:1px; }
+    .fb-ana-avg { font-size:.78rem; font-weight:800; color:#f59e0b; min-width:24px; text-align:center; }
+    .fb-ana-bar-wrap { flex:1; height:6px; background:#f1f5f9; border-radius:3px; overflow:hidden; min-width:40px; }
+    .fb-ana-bar { height:100%; border-radius:3px; transition:width .6s ease; }
+    .fb-ana-cnt { font-size:.7rem; font-weight:700; color:#64748b; min-width:20px; text-align:right; }
+    .fb-ana-empty { text-align:center; padding:24px 0; color:#cbd5e1; font-size:.82rem; }
+    .fb-ana-empty i { margin-right:6px; }
+
+    /* Responsive */
+    @media (max-width:768px) {
+        .fb-overview { grid-template-columns:repeat(2,1fr); }
+        .fb-charts { grid-template-columns:1fr; }
+        .fb-chart-wide { grid-column:auto; }
+        .fb-analytics-grid { grid-template-columns:1fr; }
+        .fb-header { flex-direction:column; align-items:flex-start; }
+        .fb-table-wrap { overflow-x:auto; }
+    }
+    @media (max-width:480px) {
+        .fb-overview { grid-template-columns:1fr; }
+        .fb-app-grid { grid-template-columns:1fr; }
+    }
+
+    /* Table toolbar */
+    .fbt-toolbar {
+        display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+        margin-bottom:14px; padding:12px 16px;
+        background:#f8fafc; border:1px solid #e8ecf1; border-radius:12px;
+    }
+    .fbt-search-wrap { position:relative; flex:1; min-width:200px; }
+    .fbt-search-ico { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:.75rem; }
+    .fbt-search {
+        width:100%; padding:8px 12px 8px 32px; border:1px solid #e2e8f0; border-radius:8px;
+        font-size:.8rem; font-family:inherit; outline:none; color:#1e293b; transition:border-color .2s;
+    }
+    .fbt-search:focus { border-color:#4361ee; }
+    .fbt-filters { display:flex; gap:8px; flex-wrap:wrap; }
+    .fbt-filter {
+        padding:7px 10px; border:1px solid #e2e8f0; border-radius:8px;
+        font-size:.75rem; font-family:inherit; color:#1e293b; outline:none; cursor:pointer;
+        background:#fff; min-width:90px;
+    }
+    .fbt-filter:focus { border-color:#4361ee; }
+    .fbt-sortable { cursor:pointer; user-select:none; white-space:nowrap; }
+    .fbt-sortable:hover { color:#4361ee; }
+    .fbt-sort-ico { font-size:.55rem; margin-left:3px; color:#d1d5db; }
+    .fbt-sortable.asc .fbt-sort-ico, .fbt-sortable.desc .fbt-sort-ico { color:#4361ee; }
+    .fbt-pager {
+        display:flex; align-items:center; justify-content:space-between; gap:12px;
+        padding:12px 0; flex-wrap:wrap;
+    }
+    .fbt-pager-info { font-size:.78rem; color:#94a3b8; font-weight:500; }
+    .fbt-pager-controls { display:flex; align-items:center; gap:8px; }
+    .fbt-pages { display:flex; gap:4px; }
+    .fbt-pg {
+        display:inline-flex; align-items:center; justify-content:center;
+        min-width:32px; height:32px; padding:0 8px; border:1px solid #e2e8f0; border-radius:8px;
+        font-size:.75rem; font-weight:600; cursor:pointer; background:#fff; color:#64748b;
+        transition:all .2s;
+    }
+    .fbt-pg:hover { border-color:#4361ee; color:#4361ee; }
+    .fbt-pg.active { background:#4361ee; color:#fff; border-color:#4361ee; }
+    .fbt-pg.disabled { opacity:.4; pointer-events:none; }
+    .fb-round-tag {
+        font-size:.6rem; padding:2px 7px; border-radius:6px;
+        background:rgba(67,97,238,.08); color:#4361ee; font-weight:600;
+    }
+
+    /* Dark mode */
+    body.dark-mode .fb-title { color:#f0f0f0; }
+    body.dark-mode .fb-subtitle { color:#8b8fa3; }
+    body.dark-mode .fb-ov-card, body.dark-mode .fb-app-card, body.dark-mode .fb-table-wrap, body.dark-mode .fb-analytics-card { background:#16213e; border-color:#2a2a4a; }
+    body.dark-mode .fb-ov-val, body.dark-mode .fb-app-avg-num, body.dark-mode .fb-app-name, body.dark-mode .fb-ana-title { color:#f0f0f0; }
+    body.dark-mode .fb-ov-lbl, body.dark-mode .fb-app-count, body.dark-mode .fb-ana-sub { color:#8b8fa3; }
+    body.dark-mode .fb-section-title { color:#f0f0f0; }
+    body.dark-mode .fb-toggle-btn { background:#1e1e3a; border-color:#2a2a4a; color:#b0b4c8; }
+    body.dark-mode .fb-table th { color:#6b7094; border-color:#2a2a4a; }
+    body.dark-mode .fb-table td { border-color:#1a1a35; }
+    body.dark-mode .fb-table tr:hover, body.dark-mode .fb-ana-row:hover { background:#1a1a35; }
+    body.dark-mode .fb-user-name, body.dark-mode .fb-ana-name { color:#e0e0f0; }
+    body.dark-mode .fb-user-dept { color:#6b7094; }
+    body.dark-mode .fb-comment { color:#a0a4b8; }
+    body.dark-mode .fb-dist-bar, body.dark-mode .fb-ana-bar-wrap { background:#2a2a4a; }
+    body.dark-mode .fb-del-btn { color:#4a4a6a; }
+    body.dark-mode .fb-ana-head { border-bottom-color:#2a2a4a; }
+    body.dark-mode .fb-ana-rank { color:#4a4a6a; }
+    body.dark-mode .fb-sched { border-top-color:#2a2a4a; }
+    body.dark-mode .fb-sched-input { background:#1a1a35; border-color:#2a2a4a; color:#d0d4e8; }
+    body.dark-mode .fb-sched-clear { background:#1a1a35; border-color:#2a2a4a; }
+    body.dark-mode .fb-sched-badge { background:#1a1a35; }
+    body.dark-mode .fb-round-bar { background:#16213e; border-color:#2a2a4a; }
+    body.dark-mode .fb-round-select { background:#1a1a35; border-color:#2a2a4a; color:#d0d4e8; }
+    body.dark-mode .fb-round-manage-btn { background:#1a1a35; border-color:#2a2a4a; color:#8b8fa3; }
+    body.dark-mode .fb-round-panel { background:#16213e; border-color:#2a2a4a; }
+    body.dark-mode .fb-round-panel-title { color:#f0f0f0; border-bottom-color:#2a2a4a; }
+    body.dark-mode .fb-round-input { background:#1a1a35; border-color:#2a2a4a; color:#d0d4e8; }
+    body.dark-mode .fb-round-item { background:#1a1a35; }
+    body.dark-mode .fb-round-item:hover { background:#1e1e3a; }
+    body.dark-mode .fb-round-name { color:#e0e0f0; }
+    body.dark-mode .fb-round-toggle { background:#1a1a35; border-color:#2a2a4a; }
+    body.dark-mode .fb-round-del { background:#1a1a35; border-color:#2a2a4a; }
+    body.dark-mode .fbt-toolbar { background:#16213e; border-color:#2a2a4a; }
+    body.dark-mode .fbt-search { background:#1a1a35; border-color:#2a2a4a; color:#d0d4e8; }
+    body.dark-mode .fbt-filter { background:#1a1a35; border-color:#2a2a4a; color:#d0d4e8; }
+    body.dark-mode .fbt-pg { background:#1a1a35; border-color:#2a2a4a; color:#8b8fa3; }
+    body.dark-mode .fbt-pg.active { background:#4361ee; color:#fff; border-color:#4361ee; }
+</style>
+
+<script>
+function toggleFeedback() {
+    fetch('{{ url_for("admin.feedback_toggle") }}', {method:'POST', headers:{'X-CSRFToken':'{{ csrf_token() }}'}})
+    .then(r=>r.json()).then(d=>{
+        const btn = document.getElementById('toggleFeedback');
+        btn.classList.toggle('active', d.enabled);
+        btn.querySelector('span').textContent = d.enabled ? 'เปิดอยู่' : 'ปิดอยู่';
+    });
+}
+function toggleForce() {
+    fetch('{{ url_for("admin.feedback_toggle_force") }}', {method:'POST', headers:{'X-CSRFToken':'{{ csrf_token() }}'}})
+    .then(r=>r.json()).then(d=>{
+        const btn = document.getElementById('toggleForce');
+        btn.classList.toggle('active', d.force);
+        btn.querySelector('span').textContent = d.force ? 'บังคับ' : 'ไม่บังคับ';
+    });
+}
+function deleteFb(id) {
+    if (!confirm('ลบ feedback นี้?')) return;
+    fetch(`{{ url_for("admin.feedback_delete", fb_id=0) }}`.replace('/0', '/'+id), {method:'DELETE', headers:{'X-CSRFToken':'{{ csrf_token() }}'}})
+    .then(r=>r.json()).then(d=>{
+        if (d.success) document.getElementById('fbRow'+id).remove();
+    });
+}
+function toggleApp(appName, el) {
+    fetch(`{{ url_for("admin.feedback_toggle_app", app_name='__APP__') }}`.replace('__APP__', appName), {
+        method:'POST', headers:{'X-CSRFToken':'{{ csrf_token() }}'}
+    }).then(r=>r.json()).then(d=>{
+        var card = document.getElementById('appCard_' + appName);
+        if (d.enabled) { card.classList.remove('fb-app-off'); }
+        else { card.classList.add('fb-app-off'); }
+    });
+}
+function toggleSched(appName) {
+    var body = document.getElementById('schedBody_' + appName);
+    var head = body.previousElementSibling;
+    if (body.style.display === 'none') {
+        body.style.display = 'block';
+        head.classList.add('open');
+    } else {
+        body.style.display = 'none';
+        head.classList.remove('open');
+    }
+}
+function saveSched(appName) {
+    var start = document.getElementById('schedStart_' + appName).value;
+    var end = document.getElementById('schedEnd_' + appName).value;
+    if (!start || !end) { alert('กรุณาเลือกวันเริ่มและวันสิ้นสุด'); return; }
+    if (start > end) { alert('วันเริ่มต้องไม่เกินวันสิ้นสุด'); return; }
+    fetch(`{{ url_for("admin.feedback_schedule_app", app_name='__APP__') }}`.replace('__APP__', appName), {
+        method:'POST',
+        headers:{'Content-Type':'application/json', 'X-CSRFToken':'{{ csrf_token() }}'},
+        body: JSON.stringify({start: start, end: end})
+    }).then(r=>r.json()).then(d=>{
+        if (d.success) {
+            location.reload();
+        }
+    });
+}
+function clearSched(appName) {
+    fetch(`{{ url_for("admin.feedback_schedule_app", app_name='__APP__') }}`.replace('__APP__', appName), {
+        method:'POST',
+        headers:{'Content-Type':'application/json', 'X-CSRFToken':'{{ csrf_token() }}'},
+        body: JSON.stringify({start: '', end: ''})
+    }).then(r=>r.json()).then(d=>{
+        if (d.success) {
+            location.reload();
+        }
+    });
+}
+function filterByRound(val) {
+    var url = new URL(window.location.href);
+    if (val) { url.searchParams.set('round', val); }
+    else { url.searchParams.delete('round'); }
+    window.location.href = url.toString();
+}
+function toggleRoundPanel() {
+    var p = document.getElementById('roundPanel');
+    p.style.display = p.style.display === 'none' ? 'block' : 'none';
+}
+function createRound() {
+    var name = document.getElementById('newRoundName').value.trim();
+    var start = document.getElementById('newRoundStart').value;
+    var end = document.getElementById('newRoundEnd').value;
+    if (!name) { alert('กรุณาตั้งชื่อรอบ'); return; }
+    fetch('{{ url_for("admin.feedback_round_create") }}', {
+        method:'POST',
+        headers:{'Content-Type':'application/json', 'X-CSRFToken':'{{ csrf_token() }}'},
+        body: JSON.stringify({name: name, start_date: start || null, end_date: end || null})
+    }).then(r=>r.json()).then(d=>{
+        if (d.success) location.reload();
+        else alert(d.error || 'เกิดข้อผิดพลาด');
+    });
+}
+function toggleRound(id, btn) {
+    fetch(`{{ url_for("admin.feedback_round_toggle", round_id=0) }}`.replace('/0/', '/'+id+'/'), {
+        method:'POST', headers:{'X-CSRFToken':'{{ csrf_token() }}'}
+    }).then(r=>r.json()).then(d=>{
+        if (d.success) location.reload();
+    });
+}
+function deleteRound(id) {
+    if (!confirm('ลบรอบนี้? (feedback ที่ผูกกับรอบนี้จะถูกลบด้วย)')) return;
+    fetch(`{{ url_for("admin.feedback_round_delete", round_id=0) }}`.replace('/0', '/'+id), {
+        method:'DELETE', headers:{'X-CSRFToken':'{{ csrf_token() }}'}
+    }).then(r=>r.json()).then(d=>{
+        if (d.success) location.reload();
+    });
+}
+
+// ══════ Interactive Feedback Table ══════
+var FBT_DATA = [
+    {% for fb in recent %}
+    {id:{{ fb.id }}, name:"{{ fb.user.name|e if fb.user else 'Unknown' }}", dept:"{{ fb.user.department|e if fb.user else '' }}", initial:"{{ fb.user.name[0]|e if fb.user and fb.user.name else '?' }}",
+     app:"{{ fb.app_name }}", rating:{{ fb.rating }}, comment:"{{ (fb.comment|e)|replace('"','\\"')|replace('\n',' ') if fb.comment else '' }}",
+     round_id:{{ fb.round_id or 'null' }}, round_name:"{{ fb.round.name|e if fb.round else '' }}",
+     date:"{{ fb.created_at.strftime('%Y-%m-%d %H:%M') if fb.created_at else '' }}",
+     date_display:"{{ fb.created_at.strftime('%d/%m/%Y %H:%M') if fb.created_at else '' }}"},
+    {% endfor %}
+];
+var FBT_APPS = {{ feedback_apps|tojson }};
+var FBT_ALIAS = {{ feedback_aliases|tojson }};
+function fbtCanon(app) { return FBT_ALIAS[app] || app; }
+var fbtPage = 1;
+var fbtSortCol = 'date';
+var fbtSortDir = 'desc';
+
+function fbtRender() {
+    var q = document.getElementById('fbtSearch').value.toLowerCase();
+    var fApp = document.getElementById('fbtApp').value;
+    var fRat = document.getElementById('fbtRating').value;
+    var fRnd = document.getElementById('fbtRound').value;
+    var perPage = parseInt(document.getElementById('fbtPerPage').value);
+
+    // Filter
+    var data = FBT_DATA.filter(function(r) {
+        if (fApp && fbtCanon(r.app) !== fApp) return false;
+        if (fRat && r.rating !== parseInt(fRat)) return false;
+        if (fRnd && r.round_id !== parseInt(fRnd)) return false;
+        if (q) {
+            var hay = (r.name + ' ' + r.dept + ' ' + r.comment + ' ' + r.round_name).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+    });
+
+    // Sort
+    data.sort(function(a, b) {
+        var va, vb;
+        if (fbtSortCol === 'name') { va = a.name; vb = b.name; }
+        else if (fbtSortCol === 'app') { va = a.app; vb = b.app; }
+        else if (fbtSortCol === 'rating') { va = a.rating; vb = b.rating; }
+        else { va = a.date; vb = b.date; }
+        if (va < vb) return fbtSortDir === 'asc' ? -1 : 1;
+        if (va > vb) return fbtSortDir === 'asc' ? 1 : -1;
+        return 0;
+    });
+
+    // Pagination
+    var total = data.length;
+    var pages = Math.ceil(total / perPage) || 1;
+    if (fbtPage > pages) fbtPage = pages;
+    if (fbtPage < 1) fbtPage = 1;
+    var start = (fbtPage - 1) * perPage;
+    var slice = data.slice(start, start + perPage);
+
+    // Render rows
+    var html = '';
+    if (slice.length === 0) {
+        html = '<tr><td colspan="7" style="text-align:center;padding:28px;color:#94a3b8">ไม่พบข้อมูล</td></tr>';
+    } else {
+        for (var i = 0; i < slice.length; i++) {
+            var r = slice[i];
+            var appI = FBT_APPS[fbtCanon(r.app)] || FBT_APPS[r.app] || {name:r.app, icon:'fas fa-cube', color:'#6366f1'};
+            var stars = '';
+            for (var s = 1; s <= 5; s++) {
+                stars += '<i class="fas fa-star" style="color:' + (s <= r.rating ? '#f59e0b' : '#e2e8f0') + '"></i>';
+            }
+            html += '<tr id="fbRow' + r.id + '">' +
+                '<td><div class="fb-user"><div class="fb-user-av">' + r.initial + '</div><div><div class="fb-user-name">' + r.name + '</div><div class="fb-user-dept">' + r.dept + '</div></div></div></td>' +
+                '<td><span class="fb-app-badge" style="--abc:' + appI.color + '"><i class="' + appI.icon + '"></i> ' + appI.name + '</span></td>' +
+                '<td><div class="fb-stars-sm">' + stars + '</div></td>' +
+                '<td><span class="fb-comment">' + (r.comment || '\u2014') + '</span></td>' +
+                '<td>' + (r.round_name ? '<span class="fb-round-tag">' + r.round_name + '</span>' : '\u2014') + '</td>' +
+                '<td><span class="fb-date">' + r.date_display + '</span></td>' +
+                '<td><button class="fb-del-btn" onclick="deleteFb(' + r.id + ')" title="ลบ"><i class="fas fa-trash-alt"></i></button></td>' +
+                '</tr>';
+        }
+    }
+    document.getElementById('fbtBody').innerHTML = html;
+
+    // Info
+    document.getElementById('fbtInfo').textContent = 'แสดง ' + (total ? start+1 : 0) + '-' + Math.min(start+perPage, total) + ' จาก ' + total + ' รายการ';
+
+    // Pages
+    var ph = '';
+    ph += '<span class="fbt-pg' + (fbtPage <= 1 ? ' disabled' : '') + '" onclick="fbtGoPage(' + (fbtPage-1) + ')"><i class="fas fa-chevron-left"></i></span>';
+    var range = 2;
+    for (var p = 1; p <= pages; p++) {
+        if (p === 1 || p === pages || (p >= fbtPage - range && p <= fbtPage + range)) {
+            ph += '<span class="fbt-pg' + (p === fbtPage ? ' active' : '') + '" onclick="fbtGoPage(' + p + ')">' + p + '</span>';
+        } else if (p === fbtPage - range - 1 || p === fbtPage + range + 1) {
+            ph += '<span class="fbt-pg disabled">…</span>';
+        }
+    }
+    ph += '<span class="fbt-pg' + (fbtPage >= pages ? ' disabled' : '') + '" onclick="fbtGoPage(' + (fbtPage+1) + ')"><i class="fas fa-chevron-right"></i></span>';
+    document.getElementById('fbtPages').innerHTML = ph;
+
+    // Sort indicators
+    document.querySelectorAll('.fbt-sortable').forEach(function(el) {
+        el.classList.remove('asc', 'desc');
+        if (el.dataset.col === fbtSortCol) el.classList.add(fbtSortDir);
+    });
+}
+function fbtSort(col) {
+    if (fbtSortCol === col) fbtSortDir = fbtSortDir === 'asc' ? 'desc' : 'asc';
+    else { fbtSortCol = col; fbtSortDir = 'asc'; }
+    fbtPage = 1;
+    fbtRender();
+}
+function fbtGoPage(p) { fbtPage = p; fbtRender(); }
+document.addEventListener('DOMContentLoaded', fbtRender);
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    var data = {{ chart_payload|tojson }};
+    if (typeof Chart === 'undefined') return;
+    Chart.defaults.font.family = "Inter, 'Segoe UI', sans-serif";
+    var starColors = ['#ef4444', '#f97316', '#eab308', '#84cc16', '#10b981'];
+
+    function chart(id, config) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        new Chart(el, config);
+    }
+
+    chart('fbAvgChart', {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                label: 'คะแนนเฉลี่ย',
+                data: data.avg,
+                backgroundColor: data.colors,
+                borderRadius: 6,
+                maxBarThickness: 16
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        afterLabel: function (ctx) {
+                            return (data.counts[ctx.dataIndex] || 0) + ' feedback';
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { min: 0, max: 5, ticks: { stepSize: 1 } },
+                y: { ticks: { font: { size: 11 } } }
+            }
+        }
+    });
+
+    chart('fbDistChart', {
+        type: 'doughnut',
+        data: {
+            labels: ['1 ดาว', '2 ดาว', '3 ดาว', '4 ดาว', '5 ดาว'],
+            datasets: [{ data: data.dist, backgroundColor: starColors, borderWidth: 0 }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+
+    chart('fbTrendChart', {
+        data: {
+            labels: data.trend_labels,
+            datasets: [
+                {
+                    type: 'bar',
+                    label: 'จำนวน feedback',
+                    data: data.trend_counts,
+                    backgroundColor: 'rgba(67,97,238,.35)',
+                    borderRadius: 4,
+                    yAxisID: 'y'
+                },
+                {
+                    type: 'line',
+                    label: 'คะแนนเฉลี่ย',
+                    data: data.trend_avg,
+                    borderColor: '#f59e0b',
+                    backgroundColor: '#f59e0b',
+                    tension: 0.3,
+                    yAxisID: 'y1'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: 'จำนวน' } },
+                y1: { beginAtZero: true, min: 0, max: 5, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'คะแนน' } }
+            }
+        }
+    });
+
+    function hbar(id, labels, values, counts, color) {
+        chart(id, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'คะแนนเฉลี่ย',
+                    data: values,
+                    backgroundColor: color,
+                    borderRadius: 6,
+                    maxBarThickness: 14
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            afterLabel: function (ctx) {
+                                return (counts[ctx.dataIndex] || 0) + ' feedback';
+                            }
+                        }
+                    }
+                },
+                scales: { x: { min: 0, max: 5, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+    hbar('fbDeptChart', data.dept_labels, data.dept_avg, data.dept_counts, '#6366f1');
+    hbar('fbPcChart', data.pc_labels, data.pc_avg, data.pc_counts, '#10b981');
+})();
+</script>
+{% endblock %}

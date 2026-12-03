@@ -1,0 +1,118 @@
+<div class="settings-panel active" id="panel-branding">
+    <div class="settings-panel-head">
+        <h3><i class="fas fa-palette me-2" style="color:#6366f1"></i>แบรนด์ & โลโก้ Portal</h3>
+        <p>เปลี่ยนชื่อ คำอธิบาย และโลโก้ของแต่ละแอปบนหน้า Portal — เลือกแอปด้านล่าง</p>
+    </div>
+
+    <div class="portal-brand-tabs" id="portalBrandTabs" role="tablist" aria-label="เลือกแอป">
+        {% for app in portal_brand_apps %}
+        <button type="button"
+                class="portal-brand-tab{% if loop.first %} active{% endif %}"
+                role="tab"
+                data-app-id="{{ app.id }}"
+                aria-selected="{{ 'true' if loop.first else 'false' }}"
+                style="--tab-color: {{ app.color }}">
+            <span class="portal-brand-tab-icon">
+                {% if app.logo_url %}
+                <img src="{{ app.logo_url }}" alt="">
+                {% else %}
+                <i class="{{ app.icon }}" aria-hidden="true"></i>
+                {% endif %}
+            </span>
+            <span class="portal-brand-tab-label">{{ app.admin_label }}</span>
+        </button>
+        {% endfor %}
+    </div>
+
+    <div class="brand-preview-card portal-brand-preview-card">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <span class="text-secondary" style="font-size:0.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;">ตัวอย่างการ์ด Portal</span>
+            <span class="badge rounded-pill text-bg-light border">Live Preview</span>
+        </div>
+        <div class="portal-brand-preview-tile" id="portalBrandPreviewTile">
+            <div class="portal-brand-preview-icon" id="portalPreviewIconWrap">
+                <img src="" alt="" class="portal-brand-preview-logo d-none" id="portalPreviewLogo">
+                <i class="fas fa-water portal-brand-preview-fa" id="portalPreviewIcon" aria-hidden="true"></i>
+            </div>
+            <div class="portal-brand-preview-copy">
+                <strong id="portalPreviewName">—</strong>
+                <span id="portalPreviewDesc">—</span>
+            </div>
+            <span class="sa-tag sa-tag-on portal-brand-preview-tag"><i class="fas fa-circle"></i> พร้อมใช้</span>
+        </div>
+        <div class="spark-grid d-none" id="portalSparkWrap" aria-label="ความหมาย SPARK">
+            {% for item in kaizen_spark_items %}
+            <div class="spark-chip">
+                <em>{{ item.letter }}</em>
+                <span>{{ item.word }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="setting-card">
+        <div class="setting-row mb-3">
+            <div class="setting-info">
+                <div class="setting-icon" style="background: rgba(16,185,129,0.1); color: #10b981;">
+                    <i class="fas fa-signature"></i>
+                </div>
+                <div>
+                    <div class="setting-title">ชื่อแอป & คำอธิบาย</div>
+                    <div class="setting-desc">ข้อความที่แสดงบนการ์ด Portal</div>
+                </div>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="portalBrandName">ชื่อแอป</label>
+                <input type="text" class="form-control" id="portalBrandName" maxlength="120">
+            </div>
+            <div class="col-md-6" id="portalBrandDescWrap">
+                <label class="form-label fw-semibold" for="portalBrandDesc">คำอธิบาย</label>
+                <input type="text" class="form-control" id="portalBrandDesc" maxlength="200">
+            </div>
+            <div class="col-md-6 d-none" id="portalBrandTaglineWrap">
+                <label class="form-label fw-semibold" for="portalBrandTagline">Tagline (SPARK)</label>
+                <input type="text" class="form-control" id="portalBrandTagline" maxlength="200">
+            </div>
+        </div>
+        <div class="brand-actions">
+            <button type="button" class="btn btn-outline-secondary rounded-pill" id="resetPortalBrandBtn">
+                <i class="fas fa-undo me-1"></i> คืนค่าเริ่มต้น
+            </button>
+            <button type="button" class="btn btn-primary rounded-pill px-4" id="savePortalBrandBtn">
+                <i class="fas fa-save me-1"></i> บันทึกข้อความ
+            </button>
+        </div>
+    </div>
+
+    <div class="setting-card">
+        <div class="setting-row mb-3">
+            <div class="setting-info">
+                <div class="setting-icon" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                    <i class="fas fa-image"></i>
+                </div>
+                <div>
+                    <div class="setting-title">โลโก้แอป</div>
+                    <div class="setting-desc">PNG, JPG, WEBP, SVG — สูงสุด 5 MB · ขนาดเท่าไอคอนแอปอื่นบน Portal</div>
+                </div>
+            </div>
+        </div>
+
+        <label class="brand-upload-zone" id="portalLogoDropzone" for="portalLogoInput">
+            <input type="file" id="portalLogoInput" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,image/*">
+            <i class="fas fa-cloud-upload-alt fa-2x mb-2" style="color:#6366f1"></i>
+            <div class="fw-semibold">ลากไฟล์มาวาง หรือคลิกเพื่อเลือกโลโก้</div>
+            <div class="text-secondary" style="font-size:0.82rem;margin-top:4px;">ไฟล์ปัจจุบัน: <span id="portalLogoPath">—</span></div>
+        </label>
+
+        <div class="brand-actions">
+            <button type="button" class="btn btn-outline-secondary rounded-pill" id="resetPortalLogoBtn">
+                <i class="fas fa-image me-1"></i> ใช้ไอคอนเริ่มต้น
+            </button>
+            <button type="button" class="btn btn-primary rounded-pill px-4" id="uploadPortalLogoBtn" disabled>
+                <i class="fas fa-upload me-1"></i> อัปโหลดโลโก้
+            </button>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,46 @@
+<div class="rc-ai-dropzone {{ box_class or '' }}" id="rcAiDropzone"
+     data-parse-url="{{ parse_url }}"
+     data-lock-req="{{ '1' if lock_req else '0' }}"
+     data-llm="{{ '1' if rc_llm_ready() else '0' }}">
+    <div class="rc-ai-drop-inner">
+        <div class="rc-ai-icon" data-ai-icon>
+            <i class="fas {{ 'fa-wand-magic-sparkles' if rc_llm_ready() else 'fa-file-arrow-up' }}"></i>
+        </div>
+        <div class="rc-ai-copy">
+            <h2 data-ai-title>{% if rc_llm_ready() %}ให้ AI อ่านเรซูเม่แล้วกรอกให้{% else %}แนบเรซูเม่แล้วกรอกเอง{% endif %}</h2>
+            <p class="rc-note" data-ai-note>
+                {% if rc_llm_ready() %}
+                ไฟล์ pdf, docx, jpg หรือ png ระบบกรอกช่องด้านล่างให้ แล้วตรวจก่อนส่ง
+                {% else %}
+                AI อ่านเอกสารให้ไม่ได้ในตอนนี้ แนบไฟล์ไว้กับใบสมัคร แล้วกรอกช่องด้านล่างเอง
+                {% endif %}
+            </p>
+            <div id="rcAiProgressWrap" class="rc-ai-progress" hidden>
+                <div class="rc-ai-prog-head">
+                    <span id="rcAiProgLabel"><i class="fas fa-circle-notch fa-spin"></i> กำลังอ่านเรซูเม่...</span>
+                    <b id="rcAiProgPct">0%</b>
+                </div>
+                <div class="rc-ai-prog-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+                    <div class="rc-ai-prog-bar" id="rcAiProgBar" style="width:0%"></div>
+                </div>
+            </div>
+            <div id="rcAiStatusBox" class="rc-ai-status" hidden></div>
+        </div>
+        <div class="rc-ai-choices">
+            <label class="rc-btn rc-btn-primary" data-ai-upload {% if not rc_llm_ready() %}hidden{% endif %}>
+                <i class="fas fa-wand-magic-sparkles"></i> อัปโหลดให้ AI กรอก
+                <input type="file" id="rcAiResumeInput" {% if file_name %}name="{{ file_name }}"{% endif %} accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" hidden>
+            </label>
+            <button class="rc-btn {{ 'rc-btn-primary' if not rc_llm_ready() else 'rc-btn-ghost' }}" type="button" data-manual-upload>
+                <i class="fas fa-file-arrow-up"></i> แนบไฟล์แล้วกรอกเอง
+            </button>
+        </div>
+    </div>
+    {% if show_badge|default(true) %}
+    <button type="button" id="rcAttachedResumeBadge" class="rc-attached-file" data-rc-view-doc data-url="" data-name="" data-ext="" hidden>
+        <i class="fas fa-file-circle-check"></i>
+        <span id="rcAttachedResumeText">แนบแล้ว</span>
+        <span class="rc-view-hint"><i class="fas fa-eye"></i> เปิดดูเอกสาร</span>
+    </button>
+    {% endif %}
+</div>

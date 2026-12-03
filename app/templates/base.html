@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="{{ lang_html|default('th') }}">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#4361ee">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>{% block title %}{{ _('app.title') }}{% endblock %}</title>
+
+    <!-- Performance: เปิด connection ไป CDN ล่วงหน้า ลด latency ตอนโหลด CSS/JS/Fonts -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+        (function () {
+            try {
+                if (localStorage.getItem('app_dark_mode') === 'true') {
+                    document.documentElement.classList.add('dark-mode-pending');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <style nonce="{{ csp_nonce() if csp_nonce else '' }}">
+        html.dark-mode-pending body { background-color: #1a1a2e !important; color: #e0e0e0 !important; }
+    </style>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts (Prompt for Thai support) -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <!-- Flatpickr (24-hour datetime picker) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dark-mode-pages.css') }}">
+    {% if request.blueprint == 'lms_bp' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/lms_styles.css') }}">
+    {% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app-mobile.css') }}">
+
+    <!-- CSRF Token -->
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+        window.APP_LANG = {{ (lang or 'th')|tojson }};
+        window.APP_I18N = {{ (i18n_js or {})|tojson }};
+        window.t = function (key, fallback, vars) {
+            var text = (window.APP_I18N && window.APP_I18N[key]) || fallback || key;
+            if (vars && typeof vars === 'object') {
+                Object.keys(vars).forEach(function (k) {
+                    text = String(text).split('{' + k + '}').join(vars[k]);
+                });
+            }
+            return text;
+        };
+    </script>
+
+    {% block head %}{% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/shell.css') }}">
+</head>
+
+<body class="d-flex flex-column min-vh-100{% if current_user.is_authenticated %} portal-has-mobile-bar{% endif %}{% if app_native_classes %} {{ app_native_classes }}{% endif %}{% block body_class %}{% endblock %}">
+    <script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+        (function () {
+            try {
+                if (localStorage.getItem('app_dark_mode') === 'true') {
+                    document.body.classList.add('dark-mode');
+                }
+                document.documentElement.classList.remove('dark-mode-pending');
+            } catch (e) {}
+        })();
+    </script>
+    <nav class="portal-navbar navbar navbar-expand-lg fixed-top" id="portalNavbar" aria-label="{{ _('nav.main_menu') }}">
+        <div class="container-fluid portal-navbar-shell">
+            <a class="portal-brand navbar-brand" href="{{ url_for('main.index') }}">
+                <span class="portal-brand-icon" aria-hidden="true"><i class="fas fa-th-large"></i></span>
+                <span class="portal-brand-text">Portal</span>
+            </a>
+
+            {% if current_user.is_authenticated %}
+            {# Mobile bell + menu live in portal/_mobile_navbar.html #}
+            {% else %}
+            <button class="navbar-toggler portal-navbar-toggler ms-auto" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                    aria-controls="navbarNav" aria-expanded="false" aria-label="{{ _('nav.open_menu') }}">
+                <span class="portal-toggler-bar"></span>
+                <span class="portal-toggler-bar"></span>
+                <span class="portal-toggler-bar"></span>
+            </button>
+            {% endif %}
+
+            <div class="collapse navbar-collapse portal-navbar-collapse" id="navbarNav">
+                {% include 'portal/_nav_menu.html' %}
+            </div>
+        </div>
+    </nav>
+
+    {% if current_user.is_authenticated %}
+    {% set mobile_sheet = true %}
+    {% include 'portal/_mobile_navbar.html' %}
+    {% endif %}
+
+    {% if current_user.is_authenticated %}
+    <!-- Mobile notification panel (outside navbar so app-native pages can open it) -->
+    <div class="mobile-notif-overlay" id="mobileNotifOverlay">
+        <div class="mobile-notif-panel">
+            <div class="mobile-notif-header">
+                <div class="d-flex align-items-center">
+                    <div class="mobile-notif-header-icon">
+                        <i class="fas fa-bell"></i>
+                    </div>
+                    <h6 class="mb-0 fw-bold ms-2">{{ _('nav.notifications') }}</h6>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-sm mark-all-read-btn mobile-mark-all-btn"
+                        style="display: none;">{{ _('nav.mark_all_read') }}</button>
+                    <button class="mobile-notif-close-btn" id="mobileNotifCloseBtn" aria-label="{{ _('nav.close') }}">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="mobile-notif-body notification-items notification-list">
+                <div class="text-center text-muted py-5">
+                    <i class="fas fa-spinner fa-spin me-2"></i> {{ _('nav.loading') }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Native app shell: notification bell (navbar hidden on mobile) -->
+    <button type="button" class="app-native-notif-btn notification-bell-native" id="notificationBellNative"
+        aria-label="{{ _('nav.notifications') }}" title="{{ _('nav.notifications') }}">
+        <i class="fas fa-bell"></i>
+        <span class="app-native-notif-badge notification-badge" style="display: none;">0</span>
+    </button>
+    {% endif %}
+
+
+    <div class="container pb-5 main-content-shell portal-main-offset">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        {% if current_user.is_authenticated %}
+        <script nonce="{{ csp_nonce() if csp_nonce else '' }}"
+            src="{{ url_for('static', filename='js/tide-engine.js') }}"></script>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Footer -->
+    <footer class="dev-footer">
+        <div class="dev-footer-accent"></div>
+        <div class="dev-footer-content">
+            <span class="dev-footer-credit" onclick="openDevProfile()" title="ดูโปรไฟล์ผู้พัฒนา">
+                <span class="dev-footer-icon">&lt;/&gt;</span>
+                <span class="dev-footer-text">Crafted with <i class="fas fa-heart dev-footer-heart"></i> by <strong>Quety</strong></span>
+                <span class="dev-footer-year">© 2026</span>
+            </span>
+        </div>
+    </footer>
+
+    <!-- Developer Profile Modal -->
+    <div class="dev-profile-overlay" id="devProfileModal" style="display:none" onclick="if(event.target===this)closeDevProfile()">
+        <div class="dev-profile-card">
+            <button class="dev-profile-close" onclick="closeDevProfile()"><i class="fas fa-times"></i></button>
+
+            <!-- Profile Header -->
+            <div class="dev-profile-header">
+                <div class="dev-profile-avatar-wrap">
+                    <div class="dev-profile-avatar" id="devAvatar">
+                        {% if dev_user and dev_user.profile_picture %}
+                        <img src="{{ url_for('static', filename=dev_user.profile_picture) }}" alt="Profile" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                        <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-size:1.8rem;color:#fff;">{{ dev_user.name[0] if dev_user.name else 'N' }}</span>
+                        {% else %}
+                        <i class="fas fa-user"></i>
+                        {% endif %}
+                    </div>
+                    <div class="dev-profile-glow"></div>
+                </div>
+                <h3 class="dev-profile-name" id="devName">{{ dev_user.name if dev_user else 'Nutthawut Meekla' }}</h3>
+                <p class="dev-profile-role"><i class="fas fa-code"></i> Full-Stack Developer</p>
+            </div>
+
+            <!-- Profile Body -->
+            <div class="dev-profile-body">
+                <div class="dev-profile-info-grid">
+                    <div class="dev-profile-info-item">
+                        <i class="fas fa-id-badge"></i>
+                        <div>
+                            <span class="dev-info-label">รหัสพนักงาน</span>
+                            <span class="dev-info-value" id="devEmpId">{{ dev_user.employee_id if dev_user else '0949' }}</span>
+                        </div>
+                    </div>
+                    <div class="dev-profile-info-item">
+                        <i class="fas fa-building"></i>
+                        <div>
+                            <span class="dev-info-label">แผนก</span>
+                            <span class="dev-info-value" id="devDept">{{ dev_user.department if dev_user else 'DSBI' }}</span>
+                        </div>
+                    </div>
+                    <div class="dev-profile-info-item">
+                        <i class="fas fa-envelope"></i>
+                        <div>
+                            <span class="dev-info-label">อีเมล</span>
+                            <span class="dev-info-value" id="devEmail">{{ dev_user.email if dev_user and dev_user.email else 'nutthawut@cook.co.th' }}</span>
+                        </div>
+                    </div>
+                    <div class="dev-profile-info-item">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <div>
+                            <span class="dev-info-label">สถานที่</span>
+                            <span class="dev-info-value" id="devLocation">{{ dev_user.office_location if dev_user and dev_user.office_location else 'ห้อง iT' }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dev-profile-tech">
+                    <span class="dev-tech-label">Tech Stack</span>
+                    <div class="dev-tech-tags">
+                        <span class="dev-tag"><i class="fab fa-python"></i> Python</span>
+                        <span class="dev-tag"><i class="fab fa-js-square"></i> JavaScript</span>
+                        <span class="dev-tag"><i class="fas fa-flask"></i> Flask</span>
+                        <span class="dev-tag"><i class="fab fa-html5"></i> HTML/CSS</span>
+                        <span class="dev-tag"><i class="fas fa-database"></i> SQL</span>
+                        <span class="dev-tag"><i class="fab fa-microsoft"></i> MS Graph</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Footer -->
+            <div class="dev-profile-footer">
+                <span class="dev-profile-quote"><i class="fas fa-quote-left"></i> ระบบนี้ถูกพัฒนาเพื่อ HR Service Center</span>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+    function openDevProfile() {
+        const modal = document.getElementById('devProfileModal');
+        modal.style.display = 'flex';
+    }
+
+    function closeDevProfile() {
+        document.getElementById('devProfileModal').style.display = 'none';
+    }
+    </script>
+
+    <!-- Floating Action Buttons -->
+    <div class="floating-actions">
+        <button id="scrollToTopBtn" class="btn btn-primary rounded-circle" title="เลื่อนขึ้นบนสุด">
+            <i class="fas fa-arrow-up"></i>
+        </button>
+        <button class="dark-mode-toggle" id="darkModeToggle" title="สลับโหมดมืด/สว่าง">
+            <i class="fas fa-moon icon-moon"></i>
+            <i class="fas fa-sun icon-sun"></i>
+        </button>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/portal_mobile_nav.js') }}"></script>
+
+    <!-- Scroll to Top Logic -->
+    <script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+        document.addEventListener("DOMContentLoaded", function () {
+            const scrollToTopBtn = document.getElementById("scrollToTopBtn");
+            if (scrollToTopBtn) {
+                window.addEventListener("scroll", function () {
+                    if (window.scrollY > 200) {
+                        scrollToTopBtn.style.display = "flex";
+                    } else {
+                        scrollToTopBtn.style.display = "none";
+                    }
+                });
+
+                scrollToTopBtn.addEventListener("click", function () {
+                    window.scrollTo({
+                        top: 0,
+                        behavior: "smooth"
+                    });
+                });
+            }
+        });
+    </script>
+
+    <!-- Dark Mode Toggle Logic -->
+    <script nonce="{{ csp_nonce() if csp_nonce else '' }}"
+        src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+        (function () {
+            const toggleBtn = document.getElementById('darkModeToggle');
+
+            AppTheme.loadDarkMode();
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', AppTheme.toggleDarkMode);
+            }
+        })();
+    </script>
+
+    <!-- Notifications Logic -->
+    <script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+        window.NOTIF_API_BASE = "{{ url_for('notification_bp.get_notifications') }}";
+        {% if current_user.is_authenticated %}
+        window.TIDE_SETTINGS_URL = "{{ url_for('main.api_tide_settings') }}";
+        window.TIDE_PAGE_URL = "{{ url_for('main.tide_page') }}";
+        {% endif %}
+    </script>
+    <script nonce="{{ csp_nonce() if csp_nonce else '' }}"
+        src="{{ url_for('static', filename='js/notifications.js') }}"></script>
+
+    <!-- Global Notification Modal -->
+    <div id="globalNotifModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.45);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+        <div id="globalNotifBox" style="background:#fff;border-radius:16px;padding:28px 24px;max-width:420px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:gnmPop .25s ease-out;">
+            <div id="globalNotifIcon" style="font-size:2.8rem;margin-bottom:12px;"></div>
+            <div id="globalNotifMsg" style="font-size:.95rem;color:#334155;line-height:1.6;word-break:break-word;"></div>
+            <button class="global-notif-ok" onclick="closeGlobalNotif()" style="margin-top:18px;padding:10px 36px;border:none;border-radius:10px;font-size:.88rem;font-weight:600;cursor:pointer;transition:.2s;background:#3b82f6;color:#fff;">{{ _('common.ok') }}</button>
+        </div>
+    </div>
+    <style>
+    @keyframes gnmPop { from { transform:scale(.85); opacity:0; } to { transform:scale(1); opacity:1; } }
+    .global-notif-ok:hover { filter: brightness(1.1); }
+    body.dark-mode #globalNotifBox { background:#1e1e2e; }
+    body.dark-mode #globalNotifMsg { color:#d0d4e8; }
+    </style>
+    <script>
+    let _gnmTimer = null;
+    function showModal(msg, type) {
+        type = type || 'info';
+        const modal = document.getElementById('globalNotifModal');
+        const icon = document.getElementById('globalNotifIcon');
+        const msgEl = document.getElementById('globalNotifMsg');
+        const box = document.getElementById('globalNotifBox');
+        const btn = modal.querySelector('button');
+        // Clean message
+        let cleanMsg = msg.replace(/^[✅❌⚠️ℹ️\s]+/, '');
+        if (!cleanMsg) cleanMsg = msg;
+        // Detect type from prefix
+        if (msg.startsWith('✅') || msg.includes('เรียบร้อย') || msg.includes('สำเร็จ')) type = 'success';
+        else if (msg.startsWith('❌') || msg.includes('ไม่สามารถ') || msg.includes('ผิดพลาด') || msg.includes('ล้มเหลว')) type = 'error';
+        else if (msg.includes('เกินโควต้า') || msg.includes('จำกัด') || msg.includes('ไม่ได้')) type = 'warning';
+        const config = {
+            success: { icon:'<i class="fas fa-check-circle" style="color:#10b981"></i>', border:'#10b981', btnBg:'#10b981' },
+            error:   { icon:'<i class="fas fa-times-circle" style="color:#ef4444"></i>', border:'#ef4444', btnBg:'#ef4444' },
+            warning: { icon:'<i class="fas fa-exclamation-triangle" style="color:#f59e0b"></i>', border:'#f59e0b', btnBg:'#f59e0b' },
+            info:    { icon:'<i class="fas fa-info-circle" style="color:#3b82f6"></i>', border:'#3b82f6', btnBg:'#3b82f6' }
+        }[type] || { icon:'<i class="fas fa-info-circle" style="color:#3b82f6"></i>', border:'#3b82f6', btnBg:'#3b82f6' };
+        icon.innerHTML = config.icon;
+        msgEl.innerHTML = cleanMsg;
+        box.style.borderTop = `4px solid ${config.border}`;
+        btn.style.background = config.btnBg;
+        modal.style.display = 'flex';
+        if (_gnmTimer) clearTimeout(_gnmTimer);
+        _gnmTimer = setTimeout(closeGlobalNotif, 8000);
+        // Close on backdrop click
+        modal.onclick = function(e) { if (e.target === modal) closeGlobalNotif(); };
+    }
+    function closeGlobalNotif() {
+        document.getElementById('globalNotifModal').style.display = 'none';
+        if (_gnmTimer) { clearTimeout(_gnmTimer); _gnmTimer = null; }
+    }
+    // Override native alert globally
+    window._origAlert = window.alert;
+    window.alert = function(msg) { showModal(msg); };
+    </script>
+
+    {% if request.endpoint and request.endpoint.startswith('lms_bp.') %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/lms_dialog.css') }}">
+    {% include 'lms_dialog.html' %}
+    <script src="{{ url_for('static', filename='js/lms_dialog.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/lms_notifications.js') }}"></script>
+    {% endif %}
+
+    <!-- ═══ Feedback Rating Popup Modal ═══ -->
+    {% if current_user.is_authenticated %}
+    <div id="fbPopupOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99998;background:rgba(15,23,42,.55);backdrop-filter:blur(8px);align-items:center;justify-content:center;">
+        <div id="fbPopupCard" class="fbp-card">
+            <button id="fbPopupClose" class="fbp-close" onclick="fbClose()">&times;</button>
+            <div class="fbp-emoji" id="fbEmoji">⭐</div>
+            <h3 class="fbp-title" id="fbTitle">ให้คะแนนแอปนี้</h3>
+            <p class="fbp-sub" id="fbSub">ความคิดเห็นของคุณช่วยพัฒนาระบบให้ดีขึ้น</p>
+            
+            <div class="fbp-stars" id="fbStars">
+                <span class="fbp-star" data-v="1"><i class="fas fa-star"></i></span>
+                <span class="fbp-star" data-v="2"><i class="fas fa-star"></i></span>
+                <span class="fbp-star" data-v="3"><i class="fas fa-star"></i></span>
+                <span class="fbp-star" data-v="4"><i class="fas fa-star"></i></span>
+                <span class="fbp-star" data-v="5"><i class="fas fa-star"></i></span>
+            </div>
+            <div class="fbp-rating-text" id="fbRatingText"></div>
+
+            <textarea id="fbComment" class="fbp-textarea" placeholder="เขียนความคิดเห็นเพิ่มเติม (ไม่บังคับ)" rows="2"></textarea>
+
+            <button class="fbp-submit" id="fbSubmitBtn" onclick="fbSubmit()" disabled>ส่งคะแนน</button>
+            <button class="fbp-later" id="fbLaterBtn" onclick="fbDismiss1Day()">ไว้ทีหลัง (ปิดไป 1 วัน)</button>
+        </div>
+    </div>
+
+    <style>
+    .fbp-card {
+        background:#fff; border-radius:22px; padding:32px 28px 24px; max-width:400px; width:90%;
+        text-align:center; position:relative; box-shadow:0 25px 70px rgba(0,0,0,.2);
+        animation:fbpSlide .3s ease;
+    }
+    @keyframes fbpSlide { from{transform:translateY(30px);opacity:0} to{transform:translateY(0);opacity:1} }
+    .fbp-close {
+        position:absolute; top:12px; right:16px; background:none; border:none;
+        font-size:1.4rem; color:#94a3b8; cursor:pointer; transition:color .2s;
+    }
+    .fbp-close:hover { color:#ef4444; }
+    .fbp-emoji { font-size:2.5rem; margin-bottom:8px; }
+    .fbp-title { font-size:1.2rem; font-weight:700; color:#0f172a; margin:0 0 4px; }
+    .fbp-sub { font-size:.82rem; color:#94a3b8; margin:0 0 18px; }
+    .fbp-stars { display:flex; justify-content:center; gap:8px; margin-bottom:6px; }
+    .fbp-star {
+        font-size:2rem; color:#e2e8f0; cursor:pointer; transition:all .2s;
+        display:inline-block;
+    }
+    .fbp-star:hover, .fbp-star.active { color:#f59e0b; transform:scale(1.15); }
+    .fbp-star.active { animation:fbpPop .3s ease; }
+    @keyframes fbpPop { 0%{transform:scale(1)} 50%{transform:scale(1.3)} 100%{transform:scale(1.15)} }
+    .fbp-rating-text { font-size:.78rem; color:#94a3b8; font-weight:600; height:20px; margin-bottom:12px; }
+    .fbp-textarea {
+        width:100%; border:1px solid #e2e8f0; border-radius:12px; padding:10px 14px;
+        font-size:.85rem; resize:none; font-family:inherit; transition:border-color .2s;
+        outline:none;
+    }
+    .fbp-textarea:focus { border-color:#4361ee; }
+    .fbp-submit {
+        width:100%; padding:12px; border:none; border-radius:12px; margin-top:12px;
+        background:linear-gradient(135deg,#4361ee,#6366f1); color:#fff; font-size:.9rem;
+        font-weight:700; cursor:pointer; transition:all .2s; opacity:.5; pointer-events:none;
+    }
+    .fbp-submit:not(:disabled) { opacity:1; pointer-events:auto; }
+    .fbp-submit:not(:disabled):hover { transform:translateY(-2px); box-shadow:0 6px 20px rgba(67,97,238,.35); }
+    .fbp-later {
+        width:100%; padding:10px; border:none; border-radius:10px; margin-top:8px;
+        background:transparent; color:#94a3b8; font-size:.78rem; font-weight:600;
+        cursor:pointer; transition:all .2s;
+    }
+    .fbp-later:hover { color:#64748b; background:#f8fafc; }
+    /* Dark mode */
+    body.dark-mode .fbp-card { background:#16213e; }
+    body.dark-mode .fbp-title { color:#f0f0f0; }
+    body.dark-mode .fbp-sub, body.dark-mode .fbp-rating-text { color:#8b8fa3; }
+    body.dark-mode .fbp-star { color:#2a2a4a; }
+    body.dark-mode .fbp-star:hover, body.dark-mode .fbp-star.active { color:#f59e0b; }
+    body.dark-mode .fbp-textarea { background:#1a1a35; border-color:#2a2a4a; color:#d0d4e8; }
+    body.dark-mode .fbp-textarea:focus { border-color:#6366f1; }
+    body.dark-mode .fbp-later { color:#6b7094; }
+    body.dark-mode .fbp-later:hover { background:#1a1a35; color:#a0a4b8; }
+    </style>
+
+    {% set fb_ns = namespace(app='') %}
+    {% if request.blueprint == 'recruit_bp' %}{% set fb_ns.app = 'recruit' %}
+    {% elif request.blueprint == 'uniform_bp' %}{% set fb_ns.app = 'uniform' %}
+    {% elif request.blueprint == 'car_bp' %}{% set fb_ns.app = 'car' %}
+    {% elif request.blueprint == 'skill_bp' %}{% set fb_ns.app = 'skill' %}
+    {% elif request.blueprint == 'lms_bp' %}{% set fb_ns.app = 'lms' %}
+    {% elif request.blueprint == 'kaizen_bp' %}{% set fb_ns.app = 'kaizen' %}
+    {% elif request.blueprint == 'oil_sales_bp' %}{% set fb_ns.app = 'oil_sales' %}
+    {% elif request.blueprint == 'ai_bp' %}{% set fb_ns.app = 'ai' %}
+    {% elif request.endpoint == 'main.tide_page' %}{% set fb_ns.app = 'tide' %}
+    {% elif request.endpoint in ('main.user_dashboard', 'main.print_history', 'main.claim_oil', 'main.entry_point') %}{% set fb_ns.app = 'oil' %}
+    {% endif %}
+    <script>
+    (function(){
+        var serverApp = {{ fb_ns.app|tojson }};
+        // Path is only a fallback. App pages that also contain "dashboard" must not become oil.
+        function detectApp() {
+            if (serverApp) return serverApp;
+            var parts = window.location.pathname.split('/').filter(Boolean);
+            var rules = {
+                'oil-sales': 'oil_sales',
+                'uniform': 'uniform',
+                'kaizen': 'kaizen',
+                'skill': 'skill',
+                'recruit': 'recruit',
+                'lms': 'lms',
+                'car': 'car',
+                'tide': 'tide',
+                'ai': 'ai',
+                'oil': 'oil',
+                'dashboard': 'oil'
+            };
+            for (var i = 0; i < parts.length; i++) {
+                if (rules[parts[i]]) return rules[parts[i]];
+                if (parts[i] === 'admin' || parts[i] === 'feedback' || parts[i] === 'help') return null;
+            }
+            return null;
+        }
+
+        var ratingLabels = ['', 'แย่มาก 😞', 'ต้องปรับปรุง 😕', 'ปานกลาง 😐', 'ดี 😊', 'ยอดเยี่ยม 🤩'];
+        var emojis = ['⭐', '😞', '😕', '😐', '😊', '🤩'];
+        var currentApp = null;
+        var selectedRating = 0;
+
+        // Build prefix dynamically for API calls
+        // On prod: pathname = /scan/scan/oil-sales/ → scanBase = /scan/scan
+        // On dev:  pathname = /dashboard → scanBase = (empty)
+        var scanBase = '';
+        (function() {
+            var pathParts = window.location.pathname.split('/').filter(Boolean);
+            var appSegments = ['oil-sales', 'uniform', 'kaizen', 'skill', 'recruit', 'lms', 'car', 'tide', 'ai', 'dashboard', 'app', 'oil', 'api', 'profile', 'feedback', 'admin', 'staff', 'help'];
+            var prefixParts = [];
+            for (var i = 0; i < pathParts.length; i++) {
+                if (appSegments.indexOf(pathParts[i]) !== -1) break;
+                prefixParts.push(pathParts[i]);
+            }
+            if (prefixParts.length > 0) scanBase = '/' + prefixParts.join('/');
+        })();
+
+        function isDismissed(app) {
+            var ts = localStorage.getItem('fb_dismiss_' + app);
+            if (!ts) return false;
+            return (Date.now() - parseInt(ts)) < 86400000; // 1 day
+        }
+
+        function initStars() {
+            var stars = document.querySelectorAll('#fbStars .fbp-star');
+            stars.forEach(function(star) {
+                star.addEventListener('click', function() {
+                    selectedRating = parseInt(this.dataset.v);
+                    stars.forEach(function(s) {
+                        s.classList.toggle('active', parseInt(s.dataset.v) <= selectedRating);
+                    });
+                    document.getElementById('fbRatingText').textContent = ratingLabels[selectedRating] || '';
+                    document.getElementById('fbEmoji').textContent = emojis[selectedRating] || '⭐';
+                    document.getElementById('fbSubmitBtn').disabled = false;
+                });
+                star.addEventListener('mouseenter', function() {
+                    var v = parseInt(this.dataset.v);
+                    stars.forEach(function(s) {
+                        s.style.color = parseInt(s.dataset.v) <= v ? '#f59e0b' : '';
+                    });
+                });
+            });
+            document.getElementById('fbStars').addEventListener('mouseleave', function() {
+                var stars2 = document.querySelectorAll('#fbStars .fbp-star');
+                stars2.forEach(function(s) {
+                    s.style.color = '';
+                });
+            });
+        }
+
+        // Close for current session only (will show again on next visit)
+        window.fbClose = function() {
+            document.getElementById('fbPopupOverlay').style.display = 'none';
+        };
+
+        // Dismiss for 1 full day (localStorage)
+        window.fbDismiss1Day = function() {
+            if (currentApp) localStorage.setItem('fb_dismiss_' + currentApp, Date.now().toString());
+            document.getElementById('fbPopupOverlay').style.display = 'none';
+        };
+
+        window.fbSubmit = function() {
+            if (!selectedRating || !currentApp) return;
+            var btn = document.getElementById('fbSubmitBtn');
+            btn.textContent = 'กำลังส่ง...';
+            btn.disabled = true;
+            fetch(scanBase + '/api/feedback/submit', {
+                method: 'POST',
+                headers: {'Content-Type':'application/json', 'X-CSRFToken': '{{ csrf_token() }}'},
+                body: JSON.stringify({app_name: currentApp, rating: selectedRating, comment: document.getElementById('fbComment').value})
+            }).then(function(r){return r.json()}).then(function(d){
+                if (d.success) {
+                    document.getElementById('fbPopupOverlay').style.display = 'none';
+                    showModal('ขอบคุณสำหรับ Feedback ⭐', 'success');
+                }
+            }).catch(function(){
+                btn.textContent = 'ส่งคะแนน';
+                btn.disabled = false;
+            });
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            currentApp = detectApp();
+            console.log('[Feedback] path:', window.location.pathname, '| app:', currentApp, '| scanBase:', scanBase);
+            if (!currentApp) return;
+
+            // Check if dismissed
+            if (isDismissed(currentApp)) { console.log('[Feedback] dismissed for 1 day'); return; }
+
+            var statusUrl = scanBase + '/api/feedback/status/' + currentApp;
+            console.log('[Feedback] checking:', statusUrl);
+            fetch(statusUrl).then(function(r){
+                console.log('[Feedback] status response:', r.status, r.url);
+                return r.json();
+            }).then(function(d){
+                console.log('[Feedback] data:', JSON.stringify(d));
+                if (!d.enabled || d.already_rated) return;
+
+                var appInfo = d.app_info || {};
+                document.getElementById('fbTitle').textContent = 'ให้คะแนน ' + (appInfo.name || currentApp);
+                
+                // Force mode: hide dismiss buttons
+                if (d.force) {
+                    document.getElementById('fbPopupClose').style.display = 'none';
+                    document.getElementById('fbLaterBtn').style.display = 'none';
+                    // Block backdrop click
+                    document.getElementById('fbPopupOverlay').onclick = null;
+                } else {
+                    document.getElementById('fbPopupOverlay').onclick = function(e) {
+                        if (e.target === this) fbClose();
+                    };
+                }
+
+                initStars();
+                
+                // Show after small delay
+                setTimeout(function() {
+                    document.getElementById('fbPopupOverlay').style.display = 'flex';
+                }, 1500);
+            }).catch(function(err){
+                console.error('[Feedback] error:', err);
+            });
+        });
+    })();
+    </script>
+    {% endif %}
+
+    {% if app_bottom_nav_template and current_user.is_authenticated %}
+    {% include app_bottom_nav_template %}
+    {% endif %}
+
+    {% if current_user.is_authenticated %}
+    {% include 'ai/_widget.html' %}
+    {% endif %}
+
+    {% block scripts %}{% endblock %}
+
+    <!-- Flatpickr JS (24-hour datetime) — ใช้เฉพาะใน DOMContentLoaded จึง defer ได้ -->
+    <script defer src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script>
+    (function() {
+        function fpThemeClass() {
+            return document.body.classList.contains('dark-mode') ? 'dark' : 'light';
+        }
+
+        function initFlatpickrInputs(root) {
+            // datetime-local inputs
+            (root || document).querySelectorAll('input[type="datetime-local"]:not([data-fp-init])').forEach(function(el) {
+                el.setAttribute('data-fp-init', '1');
+                el.type = 'text';
+                flatpickr(el, {
+                    enableTime: true,
+                    time_24hr: true,
+                    dateFormat: 'Y-m-d\\TH:i',
+                    altInput: true,
+                    altFormat: 'd/m/Y H:i',
+                    allowInput: true,
+                    disableMobile: true,
+                    theme: fpThemeClass()
+                });
+            });
+            // time-only inputs
+            (root || document).querySelectorAll('input[type="time"]:not([data-fp-init])').forEach(function(el) {
+                el.setAttribute('data-fp-init', '1');
+                el.type = 'text';
+                flatpickr(el, {
+                    enableTime: true,
+                    noCalendar: true,
+                    time_24hr: true,
+                    dateFormat: 'H:i',
+                    altInput: true,
+                    altFormat: 'H:i',
+                    allowInput: true,
+                    disableMobile: true,
+                    theme: fpThemeClass()
+                });
+            });
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            initFlatpickrInputs();
+            // Watch for dynamically added inputs
+            var obs = new MutationObserver(function(mutations) {
+                mutations.forEach(function(m) {
+                    m.addedNodes.forEach(function(n) {
+                        if (n.nodeType === 1) initFlatpickrInputs(n);
+                    });
+                });
+            });
+            obs.observe(document.body, { childList: true, subtree: true });
+        });
+        document.addEventListener('app-themechange', function() {
+            document.querySelectorAll('.flatpickr-calendar').forEach(function(cal) {
+                cal.classList.toggle('dark', document.body.classList.contains('dark-mode'));
+            });
+        });
+        window._initFlatpickrInputs = initFlatpickrInputs;
+    })();
+    </script>
+</body>
+
+</html>

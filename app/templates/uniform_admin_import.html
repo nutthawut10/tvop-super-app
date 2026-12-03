@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block title %}นำเข้า Excel ชุดยูนิฟอร์ม{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+{% block content %}
+<div class="uf-app uf-admin-page">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin</p>
+            <h1>นำเข้าข้อมูล</h1>
+            <p class="uf-note" style="margin-top:4px">ดาวน์โหลดไซซ์ทั้งหมดก่อน แก้หรือเพิ่มใน Excel แล้วอัปโหลดกลับทั้งไฟล์</p>
+        </div>
+        <div class="uf-admin-head-stats">
+            <div><b>{{ people_count }}</b><span>พนักงาน</span></div>
+            <div><b>{{ profile_count }}</b><span>รายการไซซ์</span></div>
+        </div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+
+    <section class="uf-org-flow">
+        <div class="uf-org-flow-h">
+            <p class="uf-kicker" style="margin:0">จัดจากไฟล์</p>
+            <h2>ดาวน์โหลด แก้ แล้วอัปโหลดกลับ</h2>
+            <p>เริ่มจากไซซ์ของพนักงานทั้งหมดในระบบ แก้หรือเพิ่มใน Excel แล้วส่งไฟล์กลับมาทับทั้งก้อน</p>
+        </div>
+        <ol class="uf-org-steps">
+            <li class="uf-org-step">
+                <span class="uf-org-step-n">1</span>
+                <h3>ดาวน์โหลดข้อมูลทั้งหมด</h3>
+                <p>{{ roster_count }} คนที่มีรหัสพนักงาน มีไซซ์แล้ว {{ people_count }} คน ไฟล์เปิดที่ชีตไซซ์ทันที</p>
+                <a class="uf-btn uf-btn-primary uf-org-go" href="{{ url_for('uniform_bp.admin_import_export') }}"><i class="fas fa-download"></i> ดาวน์โหลด Excel</a>
+            </li>
+            <li class="uf-org-step">
+                <span class="uf-org-step-n">2</span>
+                <h3>แก้หรือเพิ่มในไฟล์</h3>
+                <p>แก้ไซซ์หรือเพิ่มแถวของรหัสที่มีบัญชีแล้ว หนึ่งคนมีได้หลายแถว คอลัมน์ชื่อและหน่วยงานใช้ดูอย่างเดียว</p>
+            </li>
+            <li class="uf-org-step">
+                <span class="uf-org-step-n">3</span>
+                <h3>อัปโหลดกลับเข้าระบบ</h3>
+                <p>ไฟล์จะทับไซซ์ทั้งก้อน คนที่ไม่มีในไฟล์จะถูกลบไซซ์ที่บันทึกไว้</p>
+                <form method="post" enctype="multipart/form-data" data-uf-confirm="อัปโหลดไฟล์นี้ทับไซซ์ทั้งหมด? คนที่ไม่มีในไฟล์จะถูกลบไซซ์ที่บันทึกไว้" data-uf-once>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="upload_sizes">
+                    <label class="uf-org-file">
+                        <span>ไฟล์ .xlsx ที่แก้แล้ว</span>
+                        <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+                    </label>
+                    <button type="submit" class="uf-btn uf-btn-primary uf-org-go"><i class="fas fa-upload"></i> อัปโหลดกลับ</button>
+                </form>
+            </li>
+        </ol>
+        <details class="uf-org-legacy">
+            <summary>นำเข้าจากไฟล์สำรวจเดิม</summary>
+            <p class="uf-note">ใช้เมื่อต้องการดึงชีตโปโลและกางเกงชายจากไฟล์สำรวจชุดเดิม{% if default_path %} ถ้าไม่เลือกไฟล์ ระบบใช้ {{ default_path }}{% endif %}</p>
+            <form method="post" enctype="multipart/form-data" data-uf-confirm="นำเข้าไซซ์จากไฟล์สำรวจนี้ทับรายการของชีตโปโลและกางเกงชาย?" data-uf-once>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="excel">
+                <label class="uf-org-file">
+                    <span>ไฟล์ .xlsx</span>
+                    <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+                </label>
+                <button class="uf-btn uf-btn-ghost" type="submit"><i class="fas fa-file-import"></i> นำเข้าไฟล์สำรวจเดิม</button>
+            </form>
+            <form method="post" data-uf-confirm="สร้างสินค้าและรูปแบบเริ่มต้นที่ยังไม่มี แล้วเปิดขายตามแคตตาล็อกอีกครั้ง?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="seed">
+                <button class="uf-btn uf-btn-ghost" type="submit">สร้างแคตตาล็อกเริ่มต้นอีกครั้ง</button>
+            </form>
+        </details>
+    </section>
+
+    {% if result %}
+    <p class="uf-rec" style="{{ 'color:var(--uf-danger)' if not result.ok }}">{{ result.message }}</p>
+    {% endif %}
+
+    <section class="uf-imp-history">
+        <div class="uf-imp-history-h">
+            <div>
+                <p class="uf-kicker" style="margin:0">History</p>
+                <h2>ประวัติสำหรับวิเคราะห์</h2>
+                <p class="uf-note">ผลสำรวจเป็นฐานแนะนำ พอพนักงานส่งคำขอในรอบนี้ ระบบจำไซซ์ใหม่ไว้แนะนำครั้งถัดไป และเก็บของเก่าไว้ในประวัติ</p>
+            </div>
+            <div class="uf-admin-head-stats">
+                <div><b>{{ history_total }}</b><span>เหตุการณ์</span></div>
+                <div><b>{{ history_survey }}</b><span>จากสำรวจ</span></div>
+                <div><b>{{ history_order }}</b><span>จากคำขอ</span></div>
+            </div>
+        </div>
+        <div class="uf-imp-tops">
+            <article>
+                <h3>เสื้อที่เลือกบ่อย <span>จาก{{ shirt_from }}</span></h3>
+                <div class="uf-imp-sizes">
+                    {% for label, n in top_shirts %}
+                    <span class="uf-imp-size is-shirt"><b>{{ label }}</b> {{ n }}</span>
+                    {% else %}
+                    <p class="uf-note">ยังไม่มีข้อมูลเสื้อ</p>
+                    {% endfor %}
+                </div>
+            </article>
+            <article>
+                <h3>กางเกงที่เลือกบ่อย <span>จาก{{ pants_from }}</span></h3>
+                <div class="uf-imp-sizes">
+                    {% for label, n in top_pants %}
+                    <span class="uf-imp-size is-pants"><b>{{ label }}</b> {{ n }}</span>
+                    {% else %}
+                    <p class="uf-note">ยังไม่มีข้อมูลกางเกง</p>
+                    {% endfor %}
+                </div>
+            </article>
+        </div>
+        {% if history_recent %}
+        <div class="uf-imp-recent">
+            {% for row in history_recent %}
+            <p><b>{{ row.employee_code }}</b> {{ row.style }} · {{ row.size_label }} × {{ row.qty }} <span>{{ row.created_at.strftime('%d/%m/%Y') if row.created_at else '' }}</span></p>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="uf-note">ยังไม่มีคำขอที่บันทึกเป็นประวัติ เมื่อพนักงานส่งคำขอ รายการใหม่จะขึ้นที่นี่</p>
+        {% endif %}
+    </section>
+
+    <section class="uf-imp-board">
+        <div class="uf-imp-tools">
+            <div class="uf-search">
+                <i class="fas fa-search"></i>
+                <input type="search" id="ufImpSearch" placeholder="ค้นรหัสหรือชื่อ" aria-label="ค้นหาพนักงาน" autocomplete="off">
+            </div>
+            <p class="uf-note" id="ufImpCount">แสดง <b id="ufImpShown">{{ people_count }}</b> จาก {{ people_count }} คน</p>
+        </div>
+        <div class="uf-imp-list">
+            {% for person in people %}
+            {% set search = (person.code ~ ' ' ~ person.name ~ ' ' ~ person.department)|lower %}
+            <article class="uf-imp-person" data-imp-person data-imp-search="{{ search }}">
+                <div class="uf-imp-who">
+                    <strong>{{ person.code }}</strong>
+                    <span>{{ person.name or '—' }}</span>
+                    {% if person.department %}<em>{{ person.department }}</em>{% endif %}
+                </div>
+                <div class="uf-imp-sizes">
+                    {% for item in person['items'] %}
+                    <span class="uf-imp-size is-{{ item.kind }}">
+                        <b>{{ item.style or ('เสื้อ' if item.kind == 'shirt' else 'กางเกง') }}</b>
+                        {{ item.size }} × {{ item.qty }}
+                    </span>
+                    {% endfor %}
+                </div>
+            </article>
+            {% else %}
+            <p class="uf-org-empty">ยังไม่มีข้อมูลไซซ์ นำเข้าไฟล์สำรวจก่อน</p>
+            {% endfor %}
+        </div>
+        <p class="uf-org-empty" id="ufImpEmpty" hidden>ไม่พบพนักงานตามคำค้นนี้</p>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js', v='import') }}"></script>
+{% endblock %}

@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Staff Scanner — รับน้ำมัน</title>
+    <script>try{if(localStorage.getItem('app_dark_mode')==='true')document.documentElement.classList.add('dark-mode-pending');}catch(e){}</script>
+    <style>html.dark-mode-pending body{background:#1a1a2e!important;color:#e0e0e0!important;}</style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+    :root {
+        --primary: #4361ee;
+        --primary-hover: #3a56d4;
+        --primary-light: rgba(67,97,238,.06);
+        --text-dark: #1f2937;
+        --text-secondary: #6b7280;
+        --text-muted: #9ca3af;
+        --bg: #f3f4f6;
+        --white: #ffffff;
+        --border: #e5e7eb;
+        --green: #059669;
+        --green-bg: #ecfdf5;
+        --green-light: #d1fae5;
+        --red: #dc2626;
+        --red-bg: #fef2f2;
+        --red-light: #fecaca;
+        --orange: #d97706;
+        --orange-bg: #fffbeb;
+        --shadow: 0 2px 12px rgba(0,0,0,.06);
+        --radius: 16px;
+    }
+    body.dark-mode {
+        --primary-light: rgba(67,97,238,.15);
+        --text-dark: #e0e0f0;
+        --text-secondary: #8b8fa3;
+        --text-muted: #6b6f83;
+        --bg: #1a1a2e;
+        --white: #16213e;
+        --border: #2a2a4a;
+        --green-bg: rgba(5,150,105,.12);
+        --green-light: rgba(5,150,105,.2);
+        --red-bg: rgba(220,38,38,.12);
+        --red-light: rgba(220,38,38,.2);
+        --orange-bg: rgba(217,119,6,.12);
+        --shadow: 0 2px 12px rgba(0,0,0,.3);
+    }
+    body.dark-mode .staff-note { background: #1a1a35; }
+    body.dark-mode .stat { background: #1a1a35; border-color: #2a2a4a; }
+    body.dark-mode .btn-white { background: #1a1a35; }
+    body.dark-mode .btn-red { background: #1a1a35; }
+    body.dark-mode .review-item { background: #1a1a35; border-color: #2a2a4a; }
+    body.dark-mode .scan-dark-toggle {
+        background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+        color: #1a1a2e;
+    }
+    .scan-dark-toggle {
+        position: fixed; bottom: 20px; right: 20px; z-index: 100;
+        width: 44px; height: 44px; border-radius: 50%; border: none; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; font-size: 1rem;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.2);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+        font-family:'Inter',system-ui,sans-serif;
+        min-height:100vh; background:var(--bg); color:var(--text-dark);
+        -webkit-tap-highlight-color:transparent;
+    }
+
+    /* ── Navbar ── */
+    .navbar {
+        background:var(--primary);
+        padding:14px 20px;
+        display:flex; align-items:center; gap:10px;
+        position:sticky; top:0; z-index:50;
+        box-shadow:0 2px 12px rgba(67,97,238,.2);
+    }
+    .navbar-icon {
+        width:36px; height:36px; border-radius:10px;
+        background:rgba(255,255,255,.18);
+        display:flex; align-items:center; justify-content:center;
+        color:#fff; font-size:.95rem;
+    }
+    .navbar-title { color:#fff; font-size:.92rem; font-weight:700; flex:1; }
+    .navbar-badge {
+        padding:4px 10px; border-radius:16px; font-size:.6rem; font-weight:600;
+        background:rgba(255,255,255,.18); color:#fff;
+        display:flex; align-items:center; gap:4px;
+    }
+    .navbar-badge .dot { width:6px; height:6px; border-radius:50%; background:#34d399; }
+
+    /* ── Staff Info Card ── */
+    .staff-card {
+        background:var(--white); border-radius:var(--radius);
+        padding:16px; border:1px solid var(--border); box-shadow:var(--shadow);
+        display:flex; align-items:center; gap:14px;
+        margin-bottom:14px;
+    }
+    .staff-avatar {
+        width:50px; height:50px; border-radius:50%;
+        background:linear-gradient(135deg,var(--primary),#6366f1); color:#fff;
+        display:flex; align-items:center; justify-content:center;
+        font-size:1.2rem; font-weight:800; flex-shrink:0;
+    }
+    .staff-info { flex:1; min-width:0; }
+    .staff-name { font-size:1rem; font-weight:700; color:var(--text-dark); }
+    .staff-role { font-size:.72rem; color:var(--text-muted); margin-top:2px; display:flex; align-items:center; gap:4px; }
+    .staff-note {
+        padding:10px 14px;
+        background:#f8fafc; border:1px solid var(--border); border-radius:10px;
+        font-size:.75rem; color:var(--text-secondary); line-height:1.4;
+        display:flex; align-items:flex-start; gap:8px;
+        margin-top:-6px; margin-bottom:14px;
+    }
+    .staff-note i { color:var(--primary); margin-top:1px; flex-shrink:0; }
+
+    /* ── Content ── */
+    .content { padding:16px; max-width:520px; margin:0 auto; }
+
+    /* ── Views (scan / review / receipt) ── */
+    .view { display:none; }
+    .view.active { display:block; animation:viewIn .35s ease; }
+    @keyframes viewIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+    /* ── Card ── */
+    .card {
+        background:var(--white); border-radius:var(--radius); overflow:hidden;
+        border:1px solid var(--border); box-shadow:var(--shadow);
+    }
+    .card-head {
+        padding:14px 18px; border-bottom:1px solid var(--border);
+        font-size:.88rem; font-weight:700; display:flex; align-items:center; gap:10px;
+    }
+    .card-head i { color:var(--primary); }
+    .card-body { padding:18px; }
+
+    /* ── QR Reader ── */
+    #reader { width:100%; border-radius:12px; overflow:hidden; border:2px solid var(--border); min-height:200px; background:#fafafa; }
+
+    /* ── Big Buttons ── */
+    .big-btn {
+        width:100%; padding:18px; border:none; border-radius:14px;
+        font-size:1rem; font-weight:700; cursor:pointer;
+        display:flex; align-items:center; justify-content:center; gap:10px;
+        transition:all .15s; -webkit-appearance:none;
+    }
+    .big-btn:active { transform:scale(.97); }
+    .btn-blue { background:var(--primary); color:#fff; box-shadow:0 4px 14px rgba(67,97,238,.25); }
+    .btn-blue:hover { background:var(--primary-hover); }
+    .btn-white { background:var(--white); color:var(--text-secondary); border:2px solid var(--border); }
+    .btn-white:hover { background:#f9fafb; }
+    .btn-green { background:var(--green); color:#fff; box-shadow:0 4px 14px rgba(5,150,105,.25); }
+    .btn-green:active { background:#047857; }
+    .btn-red { background:var(--white); color:var(--red); border:2px solid rgba(220,38,38,.2); }
+    .btn-red:active { background:var(--red-bg); }
+    .btn-row { display:flex; gap:10px; margin-top:14px; }
+    .btn-row .big-btn { flex:1; }
+
+    /* ── Stats ── */
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+    .stat {
+        background:var(--white); border-radius:var(--radius); padding:18px 12px;
+        text-align:center; border:1px solid var(--border); box-shadow:var(--shadow);
+    }
+    .stat-val { font-size:1.8rem; font-weight:800; color:var(--primary); }
+    .stat-lbl { font-size:.68rem; color:var(--text-muted); margin-top:3px; font-weight:500; }
+
+    /* ── Review View (order details) ── */
+    .review-user {
+        display:flex; align-items:center; gap:14px; padding:18px;
+        background:var(--primary-light); border-radius:14px; margin-bottom:16px;
+    }
+    .review-avatar {
+        width:52px; height:52px; border-radius:50%; background:var(--primary);
+        color:#fff; display:flex; align-items:center; justify-content:center;
+        font-size:1.3rem; font-weight:800; flex-shrink:0;
+    }
+    .review-name { font-size:1rem; font-weight:700; }
+    .review-dept { font-size:.75rem; color:var(--text-muted); margin-top:2px; }
+    .review-order-no { font-size:.68rem; color:var(--primary); font-weight:600; margin-top:2px; }
+
+    .review-items { margin:14px 0; }
+    .review-item {
+        display:flex; justify-content:space-between; align-items:center;
+        padding:12px 14px; background:#f9fafb; border-radius:10px; margin-bottom:8px;
+        border:1px solid var(--border);
+    }
+    .review-item-name { font-size:.85rem; font-weight:600; }
+    .review-item-qty { font-size:.72rem; color:var(--text-muted); margin-top:2px; }
+    .review-item-price { font-size:.88rem; font-weight:700; color:var(--primary); }
+
+    .review-total {
+        display:flex; justify-content:space-between; padding:14px 16px;
+        background:var(--primary-light); border-radius:12px; margin-bottom:16px;
+    }
+    .review-total span:first-child { font-size:.88rem; font-weight:600; color:var(--text-secondary); }
+    .review-total span:last-child { font-size:1.2rem; font-weight:800; color:var(--primary); }
+
+    /* ═══════════════════════════════════════
+       Receipt / Slip View — Modern Design
+       ═══════════════════════════════════════ */
+    .receipt-slip {
+        background: var(--white);
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 8px 40px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.04);
+        position: relative;
+    }
+
+    /* Success header with animated checkmark */
+    .slip-header {
+        background: linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%);
+        padding: 32px 24px 28px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+    .slip-header::before {
+        content: '';
+        position: absolute;
+        top: -40%; right: -20%;
+        width: 200px; height: 200px;
+        border-radius: 50%;
+        background: rgba(255,255,255,.08);
+    }
+    .slip-header::after {
+        content: '';
+        position: absolute;
+        bottom: -30%; left: -15%;
+        width: 160px; height: 160px;
+        border-radius: 50%;
+        background: rgba(255,255,255,.06);
+    }
+
+    .slip-check-wrap {
+        position: relative; z-index: 1;
+        display: inline-flex;
+        margin-bottom: 12px;
+    }
+    .slip-check {
+        width: 72px; height: 72px;
+        border-radius: 50%;
+        background: rgba(255,255,255,.2);
+        display: flex; align-items: center; justify-content: center;
+        animation: checkBounce .5s ease .1s both;
+    }
+    .slip-check i { font-size: 2rem; color: #fff; }
+    @keyframes checkBounce {
+        0% { transform: scale(0); }
+        60% { transform: scale(1.15); }
+        100% { transform: scale(1); }
+    }
+    .slip-check-ring {
+        position: absolute; inset: -6px;
+        border-radius: 50%;
+        border: 2px solid rgba(255,255,255,.15);
+        animation: ringPulse 1.5s ease infinite;
+    }
+    @keyframes ringPulse {
+        0%,100% { transform: scale(1); opacity: .5; }
+        50% { transform: scale(1.15); opacity: 0; }
+    }
+
+    .slip-title {
+        font-size: 1.2rem; font-weight: 800; color: #fff;
+        position: relative; z-index: 1;
+    }
+    .slip-subtitle {
+        font-size: .78rem; color: rgba(255,255,255,.7);
+        margin-top: 4px; position: relative; z-index: 1;
+    }
+
+    /* Zigzag separator */
+    .slip-zigzag {
+        height: 12px;
+        background: linear-gradient(135deg, var(--white) 33.33%, transparent 33.33%) 0 50%,
+                    linear-gradient(225deg, var(--white) 33.33%, transparent 33.33%) 0 50%;
+        background-color: #10b981;
+        background-size: 12px 100%;
+    }
+
+    /* Slip body */
+    .slip-body { padding: 20px 22px; }
+
+    /* User info in receipt */
+    .slip-user {
+        display: flex; align-items: center; gap: 14px;
+        padding: 14px; background: #f8fafc;
+        border-radius: 12px; margin-bottom: 16px;
+        border: 1px solid #f1f5f9;
+    }
+    .slip-user-avatar {
+        width: 46px; height: 46px; border-radius: 50%;
+        background: linear-gradient(135deg, var(--primary), #6366f1);
+        color: #fff; display: flex; align-items: center; justify-content: center;
+        font-size: 1.1rem; font-weight: 800; flex-shrink: 0;
+    }
+    .slip-user-name { font-size: .92rem; font-weight: 700; }
+    .slip-user-meta { font-size: .7rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Detail rows */
+    .slip-details { margin-bottom: 16px; }
+    .slip-row {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 10px 0;
+        border-bottom: 1px dashed #e5e7eb;
+        font-size: .82rem;
+    }
+    .slip-row:last-child { border: none; }
+    .slip-row-label { color: var(--text-muted); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+    .slip-row-label i { font-size: .7rem; color: var(--primary); }
+    .slip-row-value { font-weight: 600; color: var(--text-dark); }
+
+    /* Items section */
+    .slip-items-title {
+        font-size: .72rem; font-weight: 700; color: var(--text-muted);
+        text-transform: uppercase; letter-spacing: .5px;
+        margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+    }
+    .slip-item {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 10px 14px; background: #f9fafb;
+        border-radius: 10px; margin-bottom: 6px;
+        border: 1px solid #f1f5f9;
+    }
+    .slip-item-name { font-size: .82rem; font-weight: 600; }
+    .slip-item-qty { font-size: .7rem; color: var(--text-muted); margin-top: 2px; }
+    .slip-item-price { font-size: .85rem; font-weight: 700; color: var(--primary); }
+
+    /* Total bar */
+    .slip-total {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 14px 16px; margin: 16px 0;
+        background: linear-gradient(135deg, rgba(5,150,105,.08), rgba(16,185,129,.12));
+        border-radius: 12px;
+        border: 1px solid rgba(5,150,105,.15);
+    }
+    .slip-total-label { font-size: .88rem; font-weight: 600; color: var(--text-secondary); }
+    .slip-total-value { font-size: 1.25rem; font-weight: 800; color: var(--green); }
+
+    /* Slip image preview */
+    .slip-image-section {
+        margin: 16px 0; text-align: center;
+    }
+    .slip-image-btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 10px 20px; border-radius: 10px;
+        background: #f8fafc; border: 1px solid var(--border);
+        color: var(--primary); font-size: .8rem; font-weight: 600;
+        cursor: pointer; transition: all .2s;
+    }
+    .slip-image-btn:hover { background: var(--primary-light); }
+    .slip-preview-img {
+        max-width: 100%; max-height: 300px;
+        border-radius: 12px; margin-top: 12px;
+        border: 1px solid var(--border);
+        box-shadow: 0 4px 16px rgba(0,0,0,.06);
+        display: none;
+    }
+
+    /* Slip footer stamp */
+    .slip-stamp {
+        text-align: center; padding: 16px;
+        border-top: 1px dashed #e5e7eb;
+    }
+    .slip-stamp-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 6px 16px; border-radius: 20px;
+        background: var(--green-bg); color: var(--green);
+        font-size: .72rem; font-weight: 700;
+    }
+    .slip-stamp-time {
+        display: block; font-size: .68rem; color: var(--text-muted);
+        margin-top: 6px;
+    }
+
+    /* ═══════════════════════════════════════
+       Error/Reject Modal — Modern Design
+       ═══════════════════════════════════════ */
+    .err-modal {
+        position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:100;
+        display:none; align-items:center; justify-content:center; padding:20px;
+        backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+    }
+    .err-modal.show { display:flex; }
+    .err-box {
+        background:var(--white); border-radius:20px; max-width:400px; width:100%;
+        overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.15);
+        animation:errIn .3s ease;
+    }
+    @keyframes errIn { from{opacity:0;transform:scale(.9) translateY(20px)} to{opacity:1;transform:scale(1) translateY(0)} }
+
+    .err-header {
+        padding: 28px 24px 20px; text-align: center;
+        position: relative;
+    }
+    .err-header.err-type-error { background: linear-gradient(135deg, #fef2f2, #fee2e2); }
+    .err-header.err-type-warning { background: linear-gradient(135deg, #fffbeb, #fef3c7); }
+    .err-header.err-type-info { background: linear-gradient(135deg, #eff6ff, #dbeafe); }
+
+    .err-icon-wrap {
+        width: 68px; height: 68px; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center;
+        margin-bottom: 14px; font-size: 1.8rem;
+        animation: errIconBounce .4s ease .1s both;
+    }
+    @keyframes errIconBounce { 0%{transform:scale(0)} 60%{transform:scale(1.1)} 100%{transform:scale(1)} }
+
+    .err-icon-wrap.err-type-error { background: rgba(220,38,38,.1); color: var(--red); }
+    .err-icon-wrap.err-type-warning { background: rgba(217,119,6,.1); color: var(--orange); }
+    .err-icon-wrap.err-type-info { background: rgba(59,130,246,.1); color: #3b82f6; }
+
+    .err-title { font-size: 1.05rem; font-weight: 800; color: var(--text-dark); }
+
+    .err-body { padding: 20px 24px; }
+    .err-msg {
+        font-size: .85rem; color: var(--text-secondary);
+        line-height: 1.6; text-align: center; margin-bottom: 20px;
+    }
+    .err-detail-box {
+        padding: 12px 16px; border-radius: 10px;
+        background: #f9fafb; border: 1px solid #f1f5f9;
+        font-size: .78rem; color: var(--text-muted);
+        text-align: center; margin-bottom: 16px;
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .err-detail-box i { color: var(--text-muted); }
+
+    .err-actions { display: flex; gap: 10px; }
+    .err-actions .big-btn { flex: 1; padding: 14px; font-size: .9rem; }
+
+    /* ── Error Pages ── */
+    .err-page {
+        display:flex; flex-direction:column; align-items:center; justify-content:center;
+        min-height:100vh; padding:40px 20px; text-align:center; background:var(--bg);
+    }
+    .err-page-icon {
+        width:80px; height:80px; border-radius:50%;
+        display:flex; align-items:center; justify-content:center;
+        font-size:2rem; margin-bottom:20px;
+    }
+    .err-page-icon.disabled { background:var(--orange-bg); color:var(--orange); }
+    .err-page-icon.expired { background:var(--red-bg); color:var(--red); }
+    .err-page-icon.notfound { background:#f3f4f6; color:var(--text-muted); }
+    .err-page h2 { font-size:1.15rem; font-weight:700; margin-bottom:8px; }
+    .err-page p { font-size:.82rem; color:var(--text-secondary); max-width:280px; line-height:1.6; }
+
+    .hint { text-align:center; margin-top:14px; font-size:.7rem; color:var(--text-muted); line-height:1.5; }
+
+    /* ── Success Toast ── */
+    .success-toast {
+        position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-120%);
+        z-index: 300; width: calc(100% - 32px); max-width: 420px;
+        background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+        border-radius: 16px; padding: 16px 20px;
+        display: flex; align-items: center; gap: 14px;
+        box-shadow: 0 8px 30px rgba(5,150,105,.35);
+        transition: transform .4s cubic-bezier(.34,1.56,.64,1);
+        pointer-events: none;
+    }
+    .success-toast.show { transform: translateX(-50%) translateY(0); }
+    .success-toast-icon {
+        width: 44px; height: 44px; border-radius: 50%;
+        background: rgba(255,255,255,.2);
+        display: flex; align-items: center; justify-content: center;
+        color: #fff; font-size: 1.1rem; flex-shrink: 0;
+    }
+    .success-toast-text { color: #fff; flex: 1; }
+    .success-toast-title { font-size: .88rem; font-weight: 700; }
+    .success-toast-sub { font-size: .72rem; opacity: .8; margin-top: 2px; }
+
+    /* ── Confetti Animation ── */
+    .confetti-container {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        pointer-events: none; z-index: 200; overflow: hidden;
+    }
+    .confetti {
+        position: absolute; top: -10px;
+        width: 10px; height: 10px;
+        animation: confettiFall 3s ease-out forwards;
+    }
+    @keyframes confettiFall {
+        0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+        100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+
+    /* ── Order Detail Modal ── */
+    .staff-modal-overlay {
+        position: fixed; inset: 0; z-index: 100;
+        background: rgba(15,23,42,.6); backdrop-filter: blur(4px);
+        display: flex; align-items: center; justify-content: center;
+        padding: 16px; animation: fadeIn .2s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .staff-modal {
+        background: #fff; border-radius: 20px; width: 100%; max-width: 420px;
+        max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.2);
+        animation: slideUp .3s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .sm-header {
+        background: linear-gradient(135deg, #4361ee, #3b82f6);
+        padding: 28px 24px 22px; text-align: center; border-radius: 20px 20px 0 0;
+        color: #fff; position: relative;
+    }
+    .sm-header h3 { margin: 0; font-size: 1.1rem; font-weight: 800; }
+    .sm-header p { margin: 4px 0 0; font-size: .78rem; opacity: .8; }
+    .sm-body { padding: 20px; }
+    .sm-section-title {
+        font-size: .72rem; font-weight: 700; color: #64748b; text-transform: uppercase;
+        letter-spacing: .5px; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+    }
+    .sm-row {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 8px 0; border-bottom: 1px solid #f1f5f9;
+    }
+    .sm-row:last-child { border-bottom: none; }
+    .sm-label { font-size: .82rem; color: #64748b; }
+    .sm-value { font-size: .82rem; font-weight: 600; color: #0f172a; text-align: right; }
+    .sm-value.highlight { color: #4361ee; font-weight: 700; }
+    .sm-divider { height: 1px; background: #e2e8f0; margin: 16px 0; position: relative; }
+    .sm-item {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 10px 14px; background: #f8fafc; border-radius: 10px; margin-bottom: 8px;
+    }
+    .sm-item-name { font-size: .82rem; font-weight: 600; color: #0f172a; }
+    .sm-item-qty { font-size: .72rem; color: #64748b; margin-top: 2px; }
+    .sm-item-price { font-size: .85rem; font-weight: 700; color: #4361ee; }
+    .sm-total {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 14px 16px; background: linear-gradient(135deg, #fef3c7, #fde68a);
+        border-radius: 12px; margin-top: 4px;
+    }
+    .sm-total-label { font-size: .85rem; font-weight: 700; color: #92400e; }
+    .sm-total-value { font-size: 1.2rem; font-weight: 800; color: #b45309; }
+    .sm-footer {
+        display: flex; gap: 10px; padding: 16px 20px 20px;
+        border-top: 1px solid #f1f5f9;
+    }
+    .sm-btn {
+        flex: 1; padding: 14px; border: none; border-radius: 12px;
+        font-size: .88rem; font-weight: 700; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        transition: all .2s;
+    }
+    .sm-btn-reject {
+        background: linear-gradient(135deg, #dc2626, #ef4444);
+        color: #fff; box-shadow: 0 4px 14px rgba(220,38,38,.3);
+    }
+    .sm-btn-confirm {
+        background: linear-gradient(135deg, #059669, #10b981);
+        color: #fff; box-shadow: 0 4px 14px rgba(5,150,105,.3);
+    }
+    .sm-btn:active { transform: scale(.97); }
+    </style>
+</head>
+<body>
+<script>try{if(localStorage.getItem('app_dark_mode')==='true')document.body.classList.add('dark-mode');document.documentElement.classList.remove('dark-mode-pending');}catch(e){}</script>
+
+{% if error == 'link_not_found' %}
+<div class="err-page">
+    <div class="err-page-icon notfound"><i class="fas fa-unlink"></i></div>
+    <h2>ไม่พบ Link นี้</h2>
+    <p>Link Scanner ไม่ถูกต้อง หรือถูกลบไปแล้ว กรุณาติดต่อผู้ดูแลระบบ</p>
+</div>
+{% elif error == 'link_disabled' %}
+<div class="err-page">
+    <div class="err-page-icon disabled"><i class="fas fa-pause-circle"></i></div>
+    <h2>Link ถูกปิดการใช้งาน</h2>
+    <p>Link ของ <strong>{{ scanner_name }}</strong> ถูกปิดชั่วคราว กรุณาติดต่อผู้ดูแลระบบ</p>
+</div>
+{% elif error == 'link_expired' %}
+<div class="err-page">
+    <div class="err-page-icon expired"><i class="fas fa-calendar-xmark"></i></div>
+    <h2>Link หมดอายุ</h2>
+    <p>Link ของ <strong>{{ scanner_name }}</strong> หมดอายุแล้ว กรุณาติดต่อผู้ดูแลระบบเพื่อขอ Link ใหม่</p>
+</div>
+{% else %}
+
+<!-- ═══ Navbar ═══ -->
+<div class="navbar">
+    <div class="navbar-icon"><i class="fas fa-oil-can"></i></div>
+    <div class="navbar-title">ระบบรับน้ำมันพิเศษ</div>
+    <div class="navbar-badge"><span class="dot"></span> Online</div>
+</div>
+
+<div class="content">
+
+    <!-- ═══ Staff Info ═══ -->
+    <div class="staff-card">
+        <div class="staff-avatar">{{ scanner.name[0]|upper }}</div>
+        <div class="staff-info">
+            <div class="staff-name">{{ scanner.name }}</div>
+            <div class="staff-role"><i class="fas fa-id-badge"></i> เจ้าหน้าที่รับน้ำมัน</div>
+        </div>
+    </div>
+    {% if scanner.note %}
+    <div class="staff-note">
+        <i class="fas fa-info-circle"></i>
+        <span>{{ scanner.note }}</span>
+    </div>
+    {% endif %}
+
+    <!-- ═══ VIEW 1: Scanner ═══ -->
+    <div class="view active" id="viewScan">
+        <div class="card">
+            <div class="card-head"><i class="fas fa-camera"></i> สแกน QR Code รับน้ำมัน</div>
+            <div class="card-body">
+                <div id="reader"></div>
+                <div class="btn-row">
+                    <button class="big-btn btn-blue" id="btnCamera" onclick="toggleCamera()">
+                        <i class="fas fa-camera"></i> เปิดกล้อง
+                    </button>
+                    <label class="big-btn btn-white" style="cursor:pointer;">
+                        <i class="fas fa-image"></i> เลือกรูป
+                        <input type="file" accept="image/*" style="display:none" onchange="scanFile(this)">
+                    </label>
+                </div>
+            </div>
+        </div>
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-val" id="countToday">0</div>
+                <div class="stat-lbl">สแกนวันนี้</div>
+            </div>
+            <div class="stat">
+                <div class="stat-val" id="countTotal">{{ scanner.scan_count or 0 }}</div>
+                <div class="stat-lbl">สแกนทั้งหมด</div>
+            </div>
+        </div>
+        <div class="hint"><i class="fas fa-info-circle"></i> สแกน QR Code บนใบเสร็จของพนักงาน เพื่อยืนยันการรับน้ำมัน</div>
+    </div>
+
+    <!-- ═══ VIEW 2: Review Order ═══ -->
+    <div class="view" id="viewReview">
+        <div class="card">
+            <div class="card-head"><i class="fas fa-clipboard-check"></i> ตรวจสอบข้อมูล</div>
+            <div class="card-body">
+                <div class="review-user" id="reviewUser"></div>
+                <div class="review-items" id="reviewItems"></div>
+                <div class="review-total" id="reviewTotal"></div>
+
+                <button class="big-btn btn-green" id="btnConfirm" onclick="confirmPickup()" style="margin-bottom:10px;">
+                    <i class="fas fa-check-circle"></i> ยืนยันการรับน้ำมัน
+                </button>
+                <button class="big-btn btn-red" onclick="cancelReview()">
+                    <i class="fas fa-arrow-left"></i> ยกเลิก / สแกนใหม่
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ VIEW 3: Receipt Slip ═══ -->
+    <div class="view" id="viewReceipt">
+        <div class="receipt-slip">
+            <!-- Success Header -->
+            <div class="slip-header">
+                <div class="slip-check-wrap">
+                    <div class="slip-check-ring"></div>
+                    <div class="slip-check"><i class="fas fa-check"></i></div>
+                </div>
+                <div class="slip-title">รับน้ำมันสำเร็จ!</div>
+                <div class="slip-subtitle" id="slipOrderNo"></div>
+            </div>
+            <div class="slip-zigzag"></div>
+
+            <!-- Slip Body -->
+            <div class="slip-body">
+                <!-- Buyer info -->
+                <div class="slip-user" id="slipUser"></div>
+
+                <!-- Order details -->
+                <div class="slip-details" id="slipDetails"></div>
+
+                <!-- Items -->
+                <div class="slip-items-title"><i class="fas fa-box"></i> รายการสินค้า</div>
+                <div id="slipItems"></div>
+
+                <!-- Total -->
+                <div class="slip-total">
+                    <span class="slip-total-label">ยอดรวมทั้งหมด</span>
+                    <span class="slip-total-value" id="slipTotal"></span>
+                </div>
+
+                <!-- Slip Image Preview -->
+                <div class="slip-image-section" id="slipImageSection" style="display:none;">
+                    <button class="slip-image-btn" onclick="toggleSlipImage()">
+                        <i class="fas fa-receipt"></i> <span id="slipImageBtnText">ดูสลิปการชำระเงิน</span>
+                    </button>
+                    <img loading="lazy" decoding="async" id="slipPreviewImg" class="slip-preview-img" alt="slip" />
+                </div>
+
+                <!-- Stamp -->
+                <div class="slip-stamp">
+                    <div class="slip-stamp-badge">
+                        <i class="fas fa-shield-check"></i> ยืนยันโดยเจ้าหน้าที่
+                    </div>
+                    <span class="slip-stamp-time" id="slipStamp"></span>
+                </div>
+            </div>
+        </div>
+
+        <button class="big-btn btn-blue" onclick="backToScan()" style="margin-top:16px;">
+            <i class="fas fa-qrcode"></i> สแกนรายการต่อไป
+        </button>
+    </div>
+
+</div><!-- .content -->
+
+<!-- ═══ Error/Reject Modal ═══ -->
+<div class="err-modal" id="errModal">
+    <div class="err-box">
+        <div class="err-header" id="errHeader">
+            <div class="err-icon-wrap" id="errIconWrap">
+                <i id="errIcon" class="fas fa-times-circle"></i>
+            </div>
+            <div class="err-title" id="errTitle">ไม่สำเร็จ</div>
+        </div>
+        <div class="err-body">
+            <div class="err-msg" id="errMsg"></div>
+            <div class="err-detail-box" id="errDetail" style="display:none;">
+                <i class="fas fa-info-circle"></i>
+                <span id="errDetailText"></span>
+            </div>
+            <div class="err-actions">
+                <button class="big-btn btn-white" onclick="closeErr()" style="flex:0 0 auto;width:auto;padding:14px 20px;">
+                    <i class="fas fa-times"></i>
+                </button>
+                <button class="big-btn btn-blue" onclick="closeErr()">
+                    <i class="fas fa-qrcode"></i> สแกนใหม่
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ Order Detail Modal ═══ -->
+<div class="staff-modal-overlay" id="staffOrderModal" style="display:none" onclick="closeStaffOrderModal()">
+    <div class="staff-modal" onclick="event.stopPropagation()">
+        <div class="sm-header">
+            <h3><i class="fas fa-clipboard-check"></i> ตรวจสอบคำสั่งซื้อ</h3>
+            <p id="smOrderNo"></p>
+        </div>
+        <div class="sm-body">
+            <!-- Buyer Info -->
+            <div class="sm-section-title"><i class="fas fa-user"></i> ข้อมูลผู้สั่งซื้อ</div>
+            <div class="sm-row"><span class="sm-label">ชื่อ-สกุล</span><span class="sm-value" id="smBuyerName">—</span></div>
+            <div class="sm-row"><span class="sm-label">แผนก</span><span class="sm-value" id="smBuyerDept">—</span></div>
+
+            <div class="sm-divider"></div>
+
+            <!-- Items -->
+            <div class="sm-section-title"><i class="fas fa-boxes"></i> รายการสินค้า</div>
+            <div id="smItemsList"></div>
+
+            <!-- Total -->
+            <div class="sm-total">
+                <span class="sm-total-label">ยอดรวมทั้งหมด</span>
+                <span class="sm-total-value" id="smTotal">฿0</span>
+            </div>
+
+            <div class="sm-divider"></div>
+
+            <!-- Payment Info -->
+            <div class="sm-section-title"><i class="fas fa-credit-card"></i> ข้อมูลการชำระเงิน</div>
+            <div class="sm-row"><span class="sm-label">วันที่สั่งซื้อ</span><span class="sm-value" id="smCreatedAt">—</span></div>
+            <div class="sm-row"><span class="sm-label">ชำระเงินเมื่อ</span><span class="sm-value" id="smPaidAt">—</span></div>
+            <div class="sm-row"><span class="sm-label">อนุมัติโดย</span><span class="sm-value highlight" id="smApprovedBy">—</span></div>
+        </div>
+        <div class="sm-footer">
+            <button class="sm-btn sm-btn-reject" onclick="rejectStaffPickup()">
+                <i class="fas fa-times-circle"></i> ปฏิเสธ
+            </button>
+            <button class="sm-btn sm-btn-confirm" id="smConfirmBtn" onclick="confirmStaffPickup()">
+                <i class="fas fa-check-circle"></i> ยืนยันรับน้ำมัน
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+const LOOKUP_API = '{{ url_for("oil_sales_bp.staff_scan_lookup", token=scanner.token) }}';
+const CONFIRM_API = '{{ url_for("oil_sales_bp.staff_scan_confirm", token=scanner.token) }}';
+const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
+let html5Qr = null, scanning = false, todayCount = 0, pendingOrderId = null;
+
+// ── View switching ──
+function showView(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+// ── Camera ──
+function toggleCamera() {
+    if (scanning) {
+        html5Qr.stop().then(() => {
+            scanning = false;
+            document.getElementById('btnCamera').innerHTML = '<i class="fas fa-camera"></i> เปิดกล้อง';
+        });
+        return;
+    }
+    html5Qr = new Html5Qrcode("reader");
+    html5Qr.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        onScanSuccess
+    ).then(() => {
+        scanning = true;
+        document.getElementById('btnCamera').innerHTML = '<i class="fas fa-stop"></i> หยุดกล้อง';
+    }).catch(err => {
+        showErr('error', 'ไม่สามารถเปิดกล้องได้', 'กรุณาอนุญาตการเข้าถึงกล้องในการตั้งค่าเบราว์เซอร์', String(err));
+    });
+}
+
+function scanFile(input) {
+    if (!input.files.length) return;
+    if (!html5Qr) html5Qr = new Html5Qrcode("reader");
+    html5Qr.scanFile(input.files[0], true).then(onScanSuccess).catch(() => {
+        showErr('warning', 'ไม่พบ QR Code', 'ไม่สามารถอ่าน QR Code จากรูปนี้ได้ กรุณาลองถ่ายรูปใหม่ให้ชัดเจน');
+    });
+    input.value = '';
+}
+
+function onScanSuccess(decoded) {
+    if (scanning) {
+        html5Qr.stop().then(() => {
+            scanning = false;
+            document.getElementById('btnCamera').innerHTML = '<i class="fas fa-camera"></i> เปิดกล้อง';
+        });
+    }
+    lookupOrder(decoded);
+}
+
+// ── Step 1: Lookup → Show Order Modal ──
+function lookupOrder(qrData) {
+    fetch(LOOKUP_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ token: qrData })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (!data.success) {
+            const msg = data.message || '';
+            let type = 'error', title = 'สแกนไม่สำเร็จ', detail = '';
+            if (msg.includes('already received') || msg.includes('Already received')) {
+                type = 'warning'; title = 'รับน้ำมันไปแล้ว';
+                detail = 'คำสั่งซื้อนี้ถูกยืนยันการรับน้ำมันไปแล้ว';
+            } else if (msg.includes('Invalid status') || msg.includes('invalid')) {
+                type = 'warning'; title = 'สถานะไม่ถูกต้อง';
+                detail = 'คำสั่งซื้อนี้ยังไม่ได้ชำระเงิน หรือถูกยกเลิกแล้ว';
+            } else if (msg.includes('expired')) {
+                type = 'error'; title = 'QR Code หมดอายุ';
+                detail = 'QR Code นี้หมดอายุแล้ว กรุณาให้พนักงานสร้างใหม่';
+            } else if (msg.includes('invalid') || msg.includes('not found') || msg.includes('No QR')) {
+                type = 'error'; title = 'QR Code ไม่ถูกต้อง';
+            }
+            showErr(type, title, detail || msg);
+            return;
+        }
+        // Show order detail modal
+        const o = data.order;
+        pendingOrderId = o.id;
+        showStaffOrderModal(o);
+    })
+    .catch(err => { showErr('error', 'เกิดข้อผิดพลาด', 'ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้', err.message); });
+}
+
+function showStaffOrderModal(o) {
+    document.getElementById('smOrderNo').textContent = o.order_no || '';
+    document.getElementById('smBuyerName').textContent = o.buyer_name || '—';
+    document.getElementById('smBuyerDept').textContent = o.buyer_department || '—';
+    document.getElementById('smCreatedAt').textContent = o.created_at || '—';
+    document.getElementById('smPaidAt').textContent = o.paid_at || '—';
+    document.getElementById('smApprovedBy').textContent = o.approved_by || '—';
+    document.getElementById('smTotal').textContent = '฿' + Number(o.total || 0).toLocaleString();
+
+    // Items
+    let itemsHtml = '';
+    (o.items || []).forEach(item => {
+        let qtyParts = [];
+        if (item.quantity_bottles > 0) qtyParts.push(item.quantity_bottles + ' ขวด');
+        if (item.quantity_boxes > 0) qtyParts.push(item.quantity_boxes + ' หีบ');
+        itemsHtml += `<div class="sm-item">
+            <div><div class="sm-item-name">${item.product_name}</div>
+            <div class="sm-item-qty">${qtyParts.join(' + ')}</div></div>
+            <div class="sm-item-price">฿${Number(item.subtotal || 0).toLocaleString()}</div>
+        </div>`;
+    });
+    document.getElementById('smItemsList').innerHTML = itemsHtml;
+
+    // Reset confirm button
+    const btn = document.getElementById('smConfirmBtn');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันรับน้ำมัน';
+
+    document.getElementById('staffOrderModal').style.display = '';
+}
+
+function closeStaffOrderModal() {
+    document.getElementById('staffOrderModal').style.display = 'none';
+}
+
+function rejectStaffPickup() {
+    closeStaffOrderModal();
+    pendingOrderId = null;
+    showErr('warning', 'ปฏิเสธแล้ว', 'ปฏิเสธการรับน้ำมัน — กลับไปสแกนใหม่');
+}
+
+function confirmStaffPickup() {
+    if (!pendingOrderId) return;
+    const btn = document.getElementById('smConfirmBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังยืนยัน...';
+
+    fetch(CONFIRM_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ order_id: pendingOrderId })
+    })
+    .then(r => r.json())
+    .then(data => {
+        closeStaffOrderModal();
+        if (!data.success) {
+            const msg = data.message || '';
+            let type = 'error', title = 'ยืนยันไม่สำเร็จ';
+            if (msg.includes('Already received')) { type = 'warning'; title = 'รับไปแล้ว'; }
+            showErr(type, title, msg);
+            return;
+        }
+        todayCount++;
+        document.getElementById('countToday').textContent = todayCount;
+        document.getElementById('countTotal').textContent = parseInt(document.getElementById('countTotal').textContent) + 1;
+        pendingOrderId = null;
+        showView('viewScan');
+        showSuccessToast(data.order);
+        launchConfetti();
+    })
+    .catch(err => {
+        closeStaffOrderModal();
+        showErr('error', 'เกิดข้อผิดพลาด', 'ไม่สามารถยืนยันได้', err.message);
+    });
+}
+
+// ── Step 2: Confirm ──
+function confirmPickup() {
+    if (!pendingOrderId) return;
+    const btn = document.getElementById('btnConfirm');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังยืนยัน...';
+
+    fetch(CONFIRM_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+        body: JSON.stringify({ order_id: pendingOrderId })
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันการรับน้ำมัน';
+
+        if (!data.success) {
+            const msg = data.message || '';
+            let type = 'error', title = 'ยืนยันไม่สำเร็จ';
+            if (msg.includes('Already received')) {
+                type = 'warning'; title = 'รับไปแล้ว';
+            }
+            showErr(type, title, msg);
+            return;
+        }
+
+        todayCount++;
+        document.getElementById('countToday').textContent = todayCount;
+        document.getElementById('countTotal').textContent = parseInt(document.getElementById('countTotal').textContent) + 1;
+
+        // Skip slip — go back to scan with a success toast
+        pendingOrderId = null;
+        showView('viewScan');
+        showSuccessToast(data.order);
+        launchConfetti();
+    })
+    .catch(err => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-check-circle"></i> ยืนยันการรับน้ำมัน';
+        showErr('error', 'เกิดข้อผิดพลาด', 'ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้', err.message);
+    });
+}
+
+// ── Build Receipt Slip ──
+function buildReceiptSlip(o) {
+    // Order number
+    document.getElementById('slipOrderNo').textContent = `${o.order_no}`;
+
+    // User info
+    const initials = (o.buyer_name || '?').charAt(0).toUpperCase();
+    document.getElementById('slipUser').innerHTML = `
+        <div class="slip-user-avatar">${initials}</div>
+        <div>
+            <div class="slip-user-name">${o.buyer_name}</div>
+            <div class="slip-user-meta">
+                ${o.buyer_employee_id ? '<i class="fas fa-id-badge"></i> ' + o.buyer_employee_id : ''}
+                ${o.buyer_department ? ' • <i class="fas fa-building"></i> ' + o.buyer_department : ''}
+            </div>
+        </div>
+    `;
+
+    // Details rows
+    let detailsHtml = `
+        <div class="slip-row">
+            <span class="slip-row-label"><i class="fas fa-hashtag"></i> เลขที่</span>
+            <span class="slip-row-value">${o.order_no}</span>
+        </div>
+    `;
+    if (o.created_at) {
+        detailsHtml += `
+            <div class="slip-row">
+                <span class="slip-row-label"><i class="fas fa-calendar-plus"></i> วันสั่งซื้อ</span>
+                <span class="slip-row-value">${o.created_at}</span>
+            </div>
+        `;
+    }
+    if (o.paid_at) {
+        detailsHtml += `
+            <div class="slip-row">
+                <span class="slip-row-label"><i class="fas fa-credit-card"></i> วันชำระเงิน</span>
+                <span class="slip-row-value">${o.paid_at}</span>
+            </div>
+        `;
+    }
+    detailsHtml += `
+        <div class="slip-row">
+            <span class="slip-row-label"><i class="fas fa-check-circle"></i> วันรับน้ำมัน</span>
+            <span class="slip-row-value" style="color:var(--green);font-weight:700;">${o.received_at}</span>
+        </div>
+        <div class="slip-row">
+            <span class="slip-row-label"><i class="fas fa-user-check"></i> ยืนยันโดย</span>
+            <span class="slip-row-value">${o.scanned_by}</span>
+        </div>
+    `;
+    document.getElementById('slipDetails').innerHTML = detailsHtml;
+
+    // Items
+    let itemsHtml = '';
+    (o.items || []).forEach(item => {
+        const qty = item.quantity_bottles || 0;
+        const box = item.quantity_boxes ? ` + ${item.quantity_boxes} หีบ` : '';
+        itemsHtml += `
+            <div class="slip-item">
+                <div>
+                    <div class="slip-item-name">${item.product_name}</div>
+                    <div class="slip-item-qty">จำนวน: ${qty} ขวด${box}</div>
+                </div>
+                <div class="slip-item-price">฿${Number(item.subtotal).toLocaleString()}</div>
+            </div>
+        `;
+    });
+    document.getElementById('slipItems').innerHTML = itemsHtml;
+
+    // Total
+    document.getElementById('slipTotal').textContent = `฿${Number(o.total).toLocaleString()}`;
+
+    // Slip image
+    const imgSection = document.getElementById('slipImageSection');
+    const imgEl = document.getElementById('slipPreviewImg');
+    if (o.slip_image_url) {
+        imgSection.style.display = '';
+        imgEl.src = o.slip_image_url;
+        imgEl.style.display = 'none';
+        document.getElementById('slipImageBtnText').textContent = 'ดูสลิปการชำระเงิน';
+    } else {
+        imgSection.style.display = 'none';
+    }
+
+    // Stamp
+    document.getElementById('slipStamp').textContent = `${o.scanned_by} • ${o.received_at}`;
+}
+
+function toggleSlipImage() {
+    const img = document.getElementById('slipPreviewImg');
+    const txt = document.getElementById('slipImageBtnText');
+    if (img.style.display === 'none') {
+        img.style.display = 'block';
+        txt.textContent = 'ซ่อนสลิป';
+    } else {
+        img.style.display = 'none';
+        txt.textContent = 'ดูสลิปการชำระเงิน';
+    }
+}
+
+// ── Confetti ──
+function launchConfetti() {
+    const container = document.createElement('div');
+    container.className = 'confetti-container';
+    document.body.appendChild(container);
+    const colors = ['#059669','#10b981','#34d399','#6ee7b7','#fbbf24','#f59e0b','#4361ee','#6366f1'];
+    for (let i = 0; i < 40; i++) {
+        const c = document.createElement('div');
+        c.className = 'confetti';
+        c.style.left = Math.random() * 100 + '%';
+        c.style.background = colors[Math.floor(Math.random() * colors.length)];
+        c.style.borderRadius = Math.random() > .5 ? '50%' : '2px';
+        c.style.width = (6 + Math.random() * 8) + 'px';
+        c.style.height = (6 + Math.random() * 8) + 'px';
+        c.style.animationDelay = (Math.random() * .5) + 's';
+        c.style.animationDuration = (2 + Math.random() * 2) + 's';
+        container.appendChild(c);
+    }
+    setTimeout(() => container.remove(), 4000);
+}
+
+function cancelReview() {
+    pendingOrderId = null;
+    showView('viewScan');
+}
+function backToScan() {
+    showView('viewScan');
+}
+
+// ── Success Toast ──
+function showSuccessToast(order) {
+    // Remove existing toast if any
+    const existing = document.querySelector('.success-toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.className = 'success-toast';
+    toast.innerHTML = `
+        <div class="success-toast-icon"><i class="fas fa-check"></i></div>
+        <div class="success-toast-text">
+            <div class="success-toast-title">✅ รับน้ำมันสำเร็จ!</div>
+            <div class="success-toast-sub">${order.order_no} — ${order.buyer_name}</div>
+        </div>
+    `;
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => toast.classList.add('show'));
+    });
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 400);
+    }, 3000);
+}
+
+// ── Error Modal ──
+function showErr(type, title, msg, detail) {
+    const icons = {
+        error: 'fas fa-times-circle',
+        warning: 'fas fa-exclamation-triangle',
+        info: 'fas fa-info-circle'
+    };
+    const header = document.getElementById('errHeader');
+    const iconWrap = document.getElementById('errIconWrap');
+    const icon = document.getElementById('errIcon');
+
+    header.className = 'err-header err-type-' + type;
+    iconWrap.className = 'err-icon-wrap err-type-' + type;
+    icon.className = icons[type] || icons.error;
+
+    document.getElementById('errTitle').textContent = title;
+    document.getElementById('errMsg').textContent = msg;
+
+    const detailBox = document.getElementById('errDetail');
+    if (detail) {
+        document.getElementById('errDetailText').textContent = detail;
+        detailBox.style.display = '';
+    } else {
+        detailBox.style.display = 'none';
+    }
+
+    document.getElementById('errModal').classList.add('show');
+}
+function closeErr() {
+    document.getElementById('errModal').classList.remove('show');
+}
+</script>
+{% endif %}
+
+<!-- Footer -->
+<footer style="margin-top:auto;position:relative;background:#fafbfc;border-top:1px solid #f0f1f3;">
+    <div style="height:2px;background:linear-gradient(90deg,transparent,#6366f1 20%,#f59e0b 50%,#10b981 80%,transparent);opacity:.5;"></div>
+    <div style="padding:14px 0;text-align:center;">
+        <span onclick="openDevProfile()" style="display:inline-flex;align-items:center;gap:8px;padding:6px 18px;border-radius:20px;font-size:.82rem;color:#94a3b8;cursor:pointer;transition:all .3s;font-family:'Inter',sans-serif;">
+            <span style="font-family:'Courier New',monospace;font-weight:800;font-size:.75rem;color:#6366f1;background:rgba(99,102,241,.08);padding:3px 8px;border-radius:6px;letter-spacing:-1px;">&lt;/&gt;</span>
+            <span>Crafted with <i class="fas fa-heart" style="color:#ef4444;font-size:.65rem;"></i> by <strong style="color:#475569;font-weight:700;">Quety</strong></span>
+            <span style="font-size:.7rem;color:#cbd5e1;font-weight:500;">© 2026</span>
+        </span>
+    </div>
+</footer>
+
+<!-- Developer Profile Modal -->
+<div id="devProfileModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;" onclick="if(event.target===this)closeDevProfile()">
+    <div style="background:#fff;border-radius:22px;width:100%;max-width:420px;box-shadow:0 25px 80px rgba(0,0,0,.2);overflow:hidden;position:relative;animation:devCardIn .35s ease;">
+        <button onclick="closeDevProfile()" style="position:absolute;top:14px;right:14px;z-index:2;width:32px;height:32px;border-radius:50%;border:none;background:rgba(255,255,255,.2);color:rgba(255,255,255,.7);cursor:pointer;font-size:.8rem;display:flex;align-items:center;justify-content:center;"><i class="fas fa-times"></i></button>
+
+        <!-- Header -->
+        <div style="background:linear-gradient(135deg,#1e3a5f 0%,#0a1628 100%);padding:32px 24px 24px;text-align:center;position:relative;overflow:hidden;">
+            <div style="position:relative;display:inline-block;margin-bottom:14px;">
+                <div id="devAvatar" style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#fbbf24);display:flex;align-items:center;justify-content:center;font-size:1.8rem;color:#fff;position:relative;z-index:1;border:3px solid rgba(255,255,255,.2);overflow:hidden;">
+                    <i class="fas fa-user"></i>
+                </div>
+            </div>
+            <h3 id="devName" style="margin:0;font-size:1.15rem;font-weight:700;color:#fff;letter-spacing:.3px;">Nutthawut Meekla</h3>
+            <p style="margin:6px 0 0;font-size:.78rem;color:rgba(255,255,255,.55);font-weight:500;"><i class="fas fa-code" style="margin-right:4px;color:#fbbf24;"></i> Full-Stack Developer</p>
+        </div>
+
+        <!-- Body -->
+        <div style="padding:20px 24px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;">
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #f1f5f9;">
+                    <i class="fas fa-id-badge" style="color:#6366f1;font-size:.8rem;margin-top:2px;"></i>
+                    <div><span style="display:block;font-size:.65rem;color:#94a3b8;font-weight:600;text-transform:uppercase;">รหัสพนักงาน</span><span id="devEmpId" style="display:block;font-size:.82rem;font-weight:600;color:#1e293b;">0949</span></div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #f1f5f9;">
+                    <i class="fas fa-building" style="color:#6366f1;font-size:.8rem;margin-top:2px;"></i>
+                    <div><span style="display:block;font-size:.65rem;color:#94a3b8;font-weight:600;text-transform:uppercase;">แผนก</span><span id="devDept" style="display:block;font-size:.82rem;font-weight:600;color:#1e293b;">DSBI</span></div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #f1f5f9;">
+                    <i class="fas fa-envelope" style="color:#6366f1;font-size:.8rem;margin-top:2px;"></i>
+                    <div><span style="display:block;font-size:.65rem;color:#94a3b8;font-weight:600;text-transform:uppercase;">อีเมล</span><span id="devEmail" style="display:block;font-size:.82rem;font-weight:600;color:#1e293b;">nutthawut@cook.co.th</span></div>
+                </div>
+                <div style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px solid #f1f5f9;">
+                    <i class="fas fa-map-marker-alt" style="color:#6366f1;font-size:.8rem;margin-top:2px;"></i>
+                    <div><span style="display:block;font-size:.65rem;color:#94a3b8;font-weight:600;text-transform:uppercase;">สถานที่</span><span id="devLocation" style="display:block;font-size:.82rem;font-weight:600;color:#1e293b;">ห้อง iT</span></div>
+                </div>
+            </div>
+            <div>
+                <span style="display:block;font-size:.68rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;">Tech Stack</span>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fab fa-python" style="color:#6366f1;"></i> Python</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fab fa-js-square" style="color:#6366f1;"></i> JavaScript</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fas fa-flask" style="color:#6366f1;"></i> Flask</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fab fa-html5" style="color:#6366f1;"></i> HTML/CSS</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:.7rem;font-weight:600;background:linear-gradient(135deg,#eff6ff,#f0fdf4);color:#475569;border:1px solid #e2e8f0;"><i class="fas fa-database" style="color:#6366f1;"></i> SQL</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profile Footer -->
+        <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #f1f5f9;text-align:center;">
+            <span style="font-size:.75rem;color:#94a3b8;font-style:italic;"><i class="fas fa-quote-left" style="color:#cbd5e1;margin-right:4px;font-size:.6rem;"></i> ระบบนี้ถูกพัฒนาเพื่อ HR Service Center</span>
+        </div>
+    </div>
+</div>
+<style>
+@keyframes devCardIn { from{opacity:0;transform:scale(.9) translateY(20px)} to{opacity:1;transform:scale(1) translateY(0)} }
+</style>
+<script>
+function openDevProfile() { document.getElementById('devProfileModal').style.display = 'flex'; }
+function closeDevProfile() { document.getElementById('devProfileModal').style.display = 'none'; }
+</script>
+
+<button type="button" class="scan-dark-toggle" id="scanDarkToggle" title="สลับโหมดมืด/สว่าง">
+    <i class="fas fa-moon" id="scanDarkIcon"></i>
+</button>
+<script>
+(function () {
+    var btn = document.getElementById('scanDarkToggle');
+    var icon = document.getElementById('scanDarkIcon');
+    function syncIcon() {
+        if (icon) icon.className = document.body.classList.contains('dark-mode') ? 'fas fa-sun' : 'fas fa-moon';
+    }
+    syncIcon();
+    if (btn) btn.addEventListener('click', function () {
+        document.body.classList.toggle('dark-mode');
+        localStorage.setItem('app_dark_mode', document.body.classList.contains('dark-mode') ? 'true' : 'false');
+        syncIcon();
+    });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Skill Matrix Admin — แดชบอร์ด{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set r = report %}
+<div class="sk-app sk-admin">
+    {% include 'skill/_admin_nav.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+
+    <section class="sk-hero sk-hero-dash">
+        <div class="sk-hero-copy">
+            <p>Organization Analytics</p>
+            <h1>แดชบอร์ดวิเคราะห์ Skill Matrix</h1>
+            <p>{{ cycle.name }} · ผลจาก Excel ตามตัวกรองด้านล่าง · ไม่ประเมินในระบบ</p>
+        </div>
+        <div class="sk-ring-block">
+            <div class="sk-ring" style="--pct:{{ r.coverage_pct|default(0) }}" role="img" aria-label="มีผลครบ {{ r.coverage_pct|default(0) }} เปอร์เซ็นต์">
+                <i><b>{{ r.coverage_pct|default(0) }}%</b><span>มีผลครบ</span></i>
+            </div>
+        </div>
+        <div class="sk-hero-actions">
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_idp', **qs) }}"><i class="fas fa-list-check"></i> IDP เปิดอยู่ {{ r.open_idp }}</a>
+            <a class="sk-btn" href="{{ url_for('skill_bp.admin_export', kind='assessment', **qs) }}"><i class="fas fa-download"></i> Export</a>
+        </div>
+    </section>
+
+    <form class="sk-toolbar sk-filter-bar" method="get">
+        {% include 'skill/_qs_hidden.html' %}
+        <span class="sk-filter-label">กรองมุมมอง</span>
+        <select class="sk-select" name="unit" onchange="this.form.submit()">
+            <option value="">ทุกหน่วย</option>
+            {% for u in r.filters.units %}<option value="{{ u }}" {{ 'selected' if request.args.get('unit')==u else '' }}>{{ r.filters.unit_labels[u].label if r.filters.unit_labels.get(u) else u }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="department" onchange="this.form.submit()">
+            <option value="">ทุกแผนก</option>
+            {% for d in r.filters.departments %}<option value="{{ d }}" {{ 'selected' if request.args.get('department')==d else '' }}>{{ d }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="jl" onchange="this.form.submit()">
+            <option value="">ทุก JL</option>
+            {% for j in r.filters.jls %}<option value="{{ j }}" {{ 'selected' if request.args.get('jl')==j else '' }}>{{ j }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="track" onchange="this.form.submit()">
+            <option value="">ทุก Track</option>
+            {% for t in r.filters.tracks %}<option value="{{ t }}" {{ 'selected' if request.args.get('track')==t else '' }}>{{ t }}</option>{% endfor %}
+        </select>
+        {% if request.args.get('unit') or request.args.get('department') or request.args.get('jl') or request.args.get('track') %}
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_dashboard', **qs) }}">ล้างตัวกรอง</a>
+        {% endif %}
+    </form>
+
+    <div class="sk-kpis sk-kpis-6">
+        <div class="sk-kpi"><b>{{ r.people }}</b><span>พนักงานในมุมมอง</span></div>
+        <div class="sk-kpi pass"><b>{{ r.complete_people }}</b><span>มีผลครบ</span></div>
+        <div class="sk-kpi"><b>{{ r.avg_achievement }}%</b><span>Achievement เฉลี่ย</span></div>
+        <div class="sk-kpi pass"><b>{{ r.ready_count|default(0) }}</b><span>พร้อมสอบเทียบ</span></div>
+        <div class="sk-kpi develop"><b>{{ r.open_idp }}</b><span>IDP เปิดอยู่</span></div>
+        <div class="sk-kpi critical"><b>{{ r.critical_items }}</b><span>Critical Gap</span></div>
+    </div>
+
+    {% if org_trends and org_trends.points %}
+    <div class="sk-section">
+        <h2>แนวโน้มรายรอบ</h2>
+        <span>เทียบผลจากไฟล์ Excel ที่นำเข้าแล้ว</span>
+    </div>
+    <div class="sk-grid sk-trend-grid">
+        <div class="sk-card">
+            <h2>Achievement องค์กรรายรอบ</h2>
+            <script type="application/json" id="skOrgTrendCharts">{{ org_trends.chart|tojson }}</script>
+            <div class="sk-chart-wrap"><canvas id="skOrgTrendAch"></canvas></div>
+        </div>
+        <div class="sk-card">
+            <h2>จำนวนคน / Critical รายรอบ</h2>
+            <div class="sk-chart-wrap"><canvas id="skOrgTrendMix"></canvas></div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if r.insights %}
+    <div class="sk-insights">
+        {% for tip in r.insights %}
+        <article class="sk-insight {{ tip.tone }}">
+            <strong>{{ tip.title }}</strong>
+            <p>{{ tip.text }}</p>
+        </article>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="sk-quick">
+        <a class="sk-quick-card" href="{{ url_for('skill_bp.admin_promotion', readiness='Ready for Calibration', **qs) }}">
+            <i class="fas fa-certificate"></i>
+            <div><b>คิว Calibration</b><span>{{ r.ready_count|default(0) }} คนพร้อมเข้าที่ประชุม</span></div>
+        </a>
+        <a class="sk-quick-card" href="{{ url_for('skill_bp.admin_idp', status='Open', priority='Critical', **qs) }}">
+            <i class="fas fa-bolt"></i>
+            <div><b>IDP วิกฤต</b><span>เร่งปิดแผนพัฒนา Critical</span></div>
+        </a>
+        <a class="sk-quick-card" href="{{ url_for('skill_bp.admin_people', **qs) }}">
+            <i class="fas fa-user-clock"></i>
+            <div><b>ยังไม่ครบผล</b><span>{{ r.pending_people|default(0) }} คนยังไม่มีผลครบ</span></div>
+        </a>
+        <a class="sk-quick-card" href="{{ url_for('skill_bp.admin_matrix', **qs) }}">
+            <i class="fas fa-th"></i>
+            <div><b>ตารางความร้อน</b><span>ดู Gap ทั้งองค์กรเป็นสี</span></div>
+        </a>
+    </div>
+
+    <script type="application/json" id="skAdminCharts">{{ r.charts|tojson }}</script>
+
+    <div class="sk-section">
+        <h2>สัดส่วนรอบนี้</h2>
+        <span>Promotion · คุณภาพผล · IDP · Talent</span>
+    </div>
+    <div class="sk-dash-grid">
+        <div class="sk-card sk-chart-card">
+            <h2>ความพร้อมเลื่อนตำแหน่ง</h2>
+            <p class="sk-sub">สัดส่วนสถานะระบบจากไฟล์ Promotion Readiness</p>
+            <div class="sk-chart-wrap sk-chart-sm"><canvas id="skChartReadiness"></canvas></div>
+        </div>
+        <div class="sk-card sk-chart-card">
+            <h2>คุณภาพผลจาก Excel</h2>
+            <p class="sk-sub">ผ่านมาตรฐาน · ต้องพัฒนา · วิกฤต · รอผล</p>
+            <div class="sk-chart-wrap sk-chart-sm"><canvas id="skChartPriority"></canvas></div>
+        </div>
+        <div class="sk-card sk-chart-card">
+            <h2>ท่อแผนพัฒนา (IDP)</h2>
+            <p class="sk-sub">เปิดอยู่ / กำลังทำ / ปิดแล้ว</p>
+            <div class="sk-chart-wrap sk-chart-sm"><canvas id="skChartIdp"></canvas></div>
+        </div>
+        <div class="sk-card sk-chart-card">
+            <h2>Talent Mix</h2>
+            <p class="sk-sub">ตัวชี้วัดศักยภาพจากรอบนี้</p>
+            <div class="sk-chart-wrap sk-chart-sm"><canvas id="skChartTalent"></canvas></div>
+        </div>
+    </div>
+
+    <div class="sk-section">
+        <h2>จุดที่ควรโฟกัส</h2>
+        <span>กลุ่มสมรรถนะ · JL · แผนก</span>
+    </div>
+    <div class="sk-dash-grid sk-dash-grid-wide">
+        <div class="sk-card sk-chart-card">
+            <h2>Gap รายกลุ่มสมรรถนะ</h2>
+            <p class="sk-sub">จำนวนรายการทั้งหมดเทียบรายการที่ยังมีช่องว่าง</p>
+            <div class="sk-chart-wrap"><canvas id="skChartCategory"></canvas></div>
+        </div>
+        <div class="sk-card sk-chart-card">
+            <h2>สมรรถนะที่มีคน Gap มากสุด</h2>
+            <p class="sk-sub">ควรเป็นหัวข้ออบรม / Coaching ระดับองค์กร</p>
+            <div class="sk-chart-wrap"><canvas id="skChartTopGaps"></canvas></div>
+        </div>
+        <div class="sk-card sk-chart-card">
+            <h2>Achievement ตาม Job Level</h2>
+            <p class="sk-sub">% ผ่านมาตรฐานของผลในแต่ละ JL</p>
+            <div class="sk-chart-wrap"><canvas id="skChartJl"></canvas></div>
+        </div>
+        <div class="sk-card sk-chart-card">
+            <h2>แผนกที่ควรโฟกัส</h2>
+            <p class="sk-sub">Achievement และจำนวน Critical ของ 8 แผนกจาก Super App ที่มีคนมากสุด</p>
+            <div class="sk-chart-wrap sk-chart-unit"><canvas id="skChartUnit"></canvas></div>
+        </div>
+    </div>
+
+    <div class="sk-section">
+        <h2>รายชื่อที่ควรดู</h2>
+        <span>กดชื่อเพื่อเปิดผลรายคน</span>
+    </div>
+    <div class="sk-grid">
+        <div class="sk-card">
+            <h2>กลุ่มเสี่ยง / ต้องพัฒนา</h2>
+            <div class="sk-list">
+                {% for row in r.at_risk %}
+                <a class="sk-row" href="{{ url_for('skill_bp.admin_person', emp_id=row.employee.id, **qs) }}">
+                    <div>
+                        <b>{{ row.employee.live_name }}</b>
+                        <small>{{ row.employee.unit_code }} · {{ row.employee.live_department or '—' }} · Critical {{ row.summary.critical }} · Gap {{ row.summary.develop }}</small>
+                    </div>
+                    <span class="sk-tone critical">{{ readiness_th.get(row.readiness, row.readiness) }}</span>
+                </a>
+                {% else %}
+                <p class="sk-sub">ไม่มีรายการเสี่ยงในตัวกรองนี้</p>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="sk-card">
+            <h2>พร้อมสอบเทียบ</h2>
+            <div class="sk-list">
+                {% for row in r.ready %}
+                <a class="sk-row" href="{{ url_for('skill_bp.admin_person', emp_id=row.employee.id, **qs) }}">
+                    <div>
+                        <b>{{ row.employee.live_name }}</b>
+                        <small>{{ row.employee.live_jl }} · {{ row.talent or '—' }} · {{ row.employee.unit_code }}</small>
+                    </div>
+                    <span class="sk-tone pass">{{ row.summary.achievement }}%</span>
+                </a>
+                {% else %}
+                <p class="sk-sub">ยังไม่มีรายการ Ready for Calibration</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

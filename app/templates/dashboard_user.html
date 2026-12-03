@@ -1,0 +1,1251 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('page.oil_dash') }}{% endblock %}
+
+{% block head %}
+<style>
+    /* Digital Receipt — Clean Bank-App Style */
+    .rcpt-content {
+        border: none !important;
+        border-radius: 24px !important;
+        overflow: hidden;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    }
+
+    .rcpt-top {
+        text-align: center;
+        padding: 36px 24px 20px;
+        background: #fff;
+    }
+
+    .rcpt-icon-circle {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background: #22c55e;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        animation: rcptPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .rcpt-icon-circle i {
+        font-size: 32px;
+        color: #fff;
+    }
+
+    @keyframes rcptPop {
+        0% {
+            transform: scale(0);
+        }
+
+        100% {
+            transform: scale(1);
+        }
+    }
+
+    .rcpt-title {
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 2px;
+    }
+
+    .rcpt-sub {
+        font-size: 0.85rem;
+        color: #9ca3af;
+        font-weight: 400;
+    }
+
+    .rcpt-item-section {
+        text-align: center;
+        padding: 16px 24px 20px;
+        background: #fff;
+    }
+
+    .rcpt-item-label {
+        display: block;
+        font-size: 0.75rem;
+        color: #9ca3af;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 6px;
+    }
+
+    .rcpt-item-value {
+        display: block;
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: #22c55e;
+    }
+
+    .rcpt-separator {
+        height: 1px;
+        background: #f3f4f6;
+        margin: 0 24px;
+    }
+
+    .rcpt-rows {
+        padding: 8px 24px 4px;
+        background: #fff;
+    }
+
+    .rcpt-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 0;
+        border-bottom: 1px solid #f3f4f6;
+    }
+
+    .rcpt-row:last-child {
+        border-bottom: none;
+    }
+
+    .rcpt-label {
+        font-size: 0.85rem;
+        color: #9ca3af;
+        font-weight: 400;
+    }
+
+    .rcpt-value {
+        font-size: 0.9rem;
+        color: #1f2937;
+        font-weight: 600;
+        text-align: right;
+        max-width: 60%;
+        word-break: break-word;
+    }
+
+    .rcpt-btn-wrap {
+        padding: 12px 24px 28px;
+        background: #fff;
+    }
+
+    .rcpt-ok-btn {
+        width: 100%;
+        padding: 14px;
+        font-size: 1rem;
+        font-weight: 600;
+        border-radius: 14px;
+        background: #22c55e;
+        color: #fff;
+        border: none;
+        transition: background 0.2s;
+    }
+
+    .rcpt-ok-btn:hover,
+    .rcpt-ok-btn:focus {
+        background: #16a34a;
+        color: #fff;
+    }
+
+    .rcpt-ok-btn:active {
+        background: #15803d;
+        transform: scale(0.98);
+    }
+
+    /* --- Countdown Timer --- */
+    .countdown-wrap {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        margin-top: 4px;
+    }
+
+    .countdown-unit {
+        text-align: center;
+        min-width: 36px;
+    }
+
+    .countdown-num {
+        display: block;
+        font-size: 1.3rem;
+        font-weight: 700;
+        color: #ef4444;
+        line-height: 1.2;
+    }
+
+    .countdown-label {
+        display: block;
+        font-size: 0.6rem;
+        color: #9ca3af;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .countdown-expired {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #ef4444;
+    }
+
+    .countdown-active .countdown-num {
+        color: #22c55e;
+    }
+
+    /* --- Loading Overlay --- */
+    .loading-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.55);
+        backdrop-filter: blur(4px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+        opacity: 0;
+        visibility: hidden;
+        transition: all 0.3s ease;
+    }
+
+    .loading-overlay.active {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .loading-spinner {
+        width: 56px;
+        height: 56px;
+        border: 4px solid rgba(255, 255, 255, 0.3);
+        border-top: 4px solid #fff;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin-bottom: 16px;
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .loading-text {
+        color: #fff;
+        font-size: 1.1rem;
+        font-weight: 500;
+    }
+
+    /* --- Share Receipt Buttons --- */
+    .rcpt-share-wrap {
+        display: flex;
+        gap: 8px;
+        padding: 0 24px 8px;
+        background: #fff;
+    }
+
+    .rcpt-share-btn {
+        flex: 1;
+        padding: 10px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        border-radius: 10px;
+        border: 2px solid #e5e7eb;
+        background: #fff;
+        color: #374151;
+        transition: all 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .rcpt-share-btn:hover {
+        background: #f3f4f6;
+        border-color: #d1d5db;
+        transform: scale(0.98);
+    }
+
+    .rcpt-share-btn i {
+        font-size: 1rem;
+    }
+
+    .rcpt-share-btn.btn-save {
+        color: #4361ee;
+        border-color: #4361ee30;
+    }
+
+    .rcpt-share-btn.btn-save:hover {
+        background: #4361ee10;
+    }
+
+    .rcpt-share-btn.btn-share-line {
+        color: #22c55e;
+        border-color: #22c55e30;
+    }
+
+    .rcpt-share-btn.btn-share-line:hover {
+        background: #22c55e10;
+    }
+
+    /* ── Dashboard Stats Row ── */
+    .db-stats-row {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+        margin-top: 16px; padding-top: 16px; border-top: 1px solid #f1f5f9;
+    }
+    .db-stat-big {
+        display: flex; align-items: flex-start; gap: 12px;
+        padding: 14px; border-radius: 14px; background: #f8fafc; border: 1px solid #e8ecf1;
+    }
+    .db-stat-big-icon {
+        width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+        background: linear-gradient(135deg, var(--sc), color-mix(in srgb, var(--sc) 70%, #000));
+        color: #fff; display: flex; align-items: center; justify-content: center;
+        font-size: 1rem;
+        box-shadow: 0 3px 10px color-mix(in srgb, var(--sc) 25%, transparent);
+    }
+    .db-stat-big-body { flex: 1; min-width: 0; }
+    .db-stat-big-label { display: block; font-size: .7rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+    .db-stat-big-value { display: block; font-size: 1.4rem; font-weight: 800; color: #1e293b; line-height: 1.2; margin: 2px 0; }
+    .db-stat-big-value small { font-size: .7rem; font-weight: 600; color: #94a3b8; }
+    .db-stat-big-sub { display: block; font-size: .72rem; color: #94a3b8; }
+    @media (max-width: 500px) {
+        .db-stats-row { grid-template-columns: 1fr; }
+    }
+
+    /* ── Period Timeline ── */
+    .db-timeline-card { border-radius: 16px !important; }
+    .db-period-grid {
+        display: grid; grid-template-columns: 1fr; gap: 8px;
+    }
+    .db-period-item {
+        display: flex; align-items: center; gap: 12px;
+        padding: 12px 14px; border-radius: 12px; border: 1px solid #e8ecf1;
+        background: #fff; transition: all .15s;
+    }
+    .db-period-item:hover { transform: translateX(2px); }
+    .db-period-icon { font-size: 1.1rem; flex-shrink: 0; width: 24px; text-align: center; }
+    .db-period-info { flex: 1; }
+    .db-period-title { display: block; font-size: .88rem; font-weight: 600; color: #1e293b; }
+    .db-period-status { display: block; font-size: .72rem; color: #94a3b8; }
+    .db-claimed .db-period-icon { color: #22c55e; }
+    .db-claimed { background: #f0fdf4; border-color: #bbf7d0; }
+    .db-claimed .db-period-status { color: #22c55e; }
+    .db-missed .db-period-icon { color: #ef4444; }
+    .db-missed { background: #fef2f2; border-color: #fecaca; }
+    .db-missed .db-period-status { color: #ef4444; }
+    .db-current .db-period-icon { color: #3b82f6; }
+    .db-current { background: #eff6ff; border-color: #bfdbfe; }
+    .db-current .db-period-status { color: #3b82f6; font-weight: 600; }
+
+    .od { max-width: 920px; margin: 0 auto; padding: 8px 4px 28px; }
+    .od-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .od-back {
+        width: 38px; height: 38px; border-radius: 12px; background: #fff; border: 1px solid #e5e7eb;
+        display: flex; align-items: center; justify-content: center; color: #64748b; text-decoration: none;
+        transition: transform .2s, color .2s, border-color .2s;
+    }
+    .od-back:hover { color: #4338ca; border-color: #c7d2fe; transform: translateX(-2px); }
+    .od-kicker { margin: 0; font-size: .65rem; letter-spacing: .16em; font-weight: 750; color: #6366f1; }
+    .od-title { margin: 2px 0 0; font-size: 1.25rem; font-weight: 750; color: #0f172a; }
+    .od-hero {
+        display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center;
+        color: #fff; border-radius: 28px; padding: 22px;
+        background:
+            radial-gradient(380px 160px at 0% 0%, rgba(255,255,255,.16), transparent 55%),
+            linear-gradient(145deg, #0f172a 0%, #312e81 52%, #4338ca 100%);
+        box-shadow: 0 18px 40px rgba(49, 46, 129, .22);
+        margin-bottom: 14px; animation: odRise .45s ease both;
+    }
+    .od-avatar, .od-letter {
+        width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block;
+        border: 3px solid rgba(255,255,255,.9); box-shadow: 0 8px 18px rgba(0,0,0,.18);
+    }
+    .od-letter { display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, #818cf8, #22d3ee); font-size: 1.8rem; font-weight: 750; }
+    .od-name { margin: 0; font-size: 1.3rem; font-weight: 750; letter-spacing: -.02em; color: #fff; }
+    .od-id { margin: 2px 0 8px; opacity: .75; font-size: .82rem; }
+    .od-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .od-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.14); font-size: .75rem; font-weight: 650; }
+    .od-pill strong { font-weight: 750; }
+    .od-pill.is-on { background: #dcfce7; color: #166534; }
+    .od-pill.is-off { background: rgba(255,255,255,.16); }
+    .od-scan {
+        border: 0; cursor: pointer; color: #312e81; background: #fff; border-radius: 16px;
+        padding: 14px 18px; font-weight: 750; font-size: .95rem; white-space: nowrap;
+        box-shadow: 0 10px 24px rgba(0,0,0,.16);
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .od-scan:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(0,0,0,.2); }
+    .od-scan:focus-visible, .od-metric.is-btn:focus-visible, .od-back:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+    .od-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+    .od-metric, .od-card {
+        background: #fff; border: 1px solid #e7e9f2; border-radius: 22px;
+        box-shadow: 0 1px 0 rgba(15, 23, 42, .03); animation: odRise .5s ease both;
+    }
+    .od-metric { padding: 16px; text-align: left; }
+    .od-metric.is-btn { width: 100%; height: 100%; border: 1px solid #e7e9f2; cursor: pointer; text-align: left; font: inherit; color: inherit; transition: transform .18s, border-color .18s, box-shadow .18s; }
+    .od-metric.is-btn:hover { transform: translateY(-2px); border-color: #c7d2fe; box-shadow: 0 12px 24px rgba(79, 70, 229, .1); }
+    .od-metric-k { font-size: .72rem; font-weight: 700; color: #94a3b8; }
+    .od-metric-v { font-size: 1.55rem; font-weight: 800; color: #0f172a; line-height: 1.15; margin-top: 4px; }
+    .od-metric-s { font-size: .72rem; color: #64748b; margin-top: 2px; }
+    .od-linkish { color: #4f46e5; font-weight: 700; }
+    .od-metric .countdown-wrap { justify-content: flex-start; margin-top: 6px; }
+    .od-metric .countdown-num { color: #312e81; font-size: 1.2rem; }
+    .od-metric .countdown-wrap:not(.countdown-active) .countdown-num { color: #dc2626; }
+    .od-card { padding: 16px 18px 18px; margin-bottom: 14px; }
+    .od-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-weight: 750; color: #0f172a; }
+    .od-card-head i { color: #6366f1; }
+    .od-card-head span { flex: 1; }
+    .od-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .od-stat { background: #f8fafc; border-radius: 16px; padding: 12px 14px; }
+    .od-stat b { display: block; font-size: 1.35rem; color: #0f172a; }
+    .od-stat b span { font-size: .8rem; font-weight: 650; color: #94a3b8; }
+    .od-stat small { color: #64748b; }
+    .od-chart { position: relative; height: 210px; }
+    .od-row {
+        display: flex; justify-content: space-between; gap: 12px; align-items: center;
+        padding: 12px 0; border-top: 1px solid #f1f5f9;
+    }
+    .od-row:first-of-type { border-top: 0; }
+    .od-when { font-weight: 700; color: #0f172a; }
+    .od-meta { font-size: .75rem; color: #94a3b8; margin-top: 2px; }
+    .od-row-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .od-pdf { font-size: .75rem; font-weight: 700; color: #4338ca; text-decoration: none; border: 1px solid #c7d2fe; border-radius: 999px; padding: 6px 10px; }
+    .od-pdf:hover { background: #eef2ff; }
+    .od-empty { text-align: center; padding: 28px 8px 12px; color: #64748b; }
+    @keyframes odRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @media (max-width: 760px) {
+        .od-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 18px 16px 16px; }
+        .od-hero > div { width: 100%; }
+        .od-pills { justify-content: center; }
+        .od-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+        .od-metric, .od-metric.is-btn { padding: 10px 8px; border-radius: 16px; text-align: center; }
+        .od-metric-k { font-size: .62rem; line-height: 1.25; }
+        .od-metric-v { font-size: 1.15rem; margin-top: 2px; }
+        .od-metric-s { font-size: .62rem; line-height: 1.25; margin-top: 1px; }
+        .od-metric .countdown-wrap { gap: 4px; margin-top: 4px; justify-content: center; width: 100%; }
+        .od-metric .countdown-unit { min-width: 0; flex: 0 1 auto; text-align: center; }
+        .od-metric .countdown-num { font-size: .88rem; }
+        .od-metric .countdown-label { font-size: .5rem; letter-spacing: 0; }
+        .od-scan { width: 100%; }
+        .od-row { align-items: flex-start; flex-wrap: wrap; }
+        .od-row-actions { width: 100%; justify-content: flex-end; }
+    }
+    .scan-error { color: #b91c1c; font-size: .85rem; padding: 0 16px 8px; }
+    body.dark-mode .od-back, body.dark-mode .od-metric, body.dark-mode .od-card, body.dark-mode .od-stat { background: #16213e; border-color: #2a2a4a; color: #e2e8f0; }
+    body.dark-mode .od-title, body.dark-mode .od-metric-v, body.dark-mode .od-card-head, body.dark-mode .od-when, body.dark-mode .od-stat b { color: #f8fafc; }
+    body.dark-mode .od-row { border-top-color: #2a2a4a; }
+
+    .od-store {
+        display: grid;
+        grid-template-columns: minmax(108px, 148px) minmax(0, 1fr);
+        gap: 8px 18px;
+        align-items: center;
+        background: #fff;
+        border: 1px solid #e7e9f2;
+        border-radius: 22px;
+        padding: 12px 16px 13px;
+        margin-bottom: 14px;
+        box-shadow: 0 1px 0 rgba(15, 23, 42, .03);
+        animation: odRise .4s ease both;
+    }
+    .od-store-kicker {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 0;
+        font-size: .72rem;
+        font-weight: 750;
+        letter-spacing: -.01em;
+        color: #1c1c1e;
+    }
+    .od-store-kicker span { color: #8e8e93; font-weight: 650; font-size: .68rem; }
+    .od-store-score { text-align: center; }
+    .od-store-num {
+        font-size: 2.35rem;
+        font-weight: 700;
+        letter-spacing: -.05em;
+        line-height: .9;
+        color: #1c1c1e;
+        font-variant-numeric: tabular-nums;
+    }
+    .od-stars {
+        position: relative;
+        display: inline-block;
+        margin-top: 6px;
+        font-size: .78rem;
+        letter-spacing: .08em;
+        line-height: 1;
+        color: #d1d1d6;
+    }
+    .od-stars-fill {
+        position: absolute;
+        left: 0; top: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        width: var(--fill, 0%);
+        color: #ff9f0a;
+    }
+    .od-store-count { margin-top: 4px; font-size: .68rem; font-weight: 650; color: #8e8e93; }
+    .od-store-total { display: block; margin-top: 5px; font-size: .62rem; font-weight: 750; letter-spacing: .04em; color: #8e8e93; }
+    .od-store-bars { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .od-store-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+    .od-store-row b, .od-store-votes { font-size: .68rem; font-weight: 700; color: #1c1c1e; font-variant-numeric: tabular-nums; font-style: normal; }
+    .od-store-row b { color: #8e8e93; text-align: right; font-weight: 650; }
+    .od-store-track { height: 5px; border-radius: 99px; background: #e5e5ea; overflow: hidden; }
+    .od-store-fill {
+        display: block; height: 100%; border-radius: inherit; background: #8e8e93;
+        width: 0; animation: odBar .7s cubic-bezier(.22, .8, .3, 1) forwards;
+    }
+    @keyframes odBar { to { width: var(--w, 0%); } }
+    @media (max-width: 760px) {
+        .od-store { grid-template-columns: 96px minmax(0, 1fr); padding: 12px; }
+        .od-store-num { font-size: 2rem; }
+    }
+    body.dark-mode .od-store { background: #16213e; border-color: #2a2a4a; }
+    body.dark-mode .od-store-kicker, body.dark-mode .od-store-num, body.dark-mode .od-store-votes { color: #f8fafc; }
+    body.dark-mode .od-stars { color: #3a3a4a; }
+    body.dark-mode .od-store-track { background: #2a2a4a; }
+    body.dark-mode .od-store-fill { background: #a1a1aa; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Pull to Refresh Indicator -->
+<div class="ptr-indicator" id="ptrIndicator">
+    <div class="ptr-spinner" id="ptrSpinner"></div>
+    <span class="ptr-text" id="ptrText">{{ _('oil.ptr_pull') }}</span>
+</div>
+
+<div class="od">
+    <header class="od-head">
+        <a href="{{ url_for('main.index') }}" class="od-back" aria-label="{{ _('common.back') }}"><i class="fas fa-arrow-left"></i></a>
+        <div>
+            <p class="od-kicker">OIL</p>
+            <h1 class="od-title">{{ _('page.oil_dash') }}</h1>
+        </div>
+    </header>
+
+    <section class="od-store" aria-label="{{ _('oil.store_rating', 'คะแนนและรีวิว') }} {{ app_rating.name }}">
+        <p class="od-store-kicker">{{ _('oil.store_rating', 'คะแนนและรีวิว') }}<span>{{ app_rating.name }}</span></p>
+        <div class="od-store-score">
+            <div class="od-store-num">{{ app_rating.avg_text }}</div>
+            <div class="od-stars" style="--fill: {{ app_rating.fill }}%;" aria-hidden="true">
+                <span class="od-stars-base">★★★★★</span>
+                <span class="od-stars-fill">★★★★★</span>
+            </div>
+            <div class="od-store-count">
+                <span class="od-store-total">{{ _('oil.score_total', 'คะแนนรวม') }}</span>
+                {% if app_rating.count %}{{ app_rating.count }} {{ _('oil.voters', 'คนโหวต') }}{% else %}{{ _('oil.no_ratings', 'ยังไม่มีคะแนน') }}{% endif %}
+            </div>
+        </div>
+        <div class="od-store-bars">
+            {% for bar in app_rating.bars %}
+            <div class="od-store-row">
+                <b>{{ bar.star }}</b>
+                <span class="od-store-track"><span class="od-store-fill" style="--w: {{ bar.width }}%;"></span></span>
+                <em class="od-store-votes" title="{{ bar.count }} คน">{{ bar.count }}</em>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="od-hero">
+        <a href="{{ url_for('main.profile') }}" title="{{ _('profile.title') }}">
+            {% if current_user.profile_picture %}
+            <img loading="lazy" decoding="async" src="{{ url_for('static', filename=current_user.profile_picture) }}" alt="" class="od-avatar" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+            <div class="od-letter" style="display:none;">{{ (current_user.name or '?')[:1] }}</div>
+            {% else %}
+            <div class="od-letter">{{ (current_user.name or '?')[:1] }}</div>
+            {% endif %}
+        </a>
+        <div>
+            <h2 class="od-name">{{ current_user.name }}</h2>
+            <p class="od-id">{{ current_user.employee_id }}</p>
+            <div class="od-pills">
+                {% if period %}
+                <span class="od-pill {{ 'is-on' if is_eligible else 'is-off' }}">{{ status_msg }}</span>
+                <span class="od-pill">{{ _('oil.period') }} <strong>{{ period.title }}</strong> {{ period.start_date.strftime('%d/%m') }} – {{ period.end_date.strftime('%d/%m/%Y') }}</span>
+                {% else %}
+                <span class="od-pill is-off">{{ _('oil.no_period') }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <button class="od-scan" type="button" data-bs-toggle="modal" data-bs-target="#scanModal">
+            <i class="fas fa-qrcode me-2"></i>{{ _('oil.scan') }}
+        </button>
+    </section>
+
+    <div class="od-metrics">
+        <div class="od-metric">
+            <div class="od-metric-k">{{ _('oil.quota_month') }}</div>
+            <div class="od-metric-v">{{ '3 / 3' if not is_eligible and period else '0 / 3' }}</div>
+            <div class="od-metric-s">{{ _('oil.used_bottles') }}</div>
+        </div>
+        <button class="od-metric is-btn" type="button" data-bs-toggle="modal" data-bs-target="#periodModal" title="{{ _('oil.period_detail') }}">
+            <div class="od-metric-k">{{ _('oil.claimed') }}</div>
+            <div class="od-metric-v">{{ total_bottles }}</div>
+            <div class="od-metric-s">{{ _('oil.year_bottles', year=current_year) }}</div>
+            <div class="od-metric-s od-linkish"><i class="fas fa-search me-1"></i>{{ _('oil.see_detail') }}</div>
+        </button>
+        <div class="od-metric">
+            <div class="od-metric-k">{{ _('oil.time_left') }}</div>
+            {% if period %}
+            <div id="countdown-display" class="countdown-wrap countdown-active">
+                <div class="countdown-unit"><span class="countdown-num" id="cd-days">-</span><span class="countdown-label">{{ _('oil.day') }}</span></div>
+                <div class="countdown-unit"><span class="countdown-num" id="cd-hours">-</span><span class="countdown-label">{{ _('oil.hour') }}</span></div>
+                <div class="countdown-unit"><span class="countdown-num" id="cd-mins">-</span><span class="countdown-label">{{ _('oil.min') }}</span></div>
+            </div>
+            <div class="od-metric-s">{{ _('oil.until', date=period.end_date|thaidate) }}</div>
+            {% else %}
+            <div class="od-metric-v">-</div>
+            <div class="od-metric-s">{{ _('oil.no_open') }}</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="od-card">
+        <div class="od-card-head"><i class="fas fa-chart-line"></i><span>{{ _('oil.stats') }}</span></div>
+        <div class="od-stats">
+            <div class="od-stat">
+                <div class="od-metric-k">{{ _('oil.streak') }}</div>
+                <b>{{ current_streak }} <span>{{ _('oil.months') }}</span></b>
+                <small><i class="fas fa-fire" style="color:#f59e0b"></i> {% if current_streak > 0 %}{{ _('oil.streak_good') }}{% else %}{{ _('oil.streak_start') }}{% endif %}</small>
+            </div>
+            <div class="od-stat">
+                <div class="od-metric-k">{{ _('oil.participation') }}</div>
+                <b>{{ participation_rate }}<span>%</span></b>
+                <small>{{ _('oil.all_time') }}</small>
+            </div>
+        </div>
+        <div class="od-chart"><canvas id="claimHistoryChart"></canvas></div>
+    </section>
+
+    <section class="od-card" id="oil-history">
+        <div class="od-card-head">
+            <i class="fas fa-history"></i><span>{{ _('oil.history') }}</span>
+            <a href="{{ url_for('main.print_history') }}" target="_blank" class="od-pdf"><i class="fas fa-print me-1"></i>PDF</a>
+        </div>
+        {% if history %}
+        {% for h in history %}
+        <div class="od-row">
+            <div>
+                <div class="od-when">{{ h.period_month }}</div>
+                <div class="od-meta">{{ h.timestamp|thaidate(True) }} · {{ h.location_info }}</div>
+            </div>
+            <div class="od-row-actions">
+                <button class="btn btn-sm btn-outline-success rounded-pill px-3" type="button"
+                    onclick='showReceiptModal({ref_no:"TX-{{ "%06d"|format(h.id) }}",timestamp:{{ h.timestamp|thaidate(True)|tojson }},user_name:{{ current_user.name|tojson }},location:{{ (h.location_info or "")|tojson }},item:{{ _("oil.item3")|tojson }}}, true)'>
+                    <i class="fas fa-receipt me-1"></i> {{ _('oil.receipt') }}
+                </button>
+                <span class="badge bg-light text-dark border">{{ _('oil.bottles3') }}</span>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="od-empty">
+            <div class="empty-state-icon"><i class="fas fa-wine-bottle"></i></div>
+            <h6 class="empty-state-title">{{ _('oil.no_history') }}</h6>
+            <p class="empty-state-desc">{{ _('oil.no_history_desc') }}</p>
+            <button class="od-scan" type="button" data-bs-toggle="modal" data-bs-target="#scanModal"><i class="fas fa-qrcode me-2"></i>{{ _('oil.scan') }}</button>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">{{ _('oil.working') }}</div>
+</div>
+
+<!-- Scan Modal -->
+<div class="modal fade" id="scanModal" tabindex="-1" aria-labelledby="scanModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="scanModalLabel">{{ _('oil.scan_modal') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center p-0">
+                <div id="reader" style="width: 100%; min-height: 300px; background: #000;"></div>
+                <div class="scan-controls">
+                    <button type="button" class="flashlight-btn" id="flashlightBtn" onclick="toggleFlashlight()"
+                        title="{{ _('oil.flashlight') }}">
+                        <i class="fas fa-bolt" id="flashlightIcon"></i>
+                    </button>
+                </div>
+                <p id="scanError" class="scan-error" hidden></p>
+                <p class="text-muted mt-2 mb-3">{{ _('oil.scan_hint') }}</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ _('common.cancel') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Result Modal -->
+<div class="modal fade" id="resultModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center py-4 rounded-4 shadow-lg">
+            <div class="modal-body">
+                <div id="resultIcon" class="mb-3"></div>
+                <h3 id="resultTitle" class="fw-bold mb-2"></h3>
+                <p id="resultMessage" class="text-secondary lead mb-4"></p>
+                <button type="button" class="btn btn-lg btn-outline-secondary rounded-pill px-5"
+                    data-bs-dismiss="modal">{{ _('common.close') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Receipt Modal -->
+<div class="modal fade" id="receiptModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rcpt-content">
+            <!-- Top: Check icon + Title -->
+            <div class="rcpt-top">
+                <div class="rcpt-icon-circle">
+                    <i class="fas fa-check"></i>
+                </div>
+                <div class="rcpt-title">{{ _('oil.success') }}</div>
+                <div class="rcpt-sub">{{ _('oil.receipt_ok') }}</div>
+            </div>
+
+            <!-- Item highlight -->
+            <div class="rcpt-item-section">
+                <span class="rcpt-item-label">{{ _('oil.item_label') }}</span>
+                <span class="rcpt-item-value" id="rcpt-item">{{ _('oil.item3') }}</span>
+            </div>
+
+            <!-- Divider -->
+            <div class="rcpt-separator"></div>
+
+            <!-- Detail rows -->
+            <div class="rcpt-rows">
+                <div class="rcpt-row">
+                    <span class="rcpt-label">{{ _('oil.ref') }}</span>
+                    <span class="rcpt-value" id="rcpt-ref">—</span>
+                </div>
+                <div class="rcpt-row">
+                    <span class="rcpt-label">{{ _('oil.datetime') }}</span>
+                    <span class="rcpt-value" id="rcpt-date">—</span>
+                </div>
+                <div class="rcpt-row">
+                    <span class="rcpt-label">{{ _('oil.claimer') }}</span>
+                    <span class="rcpt-value" id="rcpt-name">—</span>
+                </div>
+                <div class="rcpt-row">
+                    <span class="rcpt-label">{{ _('oil.location') }}</span>
+                    <span class="rcpt-value" id="rcpt-location">—</span>
+                </div>
+            </div>
+
+            <!-- Share Buttons -->
+            <div class="rcpt-share-wrap">
+                <button type="button" class="rcpt-share-btn btn-save" onclick="saveReceiptAsImage()">
+                    <i class="fas fa-download"></i> {{ _('oil.save_img') }}
+                </button>
+                <button type="button" class="rcpt-share-btn btn-share-line" onclick="shareReceipt()">
+                    <i class="fas fa-share-alt"></i> {{ _('oil.share') }}
+                </button>
+            </div>
+
+            <!-- OK Button -->
+            <div class="rcpt-btn-wrap">
+                <button type="button" class="btn rcpt-ok-btn" id="rcpt-ok-btn" onclick="location.reload()">{{ _('common.ok') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Period Tracking Modal -->
+<div class="modal fade" id="periodModal" tabindex="-1" aria-labelledby="periodModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content rounded-4 shadow-lg">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="periodModalLabel"><i class="fas fa-list-check me-2 text-primary"></i>{{ _('oil.period_summary') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <!-- Summary -->
+                <div class="d-flex justify-content-center gap-4 mb-3 p-3 rounded-3" style="background:#f8fafc;">
+                    <div class="text-center">
+                        <span class="d-block fw-bold text-success h5 mb-0">{{ claimed_count }}</span>
+                        <small class="text-muted">{{ _('oil.claimed') }}</small>
+                    </div>
+                    <div class="text-center">
+                        <span class="d-block fw-bold text-danger h5 mb-0">{{ missed_count }}</span>
+                        <small class="text-muted">{{ _('oil.not_claimed') }}</small>
+                    </div>
+                    <div class="text-center">
+                        <span class="d-block fw-bold text-dark h5 mb-0">{{ list_bottles }}</span>
+                        <small class="text-muted">{{ _('oil.bottles_total') }}</small>
+                    </div>
+                </div>
+
+                <!-- Period List -->
+                {% if all_period_status %}
+                <div class="list-group list-group-flush">
+                    {% for ps in all_period_status %}
+                    <div class="list-group-item d-flex align-items-center gap-3 px-2 py-3 border-0 {{ 'border-bottom' if not loop.last else '' }}">
+                        {% if ps.claimed %}
+                        <span class="d-flex align-items-center justify-content-center rounded-circle" style="width:32px;height:32px;background:#dcfce7;flex-shrink:0;">
+                            <i class="fas fa-check" style="color:#22c55e;font-size:.8rem;"></i>
+                        </span>
+                        {% elif ps.is_current %}
+                        <span class="d-flex align-items-center justify-content-center rounded-circle" style="width:32px;height:32px;background:#dbeafe;flex-shrink:0;">
+                            <i class="fas fa-clock" style="color:#3b82f6;font-size:.8rem;"></i>
+                        </span>
+                        {% else %}
+                        <span class="d-flex align-items-center justify-content-center rounded-circle" style="width:32px;height:32px;background:#fee2e2;flex-shrink:0;">
+                            <i class="fas fa-times" style="color:#ef4444;font-size:.8rem;"></i>
+                        </span>
+                        {% endif %}
+                        <div class="flex-grow-1">
+                            <span class="fw-semibold" style="font-size:.9rem;">{{ ps.title }}</span>
+                            <span class="d-block text-muted" style="font-size:.75rem;">{{ ps.month_year }}</span>
+                        </div>
+                        <div>
+                            {% if ps.claimed %}
+                            <span class="badge rounded-pill" style="background:#dcfce7;color:#16a34a;font-size:.72rem;">{{ _('oil.claimed') }}</span>
+                            {% elif ps.is_current %}
+                            <span class="badge rounded-pill" style="background:#dbeafe;color:#2563eb;font-size:.72rem;">{{ _('oil.current_round') }}</span>
+                            {% else %}
+                            <span class="badge rounded-pill" style="background:#fee2e2;color:#dc2626;font-size:.72rem;">{{ _('oil.not_claimed') }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="fas fa-info-circle me-1"></i> {{ _('oil.no_rounds') }}
+                </div>
+                {% endif %}
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">{{ _('common.close') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- HTML5-QRCode Library -->
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- html2canvas for receipt screenshot -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<script>
+    // --- Chart JS Logic ---
+    let claimHistoryChart = null;
+    try {
+        const chartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true, max: 4, ticks: { stepSize: 1 }, grid: {} },
+                x: { grid: { display: false } }
+            },
+            plugins: { legend: { display: false } }
+        };
+        if (window.AppTheme) AppTheme.applyChartTheme(chartOptions);
+        claimHistoryChart = new Chart(document.getElementById('claimHistoryChart'), {
+            type: 'bar',
+            data: {
+                labels: {{ chart_labels | tojson }},
+                datasets: [{
+                    label: t('oil.chart_label', 'จำนวนที่เบิก (ขวด)'),
+                    data: {{ chart_data | tojson }},
+                    backgroundColor: {{ chart_data | tojson }}.map(function (v) { return v > 0 ? 'rgba(99, 102, 241, 0.82)' : 'rgba(148, 163, 184, 0.28)'; }),
+                    borderWidth: 0,
+                    borderRadius: 8,
+                    barPercentage: 0.62
+                }]
+            },
+            options: chartOptions
+        });
+        document.addEventListener('app-themechange', function () {
+            if (!claimHistoryChart || !window.AppTheme) return;
+            const c = AppTheme.chartColors();
+            claimHistoryChart.options.scales.x.ticks.color = c.text;
+            claimHistoryChart.options.scales.y.ticks.color = c.text;
+            claimHistoryChart.options.scales.y.grid.color = c.grid;
+            const tip = claimHistoryChart.options.plugins.tooltip = claimHistoryChart.options.plugins.tooltip || {};
+            tip.backgroundColor = c.tooltipBg;
+            tip.titleColor = c.tooltipText;
+            tip.bodyColor = c.tooltipText;
+            claimHistoryChart.update();
+        });
+    } catch (err) {
+        console.error(err);
+    }
+
+    // --- Full Screen & Scanner Logic ---
+    let html5QrCode = null;
+    let isScanning = false;
+    if (window.Html5Qrcode) {
+        try { html5QrCode = new Html5Qrcode('reader'); }
+        catch (err) { console.error(err); }
+    }
+
+    // Elements
+    const scannerSection = document.getElementById('scanModal');
+    const scanModal = new bootstrap.Modal(document.getElementById('scanModal'));
+    const resultModal = new bootstrap.Modal(document.getElementById('resultModal')); // New Result Modal
+
+    function onScanSuccess(decodedText, decodedResult) {
+        if (isScanning) return;
+        isScanning = true;
+
+        // Stop scanning
+        html5QrCode.stop().then(() => {
+            scanModal.hide();
+            showLoading(); // Show loading overlay
+
+            // Call API
+            // Use relative path to automatically respect the current path prefix (e.g. /scan)
+            const targetUrl = {{ url_for('main.claim_oil')|tojson }};
+
+            fetch(targetUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": "{{ csrf_token() }}"
+                },
+                body: JSON.stringify({ token: decodedText })
+            })
+                .then(async response => {
+                    const isJson = response.headers.get('content-type')?.includes('application/json');
+
+                    if (response.ok) {
+                        return response.json();
+                    } else {
+                        // Handle server errors (4xx, 5xx)
+                        const errorText = isJson ? (await response.json()).message : await response.text();
+                        // Truncate long HTML errors
+                        const limit = 200;
+                        const truncatedText = errorText.length > limit ? errorText.substring(0, limit) + "..." : errorText;
+                        // Throw the clean message directly
+                        throw new Error(truncatedText);
+                    }
+                })
+                .then(data => {
+                    hideLoading(); // Hide loading overlay
+                    if (data.success && data.transaction) {
+                        showReceiptModal(data.transaction);
+                    } else {
+                        showResultModal(data.success, data.message);
+                    }
+                })
+                .catch(err => {
+                    hideLoading(); // Hide loading overlay
+                    console.error(err);
+                    // Show only the clean error message
+                    showResultModal(false, err.message);
+                });
+        }).catch(err => { hideLoading(); console.error("Failed to stop scanner", err); });
+    }
+
+    // Show Receipt Modal
+    const receiptModal = new bootstrap.Modal(document.getElementById('receiptModal'));
+
+    function showReceiptModal(tx, fromHistory) {
+        document.getElementById('rcpt-ref').innerText = tx.ref_no;
+        document.getElementById('rcpt-date').innerText = tx.timestamp;
+        document.getElementById('rcpt-name').innerText = tx.user_name;
+        document.getElementById('rcpt-location').innerText = tx.location;
+        document.getElementById('rcpt-item').innerText = tx.item;
+
+        // Change OK button behavior based on context
+        const okBtn = document.getElementById('rcpt-ok-btn');
+        if (fromHistory) {
+            okBtn.setAttribute('onclick', '');
+            okBtn.setAttribute('data-bs-dismiss', 'modal');
+            okBtn.innerText = t('common.close', 'ปิด');
+        } else {
+            okBtn.removeAttribute('data-bs-dismiss');
+            okBtn.setAttribute('onclick', 'location.reload()');
+            okBtn.innerHTML = '<i class="fas fa-check-circle me-2"></i> ' + t('common.ok', 'ตกลง');
+        }
+
+        receiptModal.show();
+    }
+
+    // New Function to show beautiful result modal
+    function showResultModal(isSuccess, message) {
+        const modalIcon = document.getElementById('resultIcon');
+        const modalTitle = document.getElementById('resultTitle');
+        const modalMessage = document.getElementById('resultMessage');
+        const modalContent = document.querySelector('#resultModal .modal-content');
+
+        if (isSuccess) {
+            modalIcon.innerHTML = '<i class="fas fa-check-circle text-success" style="font-size: 5rem;"></i>';
+            modalTitle.innerText = t('oil.ok_bang', 'สำเร็จ!');
+            modalTitle.className = "fw-bold text-success mt-3 h3";
+            modalContent.className = "modal-content border-success border-3 text-center py-4 rounded-4 shadow-lg";
+        } else {
+            modalIcon.innerHTML = '<i class="fas fa-times-circle text-danger" style="font-size: 5rem;"></i>';
+            modalTitle.innerText = t('oil.err_bang', 'เกิดข้อผิดพลาด!');
+            modalTitle.className = "fw-bold text-danger mt-3 h3";
+            modalContent.className = "modal-content border-danger border-3 text-center py-4 rounded-4 shadow-lg";
+        }
+
+        modalMessage.innerText = message;
+        resultModal._reloadOnHide = true;
+        resultModal.show();
+    }
+
+    document.getElementById('resultModal').addEventListener('hidden.bs.modal', function () {
+        if (resultModal._reloadOnHide) location.reload();
+    });
+
+    function onScanFailure(error) {
+        // console.warn(`Code scan error = ${error}`);
+    }
+
+    // Initialize Scanner when Modal Opens
+    const scanModalEl = document.getElementById('scanModal');
+    function showScanError(message) {
+        const el = document.getElementById('scanError');
+        if (!el) return;
+        el.hidden = !message;
+        el.textContent = message || '';
+    }
+
+    scanModalEl.addEventListener('shown.bs.modal', () => {
+        isScanning = false;
+        showScanError('');
+        if (!html5QrCode) {
+            showScanError(t('oil.camera_fail', 'เปิดกล้องไม่ได้ อนุญาตการใช้กล้องแล้วลองอีกครั้ง'));
+            return;
+        }
+        if (html5QrCode.isScanning) return;
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+        html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess, onScanFailure)
+            .catch(err => {
+                console.error("Error starting scanner", err);
+                showScanError(t('oil.camera_fail', 'เปิดกล้องไม่ได้ อนุญาตการใช้กล้องแล้วลองอีกครั้ง'));
+            });
+    });
+
+    // Handle Modal Close (Stop Camera)
+    scanModalEl.addEventListener('hidden.bs.modal', () => {
+        showScanError('');
+        if (html5QrCode && html5QrCode.isScanning) {
+            html5QrCode.stop().catch(err => console.error(err));
+        }
+    });
+
+    // --- Loading Overlay Logic ---
+    function showLoading() {
+        document.getElementById('loadingOverlay').classList.add('active');
+    }
+    function hideLoading() {
+        document.getElementById('loadingOverlay').classList.remove('active');
+    }
+
+    // --- Countdown Timer Logic ---
+    {% if period %}
+    (function () {
+        const endDate = new Date("{{ period.end_date.strftime('%Y-%m-%dT%H:%M:%S') }}");
+        const cdDays = document.getElementById('cd-days');
+        const cdHours = document.getElementById('cd-hours');
+        const cdMins = document.getElementById('cd-mins');
+        const cdDisplay = document.getElementById('countdown-display');
+
+        function updateCountdown() {
+            const now = new Date();
+            const diff = endDate - now;
+
+            if (diff <= 0) {
+                cdDisplay.innerHTML = '<span class="countdown-expired"><i class="fas fa-clock me-1"></i>' + t('oil.expired', 'หมดเวลาแล้ว') + '</span>';
+                cdDisplay.classList.remove('countdown-active');
+                return;
+            }
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+
+            cdDays.textContent = days;
+            cdHours.textContent = hours;
+            cdMins.textContent = mins;
+
+            if (days < 3) {
+                cdDisplay.classList.remove('countdown-active');
+            }
+        }
+
+        updateCountdown();
+        setInterval(updateCountdown, 60000);
+    })();
+    {% endif %}
+
+    // --- Share Receipt Logic ---
+    function saveReceiptAsImage() {
+        const receiptEl = document.querySelector('#receiptModal .rcpt-content');
+        // Temporarily hide share buttons for clean screenshot
+        const shareWrap = receiptEl.querySelector('.rcpt-share-wrap');
+        const btnWrap = receiptEl.querySelector('.rcpt-btn-wrap');
+        if (shareWrap) shareWrap.style.display = 'none';
+        if (btnWrap) btnWrap.style.display = 'none';
+
+        html2canvas(receiptEl, {
+            scale: 2,
+            backgroundColor: '#ffffff',
+            useCORS: true,
+            logging: false
+        }).then(canvas => {
+            // Restore buttons
+            if (shareWrap) shareWrap.style.display = '';
+            if (btnWrap) btnWrap.style.display = '';
+
+            const link = document.createElement('a');
+            const refNo = document.getElementById('rcpt-ref').innerText;
+            link.download = `receipt-${refNo}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }).catch(err => {
+            if (shareWrap) shareWrap.style.display = '';
+            if (btnWrap) btnWrap.style.display = '';
+            console.error('Screenshot failed:', err);
+            alert(t('oil.save_fail', 'ไม่สามารถบันทึกภาพได้ กรุณาลองอีกครั้ง'));
+        });
+    }
+
+    async function shareReceipt() {
+        const receiptEl = document.querySelector('#receiptModal .rcpt-content');
+        const shareWrap = receiptEl.querySelector('.rcpt-share-wrap');
+        const btnWrap = receiptEl.querySelector('.rcpt-btn-wrap');
+        if (shareWrap) shareWrap.style.display = 'none';
+        if (btnWrap) btnWrap.style.display = 'none';
+
+        try {
+            const canvas = await html2canvas(receiptEl, {
+                scale: 2,
+                backgroundColor: '#ffffff',
+                useCORS: true,
+                logging: false
+            });
+
+            if (shareWrap) shareWrap.style.display = '';
+            if (btnWrap) btnWrap.style.display = '';
+
+            // Convert canvas to blob
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            const refNo = document.getElementById('rcpt-ref').innerText;
+            const file = new File([blob], `receipt-${refNo}.png`, { type: 'image/png' });
+
+            // Try Web Share API (works on mobile browsers)
+            if (navigator.share && navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                    title: t('oil.receipt_title', 'ใบเสร็จเบิกน้ำมันพืช'),
+                    text: t('oil.receipt_share', 'ใบเสร็จ {ref} - สวัสดิการน้ำมันพืช', { ref: refNo }),
+                    files: [file]
+                });
+            } else {
+                // Fallback: download the image
+                const link = document.createElement('a');
+                link.download = `receipt-${refNo}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                alert(t('oil.share_fallback', 'เบราว์เซอร์ไม่รองรับการแชร์โดยตรง — บันทึกภาพแล้วแชร์ผ่าน LINE ได้เลย'));
+            }
+        } catch (err) {
+            if (shareWrap) shareWrap.style.display = '';
+            if (btnWrap) btnWrap.style.display = '';
+            console.error('Share failed:', err);
+            // If user cancelled share, don't show error
+            if (err.name !== 'AbortError') {
+                alert(t('oil.share_fail', 'ไม่สามารถแชร์ได้ กรุณาลองบันทึกภาพแทน'));
+            }
+        }
+    }
+
+    // --- Flashlight Toggle Logic ---
+    let isFlashlightOn = false;
+
+    async function toggleFlashlight() {
+        const btn = document.getElementById('flashlightBtn');
+        const icon = document.getElementById('flashlightIcon');
+
+        if (!html5QrCode || !html5QrCode.isScanning) return;
+
+        try {
+            const track = html5QrCode.getRunningTrackCameraCapabilities();
+            if (track && track.torchFeature && track.torchFeature().isSupported()) {
+                isFlashlightOn = !isFlashlightOn;
+                await track.torchFeature().apply(isFlashlightOn);
+                btn.classList.toggle('active', isFlashlightOn);
+                icon.className = isFlashlightOn ? 'fas fa-bolt text-warning' : 'fas fa-bolt';
+            } else {
+                alert(t('oil.no_flash', 'อุปกรณ์ของคุณไม่รองรับไฟฉาย'));
+            }
+        } catch (err) {
+            console.error('Flashlight error:', err);
+            alert(t('oil.flash_fail', 'ไม่สามารถเปิดไฟฉายได้'));
+        }
+    }
+
+    // Reset flashlight when scan modal closes
+    scanModalEl.addEventListener('hidden.bs.modal', () => {
+        isFlashlightOn = false;
+        const btn = document.getElementById('flashlightBtn');
+        const icon = document.getElementById('flashlightIcon');
+        if (btn) btn.classList.remove('active');
+        if (icon) icon.className = 'fas fa-bolt';
+    });
+
+    // --- Pull to Refresh Logic ---
+    (function () {
+        let startY = 0;
+        let pulling = false;
+        const threshold = 80;
+        const indicator = document.getElementById('ptrIndicator');
+        const ptrText = document.getElementById('ptrText');
+
+        document.addEventListener('touchstart', function (e) {
+            if (window.scrollY === 0) {
+                startY = e.touches[0].clientY;
+                pulling = true;
+            }
+        }, { passive: true });
+
+        document.addEventListener('touchmove', function (e) {
+            if (!pulling) return;
+            const y = e.touches[0].clientY;
+            const diff = y - startY;
+
+            if (diff > 10 && window.scrollY === 0) {
+                indicator.classList.add('visible');
+                if (diff >= threshold) {
+                    indicator.classList.add('releasing');
+                    ptrText.textContent = t('oil.ptr_release', 'ปล่อยเพื่อรีเฟรช');
+                } else {
+                    indicator.classList.remove('releasing');
+                    ptrText.textContent = t('oil.ptr_pull', 'ดึงลงเพื่อรีเฟรช');
+                }
+            }
+        }, { passive: true });
+
+        document.addEventListener('touchend', function () {
+            if (!pulling) return;
+            pulling = false;
+
+            if (indicator.classList.contains('releasing')) {
+                indicator.classList.add('refreshing');
+                ptrText.textContent = t('oil.ptr_refreshing', 'กำลังรีเฟรช...');
+                setTimeout(() => location.reload(), 600);
+            } else {
+                indicator.classList.remove('visible');
+            }
+        }, { passive: true });
+    })();
+
+</script>
+{% endblock %}

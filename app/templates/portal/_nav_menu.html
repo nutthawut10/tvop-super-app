@@ -1,0 +1,155 @@
+{# Shared grouped navigation — desktop collapse & mobile app sheet #}
+<div class="portal-nav-main">
+    <div class="portal-nav-group">
+        <span class="portal-nav-group-label">{{ _('nav.group.main') }}</span>
+        <ul class="navbar-nav portal-nav-list">
+            <li class="nav-item">
+                <a class="portal-nav-link{% if request.endpoint == 'main.index' %} active{% endif %}"
+                   href="{{ url_for('main.index') }}">
+                    <i class="fas fa-house"></i><span>{{ _('nav.home') }}</span>
+                </a>
+            </li>
+            {% if current_user.is_authenticated %}
+            <li class="nav-item">
+                <a class="portal-nav-link{% if request.endpoint and request.endpoint.startswith('ai_bp.') %} active{% endif %}"
+                   href="{{ url_for('ai_bp.chat_page') }}">
+                    <i class="fas fa-robot"></i><span>{{ _('nav.ai') }}</span>
+                </a>
+            </li>
+            <li class="nav-item portal-help-nav{% if request.endpoint and request.endpoint.startswith('help_bp.') %} is-current{% endif %}">
+                <button type="button" class="portal-nav-link portal-help-toggle{% if request.endpoint and request.endpoint.startswith('help_bp.') %} active{% endif %}"
+                        aria-expanded="false" aria-controls="portalHelpMenu{{ '-sheet' if mobile_sheet else '' }}" data-help-nav-toggle>
+                    <i class="fas fa-book-open"></i><span>{{ _('nav.help') }}</span>
+                    <i class="fas fa-chevron-down portal-help-caret" aria-hidden="true"></i>
+                </button>
+                <div class="portal-help-menu" id="portalHelpMenu{{ '-sheet' if mobile_sheet else '' }}" hidden>
+                    <a class="portal-help-item portal-help-item--all" href="{{ url_for('help_bp.help_hub') }}">
+                        <span class="portal-help-ico" style="background:#4361ee"><i class="fas fa-layer-group"></i></span>
+                        <span>
+                            <strong>{{ _('nav.help_all') }}</strong>
+                            <em>{{ _('nav.help_all_sub') }}</em>
+                        </span>
+                    </a>
+                    {% for app in portal_brand_apps %}
+                    <a class="portal-help-item{% if request.view_args and request.view_args.get('app_id') == app.id %} is-active{% endif %}"
+                       href="{{ url_for('help_bp.help_app', app_id=app.id) }}">
+                        <span class="portal-help-ico" style="background: {{ app.color }}"><i class="{{ app.icon }}"></i></span>
+                        <span>
+                            <strong>{{ branded_name(app) }}</strong>
+                            <em>{{ _('nav.help_user') }}</em>
+                        </span>
+                    </a>
+                    {% endfor %}
+                    <a class="portal-help-item portal-help-item--pdf" href="{{ url_for('help_bp.help_all_pdf') }}">
+                        <span class="portal-help-ico" style="background:#dc2626"><i class="fas fa-file-pdf"></i></span>
+                        <span>
+                            <strong>{{ _('nav.help_pdf') }}</strong>
+                            <em>{{ _('nav.help_pdf_sub') }}</em>
+                        </span>
+                    </a>
+                </div>
+            </li>
+            {% endif %}
+            {% if current_user.is_authenticated and current_user.has_admin_access %}
+            <li class="nav-item">
+                <a class="portal-nav-link{% if request.endpoint == 'main.user_dashboard' %} active{% endif %}"
+                   href="{{ url_for('main.user_dashboard') }}">
+                    <i class="fas fa-qrcode"></i><span>{{ _('nav.scan') }}</span>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </div>
+
+    {% if current_user.is_authenticated and current_user.has_admin_access %}
+    <div class="portal-nav-group">
+        <span class="portal-nav-group-label">{{ _('nav.group.ops') }}</span>
+        <ul class="navbar-nav portal-nav-list">
+            <li class="nav-item">
+                <a class="portal-nav-link" href="{{ url_for('main.staff_tracking') }}" target="_blank" rel="noopener">
+                    <i class="fas fa-display"></i><span>{{ _('nav.tracking') }}</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="portal-nav-link" href="{{ url_for('car_bp.security_tracking') }}" target="_blank" rel="noopener">
+                    <i class="fas fa-shield-halved"></i><span>{{ _('nav.security_car') }}</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="portal-nav-group">
+        <span class="portal-nav-group-label">{{ _('nav.group.manage') }}</span>
+        <ul class="navbar-nav portal-nav-list">
+            <li class="nav-item">
+                <a class="portal-nav-link{% if request.endpoint and request.endpoint.startswith('admin.') %} active{% endif %}"
+                   href="{{ url_for('admin.dashboard') }}">
+                    <i class="fas fa-sliders"></i><span>{{ _('nav.admin') }}</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+    {% endif %}
+</div>
+
+{% if current_user.is_authenticated %}
+<div class="portal-nav-account{% if mobile_sheet %} portal-nav-account--sheet{% endif %}">
+    {% if mobile_sheet %}
+    <div class="mb-2 d-flex justify-content-end">{% include 'portal/_lang_switch.html' %}</div>
+    {% endif %}
+    {% if not mobile_sheet %}
+    <div class="d-none d-lg-flex align-items-center">{% include 'portal/_lang_switch.html' %}</div>
+    {% endif %}
+    <a href="{{ url_for('main.profile') }}" class="portal-user-chip{% if not mobile_sheet %} d-none d-lg-flex{% endif %}" title="{{ _('nav.profile_mine') }}">
+        {% if current_user.profile_picture %}
+        <img src="{{ url_for('static', filename=current_user.profile_picture) }}" alt=""
+             class="portal-user-avatar"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+        <span class="portal-user-avatar-fallback" style="display:none;">{{ current_user.name[0] | upper }}</span>
+        {% else %}
+        <span class="portal-user-avatar-fallback">{{ current_user.name[0] | upper }}</span>
+        {% endif %}
+        <span class="portal-user-meta">
+            <strong>{{ current_user.name }}</strong>
+            <em>{{ current_user.department or '—' }}</em>
+        </span>
+    </a>
+
+    {% if not mobile_sheet %}
+    <a class="portal-nav-link d-lg-none{% if request.endpoint == 'main.profile' %} active{% endif %}"
+       href="{{ url_for('main.profile') }}">
+        <i class="fas fa-user"></i><span>{{ _('nav.profile') }}</span>
+    </a>
+
+    <div class="dropdown d-none d-lg-block" id="notificationDropdownContainerDesktop">
+        <button class="portal-icon-btn" type="button" id="notificationDropdownDesktop"
+                data-bs-toggle="dropdown" aria-expanded="false" title="{{ _('nav.notifications') }}"
+                aria-label="{{ _('nav.notifications') }}">
+            <i class="fas fa-bell"></i>
+            <span class="portal-icon-badge notification-badge" style="display: none;">0</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0 notification-list"
+            aria-labelledby="notificationDropdownDesktop"
+            style="width: 400px; border-radius: 12px; max-height: 480px; overflow-y: auto; overflow-x: hidden; margin-top: 10px;">
+            <li>
+                <h6 class="dropdown-header fw-bold text-dark d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-bell me-2"></i>{{ _('nav.notifications') }}</span>
+                    <button class="btn btn-link btn-sm text-decoration-none p-0 mark-all-read-btn"
+                            style="font-size: 0.8rem; display: none;">{{ _('nav.mark_all_read') }}</button>
+                </h6>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <div class="notification-items">
+                <li><span class="dropdown-item text-center text-muted small py-3"><i
+                            class="fas fa-spinner fa-spin me-2"></i> {{ _('nav.loading') }}</span></li>
+            </div>
+        </ul>
+    </div>
+    {% endif %}
+
+    <a class="portal-btn-logout" href="{{ url_for('auth.logout') }}">
+        <i class="fas fa-sign-out-alt{% if not mobile_sheet %} d-lg-none{% endif %}"></i>
+        <span>{{ _('nav.logout') }}</span>
+    </a>
+</div>
+{% endif %}

@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Manual Oil Pickup — Admin{% endblock %}
+{% block head %}
+<style>
+.mo{--accent:#6366f1;--accent-light:#818cf8;--accent-bg:rgba(99,102,241,.08);--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--surface:#fff;--surface-alt:#f8fafc;--text-primary:#0f172a;--text-secondary:#64748b;--border:#e2e8f0;--shadow-sm:0 1px 3px rgba(0,0,0,.06);--shadow-md:0 4px 16px rgba(0,0,0,.08);--radius:16px;--radius-sm:10px;padding-bottom:2rem}
+.mo-banner{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem 2rem}
+.mo-banner-title{font-size:1.25rem;font-weight:700;color:var(--text-primary)}
+.mo-banner-title i{color:var(--accent);margin-right:.5rem}
+.mo-back-btn{background:var(--surface-alt);border:1px solid var(--border);color:var(--text-primary);border-radius:10px;font-size:.82rem;padding:.4rem 1rem;text-decoration:none;transition:all .15s}
+.mo-back-btn:hover{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.mo-search-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;box-shadow:var(--shadow-sm)}
+.mo-search-input{width:100%;border:2px solid var(--border);border-radius:12px;padding:.75rem 1rem .75rem 3rem;font-size:1rem;transition:border-color .2s;background:var(--surface-alt)}
+.mo-search-input:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 4px var(--accent-bg)}
+.mo-search-icon{position:absolute;left:1rem;top:50%;transform:translateY(-50%);color:var(--text-secondary);font-size:1.1rem}
+.mo-search-spinner{position:absolute;right:1rem;top:50%;transform:translateY(-50%);display:none;color:var(--accent)}
+.mo-results{margin-top:1rem}
+.mo-user-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1rem 1.25rem;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:1rem}
+.mo-user-card:hover{border-color:var(--accent);box-shadow:var(--shadow-md);transform:translateY(-2px)}
+.mo-user-card.active{border-color:var(--accent);background:var(--accent-bg)}
+.mo-avatar{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.1rem;color:#fff;flex-shrink:0;overflow:hidden}
+.mo-avatar img{width:100%;height:100%;object-fit:cover}
+.mo-user-name{font-weight:600;font-size:.95rem;color:var(--text-primary)}
+.mo-user-meta{font-size:.78rem;color:var(--text-secondary)}
+.mo-pending-badge{font-size:.72rem;padding:.2rem .65rem;border-radius:50px;font-weight:600;background:rgba(245,158,11,.12);color:#d97706}
+.mo-pending-badge.zero{background:rgba(16,185,129,.12);color:#059669}
+.mo-detail-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);overflow:hidden}
+.mo-detail-header{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:1rem}
+.mo-detail-avatar{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.3rem;color:#fff;overflow:hidden;flex-shrink:0}
+.mo-detail-avatar img{width:100%;height:100%;object-fit:cover}
+.mo-period-list{padding:0;list-style:none;margin:0}
+.mo-period-item{display:flex;align-items:center;padding:.85rem 1.5rem;border-bottom:1px solid var(--border);transition:background .15s;gap:1rem}
+.mo-period-item:last-child{border-bottom:none}
+.mo-period-item:hover{background:var(--surface-alt)}
+.mo-period-status{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0}
+.mo-period-status.claimed{background:rgba(16,185,129,.12);color:#059669}
+.mo-period-status.pending{background:rgba(245,158,11,.12);color:#d97706}
+.mo-period-status.active{background:rgba(99,102,241,.12);color:#6366f1}
+.mo-period-title{font-weight:600;font-size:.9rem;color:var(--text-primary)}
+.mo-period-date{font-size:.75rem;color:var(--text-secondary)}
+.mo-period-claim-info{font-size:.72rem;color:var(--text-secondary)}
+.mo-btn-confirm{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:.4rem .9rem;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .15s}
+.mo-btn-confirm:hover{background:var(--accent-light);transform:scale(1.02)}
+.mo-btn-confirm:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.mo-btn-revoke{background:transparent;color:var(--danger);border:1px solid var(--danger);border-radius:8px;padding:.35rem .75rem;font-size:.75rem;font-weight:600;cursor:pointer;transition:all .15s}
+.mo-btn-revoke:hover{background:rgba(239,68,68,.08)}
+.mo-empty{text-align:center;padding:3rem 1rem;color:var(--text-secondary)}
+.mo-empty i{font-size:2.5rem;opacity:.3;display:block;margin-bottom:.75rem}
+.mo-toast{position:fixed;bottom:2rem;right:2rem;z-index:9999;padding:1rem 1.5rem;border-radius:12px;color:#fff;font-weight:500;font-size:.9rem;box-shadow:0 8px 24px rgba(0,0,0,.15);transform:translateY(100px);opacity:0;transition:all .4s cubic-bezier(.16,1,.3,1);max-width:400px}
+.mo-toast.show{transform:translateY(0);opacity:1}
+.mo-toast.success{background:linear-gradient(135deg,#059669,#10b981)}
+.mo-toast.error{background:linear-gradient(135deg,#dc2626,#ef4444)}
+.mo-filter-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}
+.mo-filter-tab{padding:.35rem .85rem;border-radius:50px;border:1px solid var(--border);background:var(--surface);color:var(--text-secondary);font-size:.78rem;font-weight:500;cursor:pointer;transition:all .15s}
+.mo-filter-tab:hover,.mo-filter-tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.mo-stat-row{display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:.5rem}
+.mo-stat-pill{background:var(--surface-alt);border:1px solid var(--border);border-radius:50px;padding:.3rem .9rem;font-size:.78rem;color:var(--text-secondary);font-weight:500}
+.mo-stat-pill b{color:var(--text-primary)}
+.mo-confirm-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);backdrop-filter:blur(4px);z-index:10000;display:none;align-items:center;justify-content:center}
+.mo-confirm-modal-overlay.show{display:flex}
+.mo-confirm-modal{background:var(--surface);border-radius:var(--radius);padding:2rem;max-width:420px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:moSlideUp .3s ease}
+@keyframes moSlideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.mo-confirm-modal h5{font-weight:700;margin-bottom:1rem;color:var(--text-primary)}
+.mo-confirm-modal .mo-note-input{width:100%;border:1px solid var(--border);border-radius:8px;padding:.5rem .75rem;font-size:.85rem;margin:.75rem 0;resize:none}
+.mo-confirm-modal .mo-note-input:focus{outline:none;border-color:var(--accent)}
+.mo-confirm-modal .mo-modal-actions{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1rem}
+.mo-confirm-modal .mo-modal-cancel{background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:.45rem 1rem;font-size:.85rem;cursor:pointer;color:var(--text-primary)}
+.mo-confirm-modal .mo-modal-ok{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:.45rem 1.25rem;font-size:.85rem;font-weight:600;cursor:pointer}
+@media(max-width:768px){.mo-banner{padding:1.25rem}.mo-detail-header{flex-direction:column;text-align:center}.mo-period-item{flex-direction:column;align-items:flex-start;gap:.5rem}}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mo">
+<!-- Banner -->
+<div class="mo-banner mb-4">
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+<div>
+<div class="mo-banner-title mb-1"><i class="fas fa-hand-holding-droplet"></i>Manual Oil Pickup</div>
+<div class="mo-stat-row mt-2">
+<span class="mo-stat-pill"><i class="fas fa-users me-1"></i>สมาชิก <b>{{ total_users }}</b> คน</span>
+<span class="mo-stat-pill"><i class="fas fa-check me-1"></i>เบิกแล้ว <b>{{ total_claims }}</b> ครั้ง</span>
+</div>
+</div>
+<div class="d-flex gap-2">
+<a href="{{ url_for('admin.oil_dashboard') }}" class="mo-back-btn"><i class="fas fa-arrow-left me-1"></i>กลับ Dashboard</a>
+</div>
+</div>
+</div>
+
+<div class="row g-4">
+<!-- Left: Search -->
+<div class="col-lg-5">
+<div class="mo-search-wrap">
+<h6 class="fw-bold mb-3"><i class="fas fa-search me-2" style="color:var(--accent)"></i>ค้นหาสมาชิก</h6>
+<div class="position-relative">
+<i class="fas fa-search mo-search-icon"></i>
+<input type="text" id="moSearchInput" class="mo-search-input" placeholder="พิมพ์ชื่อ, รหัสพนักงาน, หรืออีเมล...">
+<i class="fas fa-spinner fa-spin mo-search-spinner" id="moSearchSpinner"></i>
+</div>
+<div class="mo-filter-tabs mt-3">
+<button class="mo-filter-tab active" data-filter="all">ทั้งหมด</button>
+<button class="mo-filter-tab" data-filter="pending">มีค้างรับ</button>
+<button class="mo-filter-tab" data-filter="complete">รับครบแล้ว</button>
+</div>
+<div class="mo-results" id="moResults">
+<div class="mo-empty"><i class="fas fa-search"></i><div>พิมพ์ค้นหาเพื่อเริ่มต้น</div></div>
+</div>
+</div>
+</div>
+
+<!-- Right: Detail -->
+<div class="col-lg-7">
+<div class="mo-detail-panel" id="moDetailPanel">
+<div class="mo-empty" id="moDetailEmpty" style="padding:5rem 1rem"><i class="fas fa-user-check"></i><div>เลือกสมาชิกจากรายการค้นหา<br><small class="text-muted">เพื่อดูรายละเอียดและจัดการรับน้ำมัน</small></div></div>
+<div id="moDetailContent" style="display:none">
+<div class="mo-detail-header" id="moDetailHeader"></div>
+<div class="mo-filter-tabs px-3 pt-3" id="moPeriodFilter">
+<button class="mo-filter-tab active" data-pfilter="all">ทั้งหมด</button>
+<button class="mo-filter-tab" data-pfilter="pending">ค้างรับ</button>
+<button class="mo-filter-tab" data-pfilter="claimed">รับแล้ว</button>
+</div>
+<ul class="mo-period-list" id="moPeriodList"></ul>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="mo-confirm-modal-overlay" id="moConfirmOverlay">
+<div class="mo-confirm-modal">
+<h5><i class="fas fa-check-circle me-2" style="color:var(--accent)"></i>ยืนยันการรับน้ำมัน</h5>
+<div id="moConfirmInfo"></div>
+<textarea class="mo-note-input" id="moConfirmNote" rows="2" placeholder="หมายเหตุ (ถ้ามี)..."></textarea>
+<div class="mo-modal-actions">
+<button class="mo-modal-cancel" onclick="closeConfirmModal()">ยกเลิก</button>
+<button class="mo-modal-ok" id="moConfirmBtn" onclick="doConfirm()"><i class="fas fa-check me-1"></i>ยืนยัน</button>
+</div>
+</div>
+</div>
+
+<!-- Toast -->
+<div class="mo-toast" id="moToast"></div>
+
+<script>
+const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+const colors = ['#6366f1','#0ea5e9','#10b981','#f59e0b','#ef4444','#a855f7','#ec4899','#14b8a6','#f97316','#8b5cf6'];
+let allUsers = [], currentFilter = 'all', currentUserId = null, pendingAction = null;
+
+// Search
+let searchTimer;
+document.getElementById('moSearchInput').addEventListener('input', function(){
+    clearTimeout(searchTimer);
+    const q = this.value.trim();
+    if(q.length < 1){document.getElementById('moResults').innerHTML='<div class="mo-empty"><i class="fas fa-search"></i><div>พิมพ์ค้นหาเพื่อเริ่มต้น</div></div>';return;}
+    document.getElementById('moSearchSpinner').style.display='block';
+    searchTimer = setTimeout(()=>searchUsers(q), 300);
+});
+
+async function searchUsers(q){
+    try{
+        const r = await fetch(`{{ url_for('admin.admin_manual_search_users') }}?q=${encodeURIComponent(q)}`);
+        const d = await r.json();
+        document.getElementById('moSearchSpinner').style.display='none';
+        if(d.success){allUsers=d.users;renderUsers();}
+    }catch(e){document.getElementById('moSearchSpinner').style.display='none';}
+}
+
+function renderUsers(){
+    const wrap = document.getElementById('moResults');
+    let filtered = allUsers;
+    if(currentFilter==='pending') filtered = allUsers.filter(u=>u.pending_count>0);
+    else if(currentFilter==='complete') filtered = allUsers.filter(u=>u.pending_count===0);
+    
+    if(!filtered.length){wrap.innerHTML='<div class="mo-empty"><i class="fas fa-user-slash"></i><div>ไม่พบผลลัพธ์</div></div>';return;}
+    
+    wrap.innerHTML = filtered.map((u,i)=>{
+        const c = colors[i%colors.length];
+        const initial = u.name ? u.name[0] : '?';
+        const avatarHtml = u.profile_picture 
+            ? `<div class="mo-avatar" style="background:${c}"><img loading="lazy" decoding="async" src="/static/${u.profile_picture}" onerror="this.parentElement.innerHTML='${initial}'"></div>`
+            : `<div class="mo-avatar" style="background:${c}">${initial}</div>`;
+        const badge = u.pending_count > 0 
+            ? `<span class="mo-pending-badge">${u.pending_count} เดือนค้าง</span>`
+            : `<span class="mo-pending-badge zero"><i class="fas fa-check me-1"></i>ครบแล้ว</span>`;
+        return `<div class="mo-user-card mb-2 ${currentUserId===u.id?'active':''}" onclick="selectUser(${u.id})">
+            ${avatarHtml}
+            <div class="flex-grow-1">
+                <div class="mo-user-name">${u.name}</div>
+                <div class="mo-user-meta">${u.employee_id} · ${u.department}</div>
+            </div>
+            <div class="text-end">${badge}<div class="mo-user-meta mt-1">${u.claimed_count}/${u.total_periods}</div></div>
+        </div>`;
+    }).join('');
+}
+
+// Filter tabs
+document.querySelectorAll('.mo-filter-tab[data-filter]').forEach(btn=>{
+    btn.addEventListener('click',function(){
+        document.querySelectorAll('.mo-filter-tab[data-filter]').forEach(b=>b.classList.remove('active'));
+        this.classList.add('active');
+        currentFilter = this.dataset.filter;
+        renderUsers();
+    });
+});
+
+// Select user
+async function selectUser(uid){
+    currentUserId = uid;
+    renderUsers();
+    document.getElementById('moDetailEmpty').style.display='none';
+    document.getElementById('moDetailContent').style.display='block';
+    document.getElementById('moPeriodList').innerHTML='<div class="text-center py-4"><i class="fas fa-spinner fa-spin me-2"></i>กำลังโหลด...</div>';
+    
+    try{
+        const r = await fetch(`{{ url_for('admin.admin_manual_oil_pickup') }}/api/user-periods/${uid}`);
+        const d = await r.json();
+        if(!d.success) return;
+        
+        const u = d.user;
+        const c = colors[uid % colors.length];
+        const initial = u.name ? u.name[0] : '?';
+        const avatarHtml = u.profile_picture
+            ? `<div class="mo-detail-avatar" style="background:${c}"><img loading="lazy" decoding="async" src="/static/${u.profile_picture}" onerror="this.parentElement.innerHTML='${initial}'"></div>`
+            : `<div class="mo-detail-avatar" style="background:${c}">${initial}</div>`;
+        
+        const pendingCount = d.periods.filter(p=>!p.claimed && p.is_ended).length;
+        document.getElementById('moDetailHeader').innerHTML = `
+            ${avatarHtml}
+            <div class="flex-grow-1">
+                <div class="fw-bold" style="font-size:1.05rem">${u.name}</div>
+                <div style="font-size:.82rem;color:var(--text-secondary)">${u.employee_id} · ${u.department}${u.office_location?' · '+u.office_location:''}</div>
+            </div>
+            <div class="text-end">
+                ${pendingCount > 0 ? `<span class="mo-pending-badge">${pendingCount} เดือนค้างรับ</span>` : '<span class="mo-pending-badge zero"><i class="fas fa-check me-1"></i>รับครบแล้ว</span>'}
+            </div>`;
+        
+        window._userPeriods = d.periods;
+        window._userName = u.name;
+        renderPeriods('all');
+    }catch(e){console.error(e);}
+}
+
+function renderPeriods(filter){
+    const list = document.getElementById('moPeriodList');
+    let periods = window._userPeriods || [];
+    if(filter==='pending') periods = periods.filter(p=>!p.claimed);
+    else if(filter==='claimed') periods = periods.filter(p=>p.claimed);
+    
+    if(!periods.length){list.innerHTML='<div class="mo-empty" style="padding:2rem"><i class="fas fa-calendar-check"></i><div>ไม่มีรายการ</div></div>';return;}
+    
+    list.innerHTML = periods.map(p=>{
+        let statusClass, statusIcon;
+        if(p.claimed){statusClass='claimed';statusIcon='fas fa-check';}
+        else if(p.is_active){statusClass='active';statusIcon='fas fa-clock';}
+        else{statusClass='pending';statusIcon='fas fa-exclamation';}
+        
+        const claimInfo = p.claimed && p.claim_info 
+            ? `<div class="mo-period-claim-info"><i class="fas fa-clock me-1"></i>${p.claim_info.timestamp} · ${p.claim_info.location}</div>` : '';
+        
+        let actionBtn = '';
+        if(p.claimed){
+            actionBtn = `<button class="mo-btn-revoke" onclick="event.stopPropagation();revokePickup(${currentUserId},'${p.month_year}','${p.title}')"><i class="fas fa-undo me-1"></i>ยกเลิก</button>`;
+        } else if(p.is_ended){
+            actionBtn = `<button class="mo-btn-confirm" onclick="event.stopPropagation();openConfirmModal(${currentUserId},'${p.month_year}','${p.title}')"><i class="fas fa-check me-1"></i>บันทึกรับแล้ว</button>`;
+        } else if(p.is_active){
+            actionBtn = `<button class="mo-btn-confirm" onclick="event.stopPropagation();openConfirmModal(${currentUserId},'${p.month_year}','${p.title}')"><i class="fas fa-check me-1"></i>บันทึกรับแล้ว</button>`;
+        }
+        
+        return `<li class="mo-period-item">
+            <div class="mo-period-status ${statusClass}"><i class="${statusIcon}"></i></div>
+            <div class="flex-grow-1">
+                <div class="mo-period-title">${p.title}</div>
+                <div class="mo-period-date">${p.start_date} — ${p.end_date}${p.is_active?' <span style="color:var(--accent);font-weight:600">(กำลังเปิด)</span>':''}</div>
+                ${claimInfo}
+            </div>
+            <div>${actionBtn}</div>
+        </li>`;
+    }).join('');
+}
+
+// Period filter tabs
+document.querySelectorAll('.mo-filter-tab[data-pfilter]').forEach(btn=>{
+    btn.addEventListener('click',function(){
+        document.querySelectorAll('.mo-filter-tab[data-pfilter]').forEach(b=>b.classList.remove('active'));
+        this.classList.add('active');
+        renderPeriods(this.dataset.pfilter);
+    });
+});
+
+// Confirm modal
+function openConfirmModal(uid, month, title){
+    pendingAction = {user_id:uid, period_month:month};
+    document.getElementById('moConfirmInfo').innerHTML = `<div style="background:var(--surface-alt);border-radius:8px;padding:.75rem 1rem;font-size:.88rem"><b>${window._userName}</b><br><span style="color:var(--text-secondary)">เดือน: ${title} (${month})</span></div>`;
+    document.getElementById('moConfirmNote').value = '';
+    document.getElementById('moConfirmOverlay').classList.add('show');
+}
+function closeConfirmModal(){document.getElementById('moConfirmOverlay').classList.remove('show');pendingAction=null;}
+
+async function doConfirm(){
+    if(!pendingAction) return;
+    const btn = document.getElementById('moConfirmBtn');
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>กำลังบันทึก...';
+    try{
+        const r = await fetch('{{ url_for("admin.admin_manual_confirm_pickup") }}',{
+            method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+            body:JSON.stringify({...pendingAction, note:document.getElementById('moConfirmNote').value})
+        });
+        const d = await r.json();
+        if(d.success){showToast(d.message,'success');closeConfirmModal();selectUser(currentUserId);}
+        else{showToast(d.message||'เกิดข้อผิดพลาด','error');}
+    }catch(e){showToast('เกิดข้อผิดพลาด','error');}
+    btn.disabled=false;btn.innerHTML='<i class="fas fa-check me-1"></i>ยืนยัน';
+}
+
+async function revokePickup(uid, month, title){
+    if(!confirm(`ยืนยันยกเลิกรายการรับน้ำมัน\n${window._userName}\nเดือน: ${title}`)) return;
+    try{
+        const r = await fetch('{{ url_for("admin.admin_manual_revoke_pickup") }}',{
+            method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':CSRF},
+            body:JSON.stringify({user_id:uid,period_month:month})
+        });
+        const d = await r.json();
+        if(d.success){showToast(d.message,'success');selectUser(uid);}
+        else{showToast(d.message||'เกิดข้อผิดพลาด','error');}
+    }catch(e){showToast('เกิดข้อผิดพลาด','error');}
+}
+
+function showToast(msg, type){
+    const t = document.getElementById('moToast');
+    t.textContent = msg;
+    t.className = 'mo-toast ' + type;
+    setTimeout(()=>t.classList.add('show'),10);
+    setTimeout(()=>t.classList.remove('show'),3500);
+}
+</script>
+{% endblock %}

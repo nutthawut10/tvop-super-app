@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% import 'skill/_forms.html' as f with context %}
+{% block title %}{{ view_employee.live_name }} — Skill Matrix{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set idp_status_opts = [('Open', 'เปิดอยู่'), ('In Progress', 'กำลังดำเนินการ'), ('Closed', 'ปิดแล้ว')] %}
+{% set method_opts = ['On-the-job', 'Coaching', 'Classroom', 'E-learning', 'Project', 'Job Rotation', 'Self-study'] %}
+<div class="sk-app sk-assess">
+    {% set e = dash.employee %}
+    {% set s = dash.summary %}
+    <section class="sk-hero">
+        <div>
+            <p>Individual Dashboard</p>
+            <h1>{{ e.live_name }}</h1>
+            <div class="sk-hero-meta">
+                <span class="sk-chip">{{ e.employee_code }}</span>
+                <span class="sk-chip">{{ e.live_position or '—' }}</span>
+                <span class="sk-chip">{{ e.live_department or '—' }}</span>
+                <span class="sk-chip">{{ e.live_jl or '—' }} / {{ e.track or '—' }}</span>
+            </div>
+            {% include 'skill/_excel_diff.html' %}
+        </div>
+        <div class="sk-hero-actions">
+            {% if is_skill_admin %}<a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_person', emp_id=e.id, **qs) }}"><i class="fas fa-user-gear" aria-hidden="true"></i> หน้าผู้ดูแล</a>{% endif %}
+            <a class="sk-btn" href="{{ url_for('skill_bp.team', **qs) }}">กลับทีม</a>
+        </div>
+    </section>
+    <div class="sk-kpis" id="skKpis">
+        <button type="button" class="sk-kpi is-on" data-sk-filter="all"><b data-sk-sum="total">{{ s.total }}</b><span>สมรรถนะ</span></button>
+        <button type="button" class="sk-kpi pass" data-sk-filter="pass"><b data-sk-sum="pass">{{ s.pass }}</b><span>ผ่าน</span></button>
+        <button type="button" class="sk-kpi develop" data-sk-filter="gap"><b data-sk-sum="develop">{{ s.develop }}</b><span>Gap</span></button>
+        <button type="button" class="sk-kpi critical" data-sk-filter="critical"><b data-sk-sum="critical">{{ s.critical }}</b><span>Critical</span></button>
+        <div class="sk-kpi"><b data-sk-sum="achievement">{{ s.achievement }}%</b><span>Achievement</span></div>
+    </div>
+    <div class="sk-card sk-score-card" id="skScoreCard">
+        {% if can_edit_view %}
+        <p class="sk-sub" style="margin:0 0 10px">{% if is_skill_admin %}ผู้ดูแล Skill — เปลี่ยนคะแนน Actual และบันทึกแผน IDP ได้จากแถวนี้{% else %}ผลประเมินของพนักงานคนนี้ — ดูอย่างเดียว{% endif %}</p>
+        {% endif %}
+        <div class="sk-table-wrap">
+        <table class="sk-table sk-score">
+            <colgroup>
+                <col class="sk-col-comp">
+                <col class="sk-col-num">
+                <col class="sk-col-num">
+                <col class="sk-col-num">
+                <col class="sk-col-status">
+                <col class="sk-col-idp">
+                {% if can_edit_view %}<col class="sk-col-act">{% endif %}
+            </colgroup>
+            <thead><tr><th scope="col">สมรรถนะ</th><th scope="col" class="num">Req</th><th scope="col" class="num">Actual</th><th scope="col" class="num">Gap</th><th scope="col">สถานะ</th><th scope="col">แผน IDP</th>{% if can_edit_view %}<th class="sk-col-act" scope="col">จัดการ</th>{% endif %}</tr></thead>
+            <tbody>
+            {% for i in dash.rows %}
+            <tr data-tone="{{ i.tone }}">
+                <td>
+                    <div class="sk-comp-name">{{ i.name }}</div>
+                    {% if i.category %}<div class="sk-src">{{ i.category }}</div>{% endif %}
+                </td>
+                <td class="num"><span class="sk-lvl" data-sk-cell="required">{{ i.required if i.required is not none else '—' }}</span></td>
+                <td class="num">
+                    {% if can_edit_view %}
+                    <select class="sk-score-pick" data-sk-score="actual_level" data-url="{{ url_for('skill_bp.api_save_assessment', aid=i.id) }}" aria-label="คะแนน Actual ของ {{ i.name }}">
+                        <option value="" {{ 'selected' if i.actual is none else '' }}>—</option>
+                        {% for n in range(1, 6) %}<option value="{{ n }}" {{ 'selected' if i.actual == n else '' }}>{{ n }}</option>{% endfor %}
+                    </select>
+                    {% else %}{{ i.actual if i.actual is not none else '—' }}{% endif %}
+                </td>
+                <td class="num"><span class="sk-gap {{ i.tone }}" data-sk-cell="gap">{{ i.gap if i.gap is not none else '—' }}</span></td>
+                <td class="sk-col-status"><span class="sk-tone {{ i.tone }}" data-sk-cell="priority">{{ i.priority_th }}</span></td>
+                <td class="sk-col-idp">
+                    {% if i.action or i.idp_id %}
+                    <span class="sk-idp-chip {{ (i.idp_status or '')|replace(' ', '-') }}">{{ status_th.get(i.idp_status, i.idp_status) or 'มีแผน' }}</span>
+                    {% if i.action %}<div class="sk-comp-desc" title="{{ i.action }}">{{ i.action }}</div>{% endif %}
+                    {% else %}<span class="sk-src">—</span>{% endif %}
+                </td>
+                {% if can_edit_view %}
+                <td class="sk-col-act">
+                    <div class="sk-row-actions">
+                        <button type="button" class="sk-act-btn" title="หลักฐาน" aria-label="บันทึกหลักฐาน {{ i.name }}"
+                                data-sk-open="skAssessEdit" data-sk-title="{{ i.name }}" data-sk-sub="Required {{ i.required if i.required is not none else '—' }}"
+                                data-sk-action="{{ url_for('skill_bp.api_save_assessment', aid=i.id) }}"
+                                data-sk-fill='{{ {"actual_level": i.actual, "evidence_note": i.evidence}|skfill }}'>
+                            <i class="fas fa-clipboard-check" aria-hidden="true"></i></button>
+                        <button type="button" class="sk-act-btn" title="แผน IDP" aria-label="แผน IDP {{ i.name }}"
+                                data-sk-open="skIdpEdit" data-sk-title="แผน IDP — {{ i.name }}" data-sk-sub="{{ 'แก้แผนเดิม' if i.idp_id else 'สร้างแผนใหม่' }}"
+                                data-sk-action="{{ url_for('skill_bp.api_save_idp', iid=i.idp_id) if i.idp_id else url_for('skill_bp.api_create_idp') }}"
+                                data-sk-fill='{{ {"competency_id": i.competency_id, "action_text": i.action, "learning_method": i.method, "owner_name": i.idp_owner, "due_date": i.due.isoformat() if i.due else "", "status": i.idp_status or "Open", "follow_up": i.idp_follow_up}|skfill }}'>
+                            <i class="fas fa-list-check" aria-hidden="true"></i></button>
+                    </div>
+                </td>
+                {% endif %}
+            </tr>
+            {% else %}
+            <tr><td colspan="{{ 7 if can_edit_view else 6 }}"><p class="sk-sub" style="margin:0">ยังไม่มีผลประเมินในรอบนี้</p></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+
+{% if can_edit_view %}
+{% call f.modal('skAssessEdit', 'บันทึกผลประเมิน', '#', sub=' ') %}
+    {{ f.level('actual_level', 'ระดับที่ประเมินได้ (Actual)') }}
+    {{ f.textarea('evidence_note', 'หลักฐาน / เหตุผลการให้คะแนน', rows=4) }}
+{% endcall %}
+{% call f.modal('skIdpEdit', 'แผนพัฒนารายบุคคล', '#', sub=' ') %}
+    <input type="hidden" name="employee_id" value="{{ e.id }}">
+    <input type="hidden" name="competency_id">
+    {{ f.text('action_text', 'กิจกรรมพัฒนา', maxlength=300) }}
+    {{ f.select('learning_method', 'วิธีเรียนรู้', method_opts, blank='— ไม่ระบุ —') }}
+    {{ f.text('owner_name', 'ผู้รับผิดชอบ', maxlength=120) }}
+    {{ f.text('due_date', 'กำหนดเสร็จ', type='date') }}
+    {{ f.select('status', 'สถานะ', idp_status_opts, 'Open', blank=none) }}
+    {{ f.textarea('follow_up', 'ผลการติดตาม', rows=3) }}
+{% endcall %}
+{% endif %}
+{% endblock %}

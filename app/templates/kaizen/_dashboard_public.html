@@ -1,0 +1,165 @@
+{# Compact community dashboard for Kaizen home — user-friendly, distinct from admin #}
+<section class="kz-pdash" id="kzAnalytics" aria-label="สถิติชุมชน Kaizen">
+    <header class="kz-pdash-head">
+        <div class="kz-pdash-head-copy">
+            <h2 class="kz-pdash-title"><i class="fas fa-users"></i> สถิติชุมชน</h2>
+            <p class="kz-pdash-sub">ดูภาพรวมจากทุกแผนก · คลิกกราฟเพื่อกรอง · เลือกเดือนได้</p>
+        </div>
+        <label class="kz-pdash-month">
+            <span class="visually-hidden">เลือกเดือน</span>
+            <select id="kzAnalyticsMonth" class="form-select form-select-sm" aria-label="เลือกเดือน">
+                <option value="">ทุกเดือน</option>
+            </select>
+        </label>
+    </header>
+
+    <div class="kz-analytics-slicers kz-pdash-slicers" id="kzAnalyticsSlicers" hidden>
+        <span class="kz-analytics-slicers-label"><i class="fas fa-filter"></i> กำลังกรอง</span>
+        <div class="kz-analytics-slicer-chips" id="kzAnalyticsSlicerChips"></div>
+        <button type="button" class="kz-analytics-clear" id="kzAnalyticsClearFilters">
+            <i class="fas fa-times"></i> ล้าง
+        </button>
+    </div>
+
+    <div class="kz-pdash-metrics" aria-label="ตัวเลขสำคัญ">
+        <div class="kz-pdash-metric">
+            <strong id="execIdeas">0</strong>
+            <span>ไอเดีย</span>
+        </div>
+        <div class="kz-pdash-metric accent-violet">
+            <strong id="statPoints">0</strong>
+            <span>คะแนนรวม</span>
+        </div>
+        <div class="kz-pdash-metric accent-indigo">
+            <strong id="execParticipation">0%</strong>
+            <span>ร่วมส่ง</span>
+        </div>
+        <div class="kz-pdash-metric accent-emerald">
+            <strong id="statImplemented">0</strong>
+            <span>ใช้แล้ว</span>
+        </div>
+        <span class="visually-hidden" id="statPending">0</span>
+        <span class="visually-hidden" id="statApproved">0</span>
+        <span class="visually-hidden" id="execEmployees">0</span>
+        <span class="visually-hidden" id="execQuickWins">0</span>
+        <span class="visually-hidden" id="chipPendingAdmin">0</span>
+        <span class="visually-hidden" id="chipPendingSupervisor">0</span>
+        <span class="visually-hidden" id="chipPendingReturn">0</span>
+    </div>
+
+    <div class="kz-pdash-chips" aria-label="กรองตามสถานะ">
+        <button type="button" class="kz-pdash-chip kz-analytics-chip" data-slice="status" data-value="__pending__">
+            รอ <strong id="chipPendingTotal">0</strong>
+        </button>
+        <button type="button" class="kz-pdash-chip kz-analytics-chip tone-approved" data-slice="status" data-value="approved">
+            อนุมัติ <strong id="chipApproved">0</strong>
+        </button>
+        <button type="button" class="kz-pdash-chip kz-analytics-chip tone-rejected" data-slice="status" data-value="rejected">
+            ปฏิเสธ <strong id="chipRejected">0</strong>
+        </button>
+        <button type="button" class="kz-pdash-chip kz-analytics-chip tone-done" data-slice="status" data-value="implemented">
+            ใช้แล้ว <strong id="chipImplemented">0</strong>
+        </button>
+    </div>
+
+    <div class="kz-pdash-views">
+        <div class="kz-pdash-view-tabs" role="tablist" aria-label="หมวดกราฟ">
+            <button type="button" class="kz-pdash-view-tab active" data-chart-tab="trend" role="tab" aria-selected="true">
+                <i class="fas fa-chart-line"></i> แนวโน้ม
+            </button>
+            <button type="button" class="kz-pdash-view-tab" data-chart-tab="breakdown" role="tab" aria-selected="false">
+                <i class="fas fa-chart-pie"></i> สถานะ/แผนก
+            </button>
+            <button type="button" class="kz-pdash-view-tab" data-chart-tab="people" role="tab" aria-selected="false">
+                <i class="fas fa-user-friends"></i> รายคน
+            </button>
+            <button type="button" class="kz-pdash-view-tab" data-chart-tab="category" role="tab" aria-selected="false">
+                <i class="fas fa-tags"></i> หมวด Kaizen
+            </button>
+        </div>
+
+        <div class="kz-pdash-view active" data-chart-panel="trend" role="tabpanel">
+            <article class="kz-pdash-panel kz-pdash-panel--solo">
+                <header class="kz-pdash-panel-head">
+                    <h3 id="monthChartTitle">แนวโน้มรายเดือน</h3>
+                    <span class="kz-pdash-badge" id="monthChartTotal">—</span>
+                </header>
+                <div class="kz-trend-spans" role="tablist" aria-label="ช่วงเวลาแนวโน้ม">
+                    <button type="button" class="kz-trend-span" data-trend="7d" role="tab">7 วัน</button>
+                    <button type="button" class="kz-trend-span" data-trend="30d" role="tab">30 วัน</button>
+                    <button type="button" class="kz-trend-span active" data-trend="week" role="tab" aria-selected="true">สัปดาห์</button>
+                    <button type="button" class="kz-trend-span" data-trend="month" role="tab">เดือน</button>
+                    <button type="button" class="kz-trend-span" data-trend="quarter" role="tab">ไตรมาส</button>
+                    <button type="button" class="kz-trend-span" data-trend="year" role="tab">ปี</button>
+                </div>
+                <p class="kz-pdash-panel-hint" id="monthChartHint">คลิกแท่งเพื่อเลือกเดือน</p>
+                <div class="kz-pdash-chart kz-pdash-chart--trend"><canvas id="monthChart"></canvas></div>
+            </article>
+        </div>
+
+        <div class="kz-pdash-view" data-chart-panel="breakdown" role="tabpanel" hidden>
+            <div class="kz-pdash-view-grid kz-pdash-view-grid--2">
+                <article class="kz-pdash-panel">
+                    <header class="kz-pdash-panel-head"><h3>สถานะงาน</h3></header>
+                    <p class="kz-pdash-panel-hint">คลิกส่วนเพื่อกรอง</p>
+                    <div class="kz-pdash-chart kz-pdash-chart--donut"><canvas id="statusChart"></canvas></div>
+                </article>
+                <article class="kz-pdash-panel">
+                    <header class="kz-pdash-panel-head"><h3>แผนก</h3></header>
+                    <p class="kz-pdash-panel-hint">คลิกส่วนเพื่อกรอง</p>
+                    <div class="kz-pdash-chart kz-pdash-chart--donut"><canvas id="deptChart"></canvas></div>
+                </article>
+            </div>
+        </div>
+
+        <div class="kz-pdash-view" data-chart-panel="people" role="tabpanel" hidden>
+            <div class="kz-pdash-view-grid kz-pdash-view-grid--2">
+                <article class="kz-pdash-panel">
+                    <header class="kz-pdash-panel-head"><h3>Personal Class</h3></header>
+                    <p class="kz-pdash-panel-hint">Job Level · คลิกแท่งเพื่อกรอง</p>
+                    <div class="kz-pdash-chart kz-pdash-chart--bar"><canvas id="jobLevelChart"></canvas></div>
+                </article>
+                <article class="kz-pdash-panel">
+                    <header class="kz-pdash-panel-head">
+                        <h3>Top ผู้ส่ง</h3>
+                        <a href="{{ url_for('kaizen_bp.kaizen_leaderboard') }}" class="kz-pdash-link">อันดับ</a>
+                    </header>
+                    <p class="kz-pdash-panel-hint">คลิกชื่อเพื่อกรองรายคน</p>
+                    <ol class="kz-pdash-leaders kz-pdash-leaders--tall" id="kzDashTopSubmitters">
+                        <li class="kz-pdash-empty">กำลังโหลด...</li>
+                    </ol>
+                </article>
+            </div>
+        </div>
+
+        <div class="kz-pdash-view" data-chart-panel="category" role="tabpanel" hidden>
+            <article class="kz-pdash-panel kz-pdash-panel--solo">
+                <header class="kz-pdash-panel-head"><h3>หมวด Kaizen</h3></header>
+                <p class="kz-pdash-panel-hint">คลิกแท่งเพื่อกรองตามหมวด</p>
+                <div class="kz-pdash-chart kz-pdash-chart--bar-wide"><canvas id="categoryChart"></canvas></div>
+            </article>
+        </div>
+    </div>
+
+    <details class="kz-pdash-details">
+        <summary class="kz-pdash-details-toggle">
+            <span><i class="fas fa-table"></i> ดูตารางรายละเอียด</span>
+            <em id="kzAnalyticsReportMeta">—</em>
+        </summary>
+        <div class="kz-pdash-details-body">
+            <div class="kz-pdash-report-tabs" role="tablist" aria-label="มุมมองรายงาน">
+                <button type="button" class="kz-pdash-tab kz-analytics-dim-btn active" data-dim="overview" role="tab" aria-selected="true">ภาพรวม</button>
+                <button type="button" class="kz-pdash-tab kz-analytics-dim-btn" data-dim="person" role="tab" aria-selected="false">รายคน</button>
+                <button type="button" class="kz-pdash-tab kz-analytics-dim-btn" data-dim="job_level" role="tab" aria-selected="false">Personal Class</button>
+                <button type="button" class="kz-pdash-tab kz-analytics-dim-btn" data-dim="department" role="tab" aria-selected="false">แผนก</button>
+            </div>
+            <h3 class="visually-hidden" id="kzAnalyticsReportTitle">รายงาน</h3>
+            <div class="kz-pdash-table-wrap">
+                <table class="kz-pdash-table" id="kzAnalyticsReportTable">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </details>
+</section>

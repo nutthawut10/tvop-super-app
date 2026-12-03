@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ _('ai.title') }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_chat.css') }}?v=agent10">
+{% endblock %}
+{% block content %}
+<div class="ai-page">
+    <div class="ai-shell" data-ai-root
+         data-user-id="{{ current_user.id }}"
+         data-send-url="{{ url_for('ai_bp.api_chat') }}"
+         data-conv-url="{{ url_for('ai_bp.api_conversation_detail', conv_id=0) }}"
+         data-list-url="{{ url_for('ai_bp.api_conversations') }}"
+         data-feedback-url="{{ url_for('ai_bp.api_feedback') }}">
+        <aside class="ai-side">
+            <div class="ai-side-head">
+                <div class="ai-brand">
+                    <span class="ai-logo ai-logo--head" aria-hidden="true">{% include 'ai/_logo.svg.html' %}</span>
+                    {{ _('ai.conversations') }}
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="ai-new-btn" data-ai-new title="{{ _('ai.new_chat') }}"><i class="fas fa-plus"></i></button>
+                    <button type="button" class="ai-new-btn ai-side-close" data-ai-side-toggle title="{{ _('nav.close') }}" aria-label="{{ _('ai.close_list') }}"><i class="fas fa-xmark"></i></button>
+                </div>
+            </div>
+            <div class="ai-conv-list">
+                {% for c in conversations %}
+                <div class="ai-conv-item" data-ai-conv="{{ c.id }}" role="button" tabindex="0">
+                    <span>{{ c.title or _('ai.new_title') }}</span>
+                    <button type="button" class="ai-conv-del" data-ai-del="{{ c.id }}" title="{{ _('ai.delete') }}" aria-label="{{ _('ai.delete_chat') }}"><i class="fas fa-trash"></i></button>
+                </div>
+                {% else %}
+                <div class="ai-conv-empty" data-ai-conv-empty>{{ _('ai.empty_list') }}</div>
+                {% endfor %}
+            </div>
+            <div class="ai-side-foot">
+                <div class="ai-side-foot-label"><i class="fas fa-shield-halved"></i> {{ _('ai.pdpa') }}</div>
+                <div class="ai-side-foot-actions">
+                    <a class="ai-side-foot-btn" href="{{ url_for('ai_bp.api_export_my_data') }}" download title="{{ _('ai.export_title') }}"><i class="fas fa-download"></i> {{ _('ai.export') }}</a>
+                    <button type="button" class="ai-side-foot-btn ai-side-foot-btn--danger" data-ai-purge data-url="{{ url_for('ai_bp.api_delete_my_data') }}" title="{{ _('ai.purge_title') }}"><i class="fas fa-trash-can"></i> {{ _('ai.purge') }}</button>
+                </div>
+            </div>
+        </aside>
+        <section class="ai-main">
+            <div class="ai-main-head">
+                <button type="button" class="ai-side-toggle" data-ai-side-toggle title="{{ _('ai.history') }}" aria-label="{{ _('ai.history') }}"><i class="fas fa-bars"></i></button>
+                <div>
+                    <h1 data-ai-title>{{ _('ai.org_title') }}</h1>
+                    <p>{{ _('ai.org_lead') }}</p>
+                </div>
+                {% if current_user.has_ai_access %}
+                <span class="ai-pill {{ 'warn' if not (provider_status.groq_ready or provider_status.gemini_ready) else '' }}">
+                    {% if provider_status.groq_ready or provider_status.gemini_ready %}{{ _('ai.llm_ready') }}{% else %}{{ _('ai.doc_mode') }}{% endif %}
+                </span>
+                <a href="{{ url_for('ai_bp.admin_dashboard') }}" class="ai-chip" style="text-decoration:none">Admin</a>
+                {% elif provider_status.groq_ready or provider_status.gemini_ready %}
+                <span class="ai-pill"><i class="fas fa-circle" style="font-size:.45rem"></i> {{ _('ai.llm_ready') }}</span>
+                {% else %}
+                <span class="ai-pill warn">{{ _('ai.doc_mode') }}</span>
+                {% endif %}
+            </div>
+            <div class="ai-stream" data-ai-stream role="log" aria-live="polite" aria-relevant="additions">
+                <div class="ai-empty" data-ai-empty>
+                    <div class="ai-logo ai-logo--hero" aria-hidden="true">{% include 'ai/_logo.svg.html' %}</div>
+                    {% set ai_name_parts = (current_user.name or '').split() %}
+                    <h2>{{ _('ai.hello', name=ai_name_parts[0] if ai_name_parts else _('ai.hello_you')) }}</h2>
+                    <p>{{ _('ai.empty_lead') }}</p>
+                    <div class="ai-suggest">
+                        <p class="ai-suggest-kicker">{{ _('ai.suggest_kicker', 'ลองถาม') }}</p>
+                        <div class="ai-suggest-grid">
+                            <button type="button" class="ai-suggest-card is-feature" data-ai-chip="{{ _('ai.chip.status_q') }}">
+                                <span class="ai-suggest-ico" aria-hidden="true"><i class="fas fa-chart-pie"></i></span>
+                                <span class="ai-suggest-copy"><b>{{ _('ai.chip.status') }}</b><small>{{ _('ai.chip.status_q') }}</small></span>
+                                <span class="ai-suggest-go" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                            </button>
+                            <button type="button" class="ai-suggest-card is-feature" data-ai-chip="{{ _('ai.chip.skill_q') }}">
+                                <span class="ai-suggest-ico" aria-hidden="true"><i class="fas fa-chart-column"></i></span>
+                                <span class="ai-suggest-copy"><b>{{ _('ai.chip.skill') }}</b><small>{{ _('ai.chip.skill_q') }}</small></span>
+                                <span class="ai-suggest-go" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                            </button>
+                            {% for p in suggested_prompts %}
+                            <button type="button" class="ai-suggest-card" data-ai-chip="{{ p.text }}">
+                                <span class="ai-suggest-ico" aria-hidden="true"><i class="fas {{ p.icon }}"></i></span>
+                                <span class="ai-suggest-copy"><b>{{ p.text }}</b></span>
+                                <span class="ai-suggest-go" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                            </button>
+                            {% else %}
+                            <button type="button" class="ai-suggest-card" data-ai-chip="{{ _('ai.chip.oil_q') }}">
+                                <span class="ai-suggest-ico" aria-hidden="true"><i class="fas fa-wine-bottle"></i></span>
+                                <span class="ai-suggest-copy"><b>{{ _('ai.chip.oil') }}</b><small>{{ _('ai.chip.oil_q') }}</small></span>
+                                <span class="ai-suggest-go" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                            </button>
+                            <button type="button" class="ai-suggest-card" data-ai-chip="{{ _('ai.chip.book_q') }}">
+                                <span class="ai-suggest-ico" aria-hidden="true"><i class="fas fa-calendar-check"></i></span>
+                                <span class="ai-suggest-copy"><b>{{ _('ai.chip.book') }}</b><small>{{ _('ai.chip.book_q') }}</small></span>
+                                <span class="ai-suggest-go" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                            </button>
+                            <button type="button" class="ai-suggest-card" data-ai-chip="{{ _('ai.chip.car_q') }}">
+                                <span class="ai-suggest-ico" aria-hidden="true"><i class="fas fa-car"></i></span>
+                                <span class="ai-suggest-copy"><b>{{ _('ai.chip.car') }}</b><small>{{ _('ai.chip.car_q') }}</small></span>
+                                <span class="ai-suggest-go" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                            </button>
+                            <button type="button" class="ai-suggest-card" data-ai-chip="{{ _('ai.chip.lms_q') }}">
+                                <span class="ai-suggest-ico" aria-hidden="true"><i class="fas fa-graduation-cap"></i></span>
+                                <span class="ai-suggest-copy"><b>{{ _('ai.chip.lms') }}</b><small>{{ _('ai.chip.lms_q') }}</small></span>
+                                <span class="ai-suggest-go" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <form class="ai-composer" data-ai-form>
+                <input type="hidden" data-ai-convid value="">
+                <div class="ai-composer-box">
+                    <label for="aiChatInput" class="visually-hidden">{{ _('ai.ask_label') }}</label>
+                    <textarea id="aiChatInput" data-ai-input rows="1" placeholder="{{ _('ai.placeholder') }}" required></textarea>
+                    <button class="ai-send" type="submit" aria-label="{{ _('ai.send') }}"><i class="fas fa-paper-plane"></i></button>
+                </div>
+                <div class="ai-hint">{{ _('ai.hint') }}</div>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ai_chat.js') }}?v=agent8"></script>
+{% endblock %}

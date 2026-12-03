@@ -1,0 +1,213 @@
+{# Admin approvals — card list (matches my_bookings UX) #}
+
+{% macro admin_booking_search_data(b) %}{{ b.booking_id or '' }} {{ b.title }} {{ b.purpose }} {{ b.car.registration if b.car else '' }} {{ b.custom_car_detail or '' }} {{ b.user.name if b.user else '' }} {{ b.user.department if b.user and b.user.department else '' }}{% endmacro %}
+
+{% macro admin_status_badge(b) %}
+{% if b.status == 'approved' %}
+<span class="mb-badge mb-badge-approved">อนุมัติแล้ว</span>
+{% elif b.status == 'rejected' %}
+<span class="mb-badge mb-badge-rejected">ปฏิเสธ</span>
+{% elif b.status == 'cancelled' %}
+<span class="mb-badge mb-badge-cancelled">ยกเลิก</span>
+{% elif b.status == 'maintenance' %}
+<span class="mb-badge mb-badge-maintenance">ซ่อมบำรุง</span>
+{% else %}
+<span class="mb-badge mb-badge-pending">รอตรวจสอบ</span>
+{% endif %}
+{% endmacro %}
+
+{% macro admin_car_line(b) %}
+{% if b.car %}
+{{ b.car.registration }}{% if b.car.brand %} · {{ b.car.brand }}{% endif %}
+{% elif b.custom_car_detail %}
+{{ b.custom_car_detail }}
+{% else %}
+<span class="mb-muted">ยังไม่จัดรถ</span>
+{% endif %}
+{% endmacro %}
+
+{% macro admin_driver_line(b) %}
+{% if b.need_driver %}
+{% if b.driver_name %}
+คนขับ {{ b.driver_name }}{% if b.driver_phone %} · {{ b.driver_phone }}{% endif %}
+{% else %}
+<span class="ap-warn">รอมอบหมายคนขับ</span>
+{% endif %}
+{% else %}
+ขับเอง · {{ b.driver_name or '-' }}
+{% endif %}
+{% endmacro %}
+
+{% macro admin_tvop_badges(b) %}
+{% if b.need_driver %}
+{% if b.cancel_if_no_tvop_driver %}
+<span class="ap-tag ap-tag-danger">ยกเลิกได้ถ้าไม่มี TVOP</span>
+{% elif b.tvop_driver_choice == 'hire_with_driver' %}
+<span class="ap-tag ap-tag-info">จ้างรถพร้อมคนขับ</span>
+{% elif b.external_hire_requested %}
+<span class="ap-tag ap-tag-warn">จ้างรถถ้าไม่มี TVOP</span>
+{% endif %}
+{% endif %}
+{% endmacro %}
+
+{% macro admin_booking_list(bookings, now, mode='pending') %}
+{% set th_months = ['','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'] %}
+{% set th_weekdays = ['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์','อาทิตย์'] %}
+{% set ns = namespace(prev_date='') %}
+<div class="mb-list ap-list">
+{% for b in bookings %}
+{% set date_key = b.start_time.strftime('%Y-%m-%d') %}
+{% if date_key != ns.prev_date %}
+{% if not loop.first %}</div></div>{% endif %}
+<div class="mb-date-group{% if b.start_time.date() == now.date() %} is-today{% endif %}" data-date="{{ date_key }}">
+    <div class="mb-date-head">
+        <div class="mb-date-badge">
+            <span class="mb-date-badge-day">{{ b.start_time.strftime('%d') }}</span>
+            <div class="mb-date-badge-meta">
+                <span class="mb-date-badge-mon">{{ th_months[b.start_time.month] }}</span>
+                <span class="mb-date-badge-yr">{{ b.start_time.year + 543 }}</span>
+            </div>
+        </div>
+        <div class="mb-date-label">
+            <span class="mb-date-weekday">{{ th_weekdays[b.start_time.weekday()] }}</span>
+            {% if b.start_time.date() == now.date() %}
+            <span class="mb-date-today-tag">วันนี้</span>
+            {% endif %}
+        </div>
+        <span class="mb-date-rule" aria-hidden="true"></span>
+    </div>
+    <div class="mb-date-items">
+{% set ns.prev_date = date_key %}
+{% endif %}
+{{ admin_booking_card(b, now, mode) }}
+{% endfor %}
+{% if bookings %}</div></div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro admin_booking_card(b, now, mode='pending') %}
+<article class="mb-card ap-card mb-booking-row status-{{ b.status }} ap-mode-{{ mode }}"
+    data-search="{{ admin_booking_search_data(b) }}"
+    data-date="{{ b.start_time.strftime('%Y-%m-%d %H:%M') }}"
+    data-user="{{ b.user.name if b.user else '' }}"
+    data-car="{{ b.car.registration if b.car else (b.custom_car_detail or 'ยังไม่จัดรถ') }}"
+    data-status="{{ b.status }}">
+    <div class="mb-card-main">
+        <div class="mb-card-accent" aria-hidden="true"></div>
+        <div class="mb-card-body">
+            <div class="mb-row-head">
+                <div class="mb-row-title-wrap">
+                    <h3 class="mb-row-title">{{ b.title }}</h3>
+                    <span class="mb-row-id">{{ b.booking_id or ('CB-%06d'|format(b.id)) }}</span>
+                </div>
+                <div class="mb-row-status">
+                    {% if mode == 'pending' %}
+                    {% set days = (b.start_time.date() - now.date()).days %}
+                    {% if days == 0 %}<span class="mb-soon">วันนี้</span>
+                    {% elif days == 1 %}<span class="mb-soon">พรุ่งนี้</span>
+                    {% elif days > 1 and days < 7 %}<span class="mb-soon">อีก {{ days }} วัน</span>{% endif %}
+                    <span class="mb-badge mb-badge-pending">รอตรวจสอบ</span>
+                    {% else %}
+                    {{ admin_status_badge(b) }}
+                    {% endif %}
+                </div>
+            </div>
+
+            <p class="mb-row-meta">
+                <span class="mb-time-chip"><i class="far fa-clock"></i> {{ b.start_time.strftime('%d/%m/%Y %H:%M') }}–{{ b.end_time.strftime('%H:%M') }}</span>
+                <span class="mb-dot">·</span>
+                <span>{{ admin_car_line(b) }}</span>
+            </p>
+
+            <p class="ap-user-line">
+                <i class="fas fa-user" aria-hidden="true"></i>
+                <strong>{{ b.user.name if b.user else '-' }}</strong>
+                {% if b.user and b.user.department %}<span class="mb-dot">·</span><span>{{ b.user.department }}</span>{% endif %}
+                {% if b.booker_phone %}<span class="mb-dot">·</span><span>{{ b.booker_phone }}</span>{% endif %}
+            </p>
+
+            <p class="mb-row-meta ap-driver-line">
+                <i class="fas fa-id-card" aria-hidden="true"></i> {{ admin_driver_line(b) }}
+            </p>
+
+            <div class="ap-tag-row">{{ admin_tvop_badges(b) }}</div>
+
+            <p class="mb-row-dest">{{ b.purpose }}</p>
+
+            {% if b.google_maps_link %}
+            <a href="{{ b.google_maps_link }}" target="_blank" rel="noopener noreferrer" class="mb-row-map">
+                แผนที่ปลายทาง <i class="fas fa-arrow-up-right-from-square"></i>
+            </a>
+            {% endif %}
+
+            {% if mode == 'history' and b.reason %}
+            <p class="mb-note">{{ b.reason }}</p>
+            {% endif %}
+
+            {% if mode == 'history' and b.approver %}
+            <p class="ap-approver-line"><i class="fas fa-user-shield"></i> โดย {{ b.approver.name }}</p>
+            {% endif %}
+
+            {% if mode == 'pending' %}
+            <div class="ap-quick-actions">
+                {% if not b.car_id and not b.custom_car_detail %}
+                <button type="button" class="ap-quick-btn ap-quick-btn-warn" data-bs-toggle="modal" data-bs-target="#assignCarModal{{ b.id }}">
+                    <i class="fas fa-car"></i> จัดรถ
+                </button>
+                {% else %}
+                <button type="button" class="ap-quick-btn" data-bs-toggle="modal" data-bs-target="#assignCarModal{{ b.id }}">
+                    <i class="fas fa-pen"></i> แก้ไขรถ
+                </button>
+                {% endif %}
+                {% if b.need_driver and not b.driver_name %}
+                <button type="button" class="ap-quick-btn ap-quick-btn-warn" data-bs-toggle="modal" data-bs-target="#assignDriverModal{{ b.id }}">
+                    <i class="fas fa-user-plus"></i> มอบหมายคนขับ
+                </button>
+                {% elif b.need_driver and b.driver_name %}
+                <button type="button" class="ap-quick-btn" data-bs-toggle="modal" data-bs-target="#assignDriverModal{{ b.id }}">
+                    <i class="fas fa-user-pen"></i> แก้ไขคนขับ
+                </button>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="mb-card-foot">
+        {% if mode == 'pending' %}
+        <form method="POST" action="{{ url_for('car_bp.manage_approvals') }}" class="ap-approve-form"
+            data-need-driver="{{ 'true' if b.need_driver else 'false' }}"
+            data-has-driver="{{ 'true' if b.driver_name else 'false' }}"
+            data-has-car="{{ 'true' if b.car_id or b.custom_car_detail else 'false' }}"
+            data-booking-id="{{ b.id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="approve">
+            <input type="hidden" name="booking_id" value="{{ b.id }}">
+            <button type="submit" class="mb-btn-action mb-btn-action--primary">
+                <i class="fas fa-check"></i><span>อนุมัติ</span>
+            </button>
+        </form>
+        <button type="button" class="mb-btn-action mb-btn-action--receipt" data-bs-toggle="modal" data-bs-target="#editPendingModal{{ b.id }}">
+            <i class="fas fa-pen"></i><span>แก้ไข</span>
+        </button>
+        <button type="button" class="mb-btn-action mb-btn-action--danger" data-bs-toggle="modal" data-bs-target="#rejectModal{{ b.id }}">
+            <i class="fas fa-ban"></i><span>ปฏิเสธ</span>
+        </button>
+        {% else %}
+        {% if b.status == 'approved' %}
+        <a href="{{ url_for('car_bp.booking_receipt', booking_id=b.id) }}" class="mb-btn-action mb-btn-action--receipt" target="_blank" rel="noopener">
+            <i class="fas fa-file-invoice"></i><span>ใบยืนยัน</span>
+        </a>
+        {% endif %}
+        {% if b.status != 'cancelled' %}
+        <button type="button" class="mb-btn-action mb-btn-action--primary" data-bs-toggle="modal" data-bs-target="#editBookingModal{{ b.id }}">
+            <i class="fas fa-pen"></i><span>แก้ไข</span>
+        </button>
+        <button type="button" class="mb-btn-action mb-btn-action--danger" data-bs-toggle="modal" data-bs-target="#cancelBookingModal{{ b.id }}">
+            <i class="fas fa-ban"></i><span>ยกเลิก</span>
+        </button>
+        {% endif %}
+        {% endif %}
+    </div>
+</article>
+{% endmacro %}

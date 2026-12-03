@@ -1,0 +1,578 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการ Learning Paths - LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-route"></i>Learning Paths</h1>
+                <p class="lms-page-subtitle">สร้างชุดหลักสูตรแนะนำสำหรับผู้เรียน</p>
+            </div>
+            <div class="lms-page-actions">
+                <button class="lms-btn-primary" data-bs-toggle="modal" data-bs-target="#pathModal"
+                    onclick="resetPathForm()">
+                    <i class="fas fa-plus"></i>สร้าง Learning Path
+                </button>
+            </div>
+        </div>
+
+
+        <!-- Learning Path List -->
+        {% if paths %}
+        <div class="lp-list">
+            {% for path in paths %}
+            <div class="lp-card lms-animate-in">
+                <div class="lp-header">
+                    <div class="lp-icon-wrap">
+                        <i class="fas fa-route"></i>
+                    </div>
+                    <div class="lp-info">
+                        <div class="lp-title-row">
+                            <h3 class="lp-title">{{ path.title }}</h3>
+                            {% if path.is_published %}
+                            <span class="lp-status lp-published"><i class="fas fa-check-circle"></i> เผยแพร่</span>
+                            {% else %}
+                            <span class="lp-status lp-draft"><i class="fas fa-pencil-alt"></i> ร่าง</span>
+                            {% endif %}
+                        </div>
+                        {% if path.description %}
+                        <p class="lp-desc">{{ path.description }}</p>
+                        {% endif %}
+                        <!-- Personal Class Tags -->
+                        {% if path.target_personal_classes %}
+                        <div class="lp-pc-tags">
+                            <i class="fas fa-users-cog" style="font-size:.6rem;color:#94a3b8;margin-right:2px;"></i>
+                            {% for pc in path.target_personal_classes.split(',') %}
+                            <span class="lp-pc-tag">{{ pc.strip() }}</span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="lp-actions">
+                        <button class="lp-btn lp-btn-edit" title="แก้ไข"
+                            data-id="{{ path.id }}"
+                            data-title="{{ path.title|e }}"
+                            data-desc="{{ (path.description or '')|e }}"
+                            data-pub="{{ 'true' if path.is_published else 'false' }}"
+                            data-courses="{{ path.path_courses|map(attribute='course_id')|list|tojson }}"
+                            data-pcs="{{ path.target_personal_classes or '' }}"
+                            onclick="editPathFromBtn(this)">
+                            <i class="fas fa-pen"></i>
+                        </button>
+                        <form method="POST" class="d-inline"
+                            data-lms-confirm="ต้องการลบ Learning Path นี้หรือไม่?"
+                            data-lms-confirm-title="ลบ Learning Path"
+                            data-lms-confirm-danger>
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="path_id" value="{{ path.id }}">
+                            <button class="lp-btn lp-btn-delete" title="ลบ"><i class="fas fa-trash-alt"></i></button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Course List -->
+                {% if path.path_courses %}
+                <div class="lp-courses">
+                    {% for pc in path.path_courses %}
+                    <div class="lp-course-item">
+                        <span class="lp-course-num">{{ loop.index }}</span>
+                        <span class="lp-course-name">{{ pc.course.title if pc.course else '?' }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="lp-courses-empty">
+                    <i class="fas fa-info-circle"></i> ยังไม่มีหลักสูตรในเส้นทางนี้
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="lms-card">
+            <div class="lms-empty-state">
+                <i class="fas fa-route d-block" style="font-size:2.5rem;opacity:.2;"></i>
+                <h5>ยังไม่มี Learning Path</h5>
+                <p class="text-muted">กดปุ่ม "สร้าง Learning Path" เพื่อเริ่มต้น</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Path Modal -->
+<div class="modal fade lms-modal lms-path-modal" id="pathModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title" id="pathModalTitle">สร้าง Learning Path</h5>
+                    <p class="lms-modal-subtitle" id="pathModalSubtitle">จัดชุดหลักสูตรแนะนำให้ผู้เรียน</p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="pathForm" method="POST" action="{{ url_for('lms_bp.admin_learning_paths') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" id="pathAction" value="add">
+                <input type="hidden" name="path_id" id="pathId">
+                <div class="modal-body">
+                    <div class="pm-section">
+                        <div class="pm-section-title"><i class="fas fa-info-circle"></i> ข้อมูลหลัก</div>
+                        <div class="mb-3">
+                            <label class="lms-form-label" for="pathTitle">ชื่อ Learning Path <span class="text-danger">*</span></label>
+                            <input type="text" name="title" id="pathTitle" class="form-control" required
+                                placeholder="เช่น เส้นทาง Data Professional">
+                        </div>
+                        <div class="mb-0">
+                            <label class="lms-form-label" for="pathDescription">คำอธิบาย</label>
+                            <textarea name="description" id="pathDescription" class="form-control" rows="2"
+                                placeholder="อธิบายเป้าหมายของเส้นทางนี้"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="pm-section">
+                        <div class="pm-section-title"><i class="fas fa-list-ol"></i> หลักสูตรในเส้นทาง</div>
+                        <p class="pm-field-hint mb-2">คลิกเพื่อเพิ่มหลักสูตร แล้วจัดลำดับด้วยปุ่มขึ้น/ลง</p>
+                        <div class="pm-selected-list" id="pathSelectedList">
+                            <div class="pm-selected-empty" id="pathSelectedEmpty">
+                                <i class="fas fa-graduation-cap"></i>
+                                <span>ยังไม่ได้เลือกหลักสูตร</span>
+                            </div>
+                        </div>
+                        <div class="pm-course-search-wrap">
+                            <i class="fas fa-search"></i>
+                            <input type="search" id="pathCourseSearch" class="form-control" placeholder="ค้นหาหลักสูตรเพื่อเพิ่ม...">
+                        </div>
+                        <div class="pm-available-list" id="pathAvailableList"></div>
+                        <div id="pathCourseInputs"></div>
+                    </div>
+
+                    <div class="pm-section">
+                        <div class="pm-section-title"><i class="fas fa-users-cog"></i> Personal Class</div>
+                        <p class="pm-field-hint mb-2">เลือกกลุ่มที่เส้นทางนี้เหมาะสม (ต้องเลือกอย่างน้อย 1 กลุ่มเมื่อเผยแพร่)</p>
+                        {% if personal_classes %}
+                        <div class="pm-course-search-wrap mb-2">
+                            <i class="fas fa-search"></i>
+                            <input type="search" id="pathPcSearch" class="form-control" placeholder="ค้นหากลุ่ม...">
+                        </div>
+                        <div class="pm-pc-chips" id="pathPcChips">
+                            {% for pc in personal_classes %}
+                            <label class="pm-pc-chip">
+                                <input type="checkbox" name="target_pcs" value="{{ pc }}" class="pm-pc-input">
+                                <span class="pm-pc-chip-label">{{ pc }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div class="pm-empty-note"><i class="fas fa-info-circle"></i> ไม่พบข้อมูล Personal Class</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="pm-section pm-preview-section">
+                        <div class="pm-section-title"><i class="fas fa-eye"></i> ตัวอย่างการแสดงผล</div>
+                        <div class="pm-preview-card">
+                            <div class="pm-preview-head">
+                                <div class="pm-preview-icon"><i class="fas fa-route"></i></div>
+                                <div>
+                                    <div class="pm-preview-title" id="pathPreviewTitle">ชื่อ Learning Path</div>
+                                    <div class="pm-preview-desc" id="pathPreviewDesc">คำอธิบายเส้นทาง</div>
+                                </div>
+                            </div>
+                            <div class="pm-preview-courses" id="pathPreviewCourses">
+                                <span class="pm-preview-empty">ยังไม่มีหลักสูตร</span>
+                            </div>
+                            <div class="pm-preview-pcs" id="pathPreviewPcs"></div>
+                        </div>
+                    </div>
+
+                    <div class="pm-section pm-section-last">
+                        <div class="pm-section-title"><i class="fas fa-sliders-h"></i> การตั้งค่า</div>
+                        <label class="pm-publish-toggle" for="pathPublished">
+                            <input type="checkbox" name="is_published" id="pathPublished" class="pm-publish-input">
+                            <span class="pm-publish-box">
+                                <span class="pm-publish-icon"><i class="fas fa-globe"></i></span>
+                                <span>
+                                    <strong>เผยแพร่ให้ผู้เรียน</strong>
+                                    <small>แสดงใน Learning Paths และมอบหมายให้กลุ่มที่เลือก</small>
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="lms-btn-outline" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="submit" class="lms-btn-primary"><i class="fas fa-save"></i> บันทึก Learning Path</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+/* ── Learning Path List ── */
+.lp-list { display: flex; flex-direction: column; gap: 12px; }
+
+.lp-card {
+    background: #fff; border-radius: 14px; border: 1px solid #e8ecf1;
+    box-shadow: 0 1px 4px rgba(0,0,0,.03); overflow: hidden;
+    transition: box-shadow .2s, transform .2s;
+}
+.lp-card:hover {
+    box-shadow: 0 4px 20px rgba(99,102,241,.08);
+    transform: translateY(-1px);
+}
+
+/* ── Header ── */
+.lp-header {
+    display: flex; align-items: flex-start; gap: 14px;
+    padding: 16px 20px; border-bottom: 1px solid #f1f5f9;
+}
+
+.lp-icon-wrap {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: .9rem; flex-shrink: 0;
+}
+
+.lp-info { flex: 1; min-width: 0; }
+
+.lp-title-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.lp-title {
+    font-size: .95rem; font-weight: 700; color: #1e293b; margin: 0;
+}
+.lp-desc {
+    font-size: .78rem; color: #94a3b8; margin: 4px 0 0; line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* Status badges */
+.lp-status {
+    font-size: .65rem; font-weight: 600; padding: 2px 10px;
+    border-radius: 8px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px;
+}
+.lp-published { color: #059669; background: rgba(5,150,105,.08); border: 1px solid rgba(5,150,105,.12); }
+.lp-draft { color: #94a3b8; background: #f8fafc; border: 1px solid #e8ecf1; }
+
+/* PC Tags */
+.lp-pc-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
+.lp-pc-tag {
+    font-size: .62rem; font-weight: 600; color: #6366f1;
+    background: rgba(99,102,241,.08); border: 1px solid rgba(99,102,241,.15);
+    padding: 1px 8px; border-radius: 5px; white-space: nowrap;
+}
+
+/* Action buttons */
+.lp-actions { display: flex; gap: 6px; flex-shrink: 0; padding-top: 2px; }
+.lp-btn {
+    width: 32px; height: 32px; border-radius: 8px; border: 1px solid;
+    display: flex; align-items: center; justify-content: center;
+    font-size: .7rem; cursor: pointer; background: #fff; transition: all .15s;
+}
+.lp-btn-edit { border-color: #c7d2fe; color: #6366f1; }
+.lp-btn-edit:hover { background: #6366f1; color: #fff; border-color: #6366f1; }
+.lp-btn-delete { border-color: #fecaca; color: #ef4444; }
+.lp-btn-delete:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
+
+/* ── Course List ── */
+.lp-courses {
+    display: flex; flex-wrap: wrap; gap: 0;
+    padding: 0; background: #fafbfd;
+}
+.lp-course-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 20px; font-size: .8rem; color: #475569;
+    border-right: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9;
+    flex: 1 1 auto; min-width: 200px;
+    transition: background .15s;
+}
+.lp-course-item:hover { background: rgba(99,102,241,.04); }
+
+.lp-course-num {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: linear-gradient(135deg, #6366f1, #818cf8);
+    color: #fff; font-size: .6rem; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+}
+.lp-course-name {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-weight: 500;
+}
+
+.lp-courses-empty {
+    padding: 10px 20px; font-size: .78rem; color: #94a3b8;
+    background: #fafbfd;
+}
+
+/* ── PC Select Box in Modal (legacy) ── */
+.pc-select-box {
+    max-height: 180px; overflow-y: auto; border: 1px solid #dee2e6;
+    border-radius: 8px; padding: 6px 8px; background: #fff;
+}
+.pc-check-item {
+    display: flex; align-items: center; gap: 6px; padding: 4px 6px;
+    border-radius: 6px; cursor: pointer; transition: background .15s;
+    font-size: .82rem;
+}
+.pc-check-item:hover { background: rgba(99,102,241,.06); }
+.pc-checkbox { width: 16px; height: 16px; accent-color: #6366f1; cursor: pointer; }
+.pc-check-label { color: #334155; font-weight: 500; cursor: pointer; }
+
+/* ── Dark Mode ── */
+body.dark-mode .lp-card { background: #1a1a35; border-color: #2d2d5a; }
+body.dark-mode .lp-header { border-color: #2d2d5a; }
+body.dark-mode .lp-title { color: #e0e0e0; }
+body.dark-mode .lp-desc { color: #8b8fa8; }
+body.dark-mode .lp-courses { background: #151530; }
+body.dark-mode .lp-course-item { color: #c8cad0; border-color: #2d2d5a; }
+body.dark-mode .lp-btn { background: #1a1a35; }
+body.dark-mode .lp-draft { background: #2a2a4a; border-color: #3a3a5a; color: #8b8fa8; }
+body.dark-mode .pc-select-box { background: #1a1a35; border-color: #2d2d5a; }
+body.dark-mode .pc-check-label { color: #c8cad0; }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+    .lp-header { flex-direction: column; gap: 10px; }
+    .lp-actions { align-self: flex-end; }
+    .lp-course-item { min-width: 150px; }
+}
+</style>
+
+<script>
+    const PATH_ALL_COURSES = [
+        {% for c in courses %}{ id: {{ c.id }}, title: {{ c.title|tojson }} }{% if not loop.last %},{% endif %}{% endfor %}
+    ];
+    let pathSelectedCourseIds = [];
+
+    function pathCourseById(id) {
+        return PATH_ALL_COURSES.find(function (c) { return c.id === id; });
+    }
+
+    function syncPathCourseInputs() {
+        const wrap = document.getElementById('pathCourseInputs');
+        wrap.innerHTML = '';
+        pathSelectedCourseIds.forEach(function (id) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'course_ids';
+            input.value = id;
+            wrap.appendChild(input);
+        });
+    }
+
+    function renderPathCourses() {
+        const selectedWrap = document.getElementById('pathSelectedList');
+        const emptyEl = document.getElementById('pathSelectedEmpty');
+        const search = (document.getElementById('pathCourseSearch').value || '').trim().toLowerCase();
+        const availableWrap = document.getElementById('pathAvailableList');
+
+        selectedWrap.querySelectorAll('.pm-selected-item').forEach(function (el) { el.remove(); });
+
+        if (pathSelectedCourseIds.length === 0) {
+            emptyEl.style.display = '';
+        } else {
+            emptyEl.style.display = 'none';
+            pathSelectedCourseIds.forEach(function (id, idx) {
+                const course = pathCourseById(id);
+                if (!course) return;
+                const item = document.createElement('div');
+                item.className = 'pm-selected-item';
+                item.innerHTML =
+                    '<span class="pm-selected-num">' + (idx + 1) + '</span>' +
+                    '<span class="pm-selected-name">' + escapeHtml(course.title) + '</span>' +
+                    '<span class="pm-selected-actions">' +
+                    '<button type="button" class="pm-icon-btn" title="เลื่อนขึ้น" data-move="up" data-id="' + id + '"' + (idx === 0 ? ' disabled' : '') + '><i class="fas fa-chevron-up"></i></button>' +
+                    '<button type="button" class="pm-icon-btn" title="เลื่อนลง" data-move="down" data-id="' + id + '"' + (idx === pathSelectedCourseIds.length - 1 ? ' disabled' : '') + '><i class="fas fa-chevron-down"></i></button>' +
+                    '<button type="button" class="pm-icon-btn pm-icon-btn-danger" title="ลบ" data-remove="' + id + '"><i class="fas fa-times"></i></button>' +
+                    '</span>';
+                selectedWrap.appendChild(item);
+            });
+        }
+
+        availableWrap.innerHTML = '';
+        const available = PATH_ALL_COURSES.filter(function (c) {
+            return pathSelectedCourseIds.indexOf(c.id) === -1 &&
+                (!search || c.title.toLowerCase().indexOf(search) !== -1);
+        });
+
+        if (available.length === 0) {
+            availableWrap.innerHTML = '<div class="pm-empty-note"><i class="fas fa-search"></i> ' +
+                (search ? 'ไม่พบหลักสูตรที่ค้นหา' : 'เลือกหลักสูตรครบแล้ว') + '</div>';
+        } else {
+            available.forEach(function (course) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'pm-available-item';
+                btn.dataset.id = course.id;
+                btn.innerHTML = '<i class="fas fa-plus"></i><span>' + escapeHtml(course.title) + '</span>';
+                availableWrap.appendChild(btn);
+            });
+        }
+
+        syncPathCourseInputs();
+        updatePathPreview();
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function addPathCourse(id) {
+        id = parseInt(id, 10);
+        if (pathSelectedCourseIds.indexOf(id) !== -1) return;
+        pathSelectedCourseIds.push(id);
+        renderPathCourses();
+    }
+
+    function removePathCourse(id) {
+        id = parseInt(id, 10);
+        pathSelectedCourseIds = pathSelectedCourseIds.filter(function (cid) { return cid !== id; });
+        renderPathCourses();
+    }
+
+    function movePathCourse(id, dir) {
+        id = parseInt(id, 10);
+        const idx = pathSelectedCourseIds.indexOf(id);
+        if (idx === -1) return;
+        const next = dir === 'up' ? idx - 1 : idx + 1;
+        if (next < 0 || next >= pathSelectedCourseIds.length) return;
+        const tmp = pathSelectedCourseIds[idx];
+        pathSelectedCourseIds[idx] = pathSelectedCourseIds[next];
+        pathSelectedCourseIds[next] = tmp;
+        renderPathCourses();
+    }
+
+    function updatePathPreview() {
+        const title = document.getElementById('pathTitle').value.trim() || 'ชื่อ Learning Path';
+        const desc = document.getElementById('pathDescription').value.trim() || 'คำอธิบายเส้นทาง';
+        document.getElementById('pathPreviewTitle').textContent = title;
+        document.getElementById('pathPreviewDesc').textContent = desc;
+
+        const coursesEl = document.getElementById('pathPreviewCourses');
+        if (pathSelectedCourseIds.length === 0) {
+            coursesEl.innerHTML = '<span class="pm-preview-empty">ยังไม่มีหลักสูตร</span>';
+        } else {
+            coursesEl.innerHTML = pathSelectedCourseIds.map(function (id, idx) {
+                const course = pathCourseById(id);
+                return '<span class="pm-preview-course"><span class="pm-preview-course-num">' + (idx + 1) + '</span>' +
+                    escapeHtml(course ? course.title : '?') + '</span>';
+            }).join('');
+        }
+
+        const pcsEl = document.getElementById('pathPreviewPcs');
+        const checked = document.querySelectorAll('.pm-pc-input:checked');
+        if (checked.length === 0) {
+            pcsEl.innerHTML = '';
+        } else {
+            pcsEl.innerHTML = Array.from(checked).map(function (cb) {
+                return '<span class="pm-preview-pc">' + escapeHtml(cb.value) + '</span>';
+            }).join('');
+        }
+    }
+
+    function filterPathPcChips() {
+        const q = (document.getElementById('pathPcSearch')?.value || '').trim().toLowerCase();
+        document.querySelectorAll('.pm-pc-chip').forEach(function (chip) {
+            const label = chip.querySelector('.pm-pc-chip-label').textContent.toLowerCase();
+            chip.style.display = !q || label.indexOf(q) !== -1 ? '' : 'none';
+        });
+    }
+
+    document.getElementById('pathSelectedList').addEventListener('click', function (e) {
+        const removeBtn = e.target.closest('[data-remove]');
+        if (removeBtn) { removePathCourse(removeBtn.dataset.remove); return; }
+        const moveBtn = e.target.closest('[data-move]');
+        if (moveBtn) { movePathCourse(moveBtn.dataset.id, moveBtn.dataset.move); }
+    });
+
+    document.getElementById('pathAvailableList').addEventListener('click', function (e) {
+        const btn = e.target.closest('.pm-available-item');
+        if (btn) addPathCourse(btn.dataset.id);
+    });
+
+    document.getElementById('pathCourseSearch').addEventListener('input', renderPathCourses);
+    document.getElementById('pathPcSearch')?.addEventListener('input', filterPathPcChips);
+    ['pathTitle', 'pathDescription'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', updatePathPreview);
+    });
+    document.querySelectorAll('.pm-pc-input').forEach(function (cb) {
+        cb.addEventListener('change', updatePathPreview);
+    });
+
+    function resetPathForm() {
+        document.getElementById('pathModalTitle').textContent = 'สร้าง Learning Path';
+        document.getElementById('pathModalSubtitle').textContent = 'จัดชุดหลักสูตรแนะนำให้ผู้เรียน';
+        document.getElementById('pathAction').value = 'add';
+        document.getElementById('pathId').value = '';
+        document.getElementById('pathTitle').value = '';
+        document.getElementById('pathDescription').value = '';
+        document.getElementById('pathPublished').checked = false;
+        document.getElementById('pathCourseSearch').value = '';
+        document.getElementById('pathPcSearch') && (document.getElementById('pathPcSearch').value = '');
+        pathSelectedCourseIds = [];
+        document.querySelectorAll('.pm-pc-input').forEach(function (cb) { cb.checked = false; });
+        filterPathPcChips();
+        renderPathCourses();
+    }
+
+    function editPathFromBtn(btn) {
+        const id = btn.dataset.id;
+        const title = btn.dataset.title;
+        const desc = btn.dataset.desc;
+        const pub = btn.dataset.pub === 'true';
+        const courseIds = JSON.parse(btn.dataset.courses || '[]').map(function (v) { return parseInt(v, 10); });
+        const pcStr = btn.dataset.pcs || '';
+
+        document.getElementById('pathModalTitle').textContent = 'แก้ไข Learning Path';
+        document.getElementById('pathModalSubtitle').textContent = title;
+        document.getElementById('pathAction').value = 'edit';
+        document.getElementById('pathId').value = id;
+        document.getElementById('pathTitle').value = title;
+        document.getElementById('pathDescription').value = desc;
+        document.getElementById('pathPublished').checked = pub;
+        document.getElementById('pathCourseSearch').value = '';
+        document.getElementById('pathPcSearch') && (document.getElementById('pathPcSearch').value = '');
+
+        pathSelectedCourseIds = courseIds.slice();
+        const pcList = pcStr ? pcStr.split(',').map(function (s) { return s.trim(); }) : [];
+        document.querySelectorAll('.pm-pc-input').forEach(function (cb) {
+            cb.checked = pcList.indexOf(cb.value) !== -1;
+        });
+        filterPathPcChips();
+        renderPathCourses();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('pathModal')).show();
+    }
+
+    document.getElementById('pathForm').addEventListener('submit', async function (e) {
+        syncPathCourseInputs();
+        const isPub = document.getElementById('pathPublished').checked;
+        const pcChecked = document.querySelectorAll('.pm-pc-input:checked').length;
+        if (isPub && pcChecked === 0) {
+            e.preventDefault();
+            await lmsAlert('กรุณาเลือก Personal Class อย่างน้อย 1 กลุ่ม เพื่อเผยแพร่', { type: 'warning', title: 'ข้อมูลไม่ครบ' });
+            return;
+        }
+        if (pathSelectedCourseIds.length === 0) {
+            e.preventDefault();
+            await lmsAlert('กรุณาเลือกหลักสูตรอย่างน้อย 1 รายการ', { type: 'warning', title: 'ข้อมูลไม่ครบ' });
+        }
+    });
+
+    renderPathCourses();
+</script>
+{% endblock %}

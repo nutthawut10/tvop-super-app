@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Skill Matrix องค์กร{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set s = heat.stats %}
+{% set has_filter = filter_unit or filter_dept or filter_jl or filter_track or q or cat %}
+<div class="sk-app sk-admin sk-matrix-page">
+    {% include 'skill/_admin_nav.html' %}
+    {% include 'skill/_cycle_bar.html' %}
+
+    <section class="sk-hero sk-hero-dash sk-mx-hero">
+        <div class="sk-hero-copy">
+            <p>Organization Heatmap</p>
+            <h1>ตารางความร้อนสมรรถนะ</h1>
+            <p>{{ cycle.name }} · แสดง {{ s.people }} จาก {{ pager.total if pager else s.people }} คน{% if s.columns %} · {{ s.columns }} สมรรถนะ{% endif %}</p>
+        </div>
+        <div class="sk-mx-legend" aria-label="คำอธิบายสี">
+            <span class="sk-mx-leg"><i class="sk-heat exceed">4</i> เกินเป้า</span>
+            <span class="sk-mx-leg"><i class="sk-heat pass">3</i> ผ่าน</span>
+            <span class="sk-mx-leg"><i class="sk-heat develop">2</i> Gap 1</span>
+            <span class="sk-mx-leg"><i class="sk-heat critical">1</i> Critical</span>
+            <span class="sk-mx-leg"><i class="sk-heat pending">·</i> รอผล</span>
+            <span class="sk-mx-leg"><i class="sk-heat empty">·</i> ไม่มีข้อ</span>
+        </div>
+        <div class="sk-hero-actions">
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_people', **qs) }}"><i class="fas fa-users"></i> รายชื่อ</a>
+            <a class="sk-btn" href="{{ url_for('skill_bp.admin_export', kind='assessment', **qs) }}"><i class="fas fa-download"></i> Export</a>
+        </div>
+    </section>
+
+    <form class="sk-toolbar sk-filter-bar sk-mx-filters" method="get" data-sk-matrix-filters>
+        {% include 'skill/_qs_hidden.html' %}
+        <span class="sk-filter-label">กรองตาราง</span>
+        <input class="sk-input sk-mx-search-server" name="q" value="{{ q }}" placeholder="ค้นหารหัส / ชื่อ / แผนก / JD" autocomplete="off">
+        <select class="sk-select" name="unit" onchange="this.form.submit()">
+            <option value="">ทุกหน่วย</option>
+            {% for u in filters.units %}<option value="{{ u }}" {{ 'selected' if filter_unit==u else '' }}>{{ filters.unit_labels[u].label if filters.unit_labels.get(u) else u }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="department" onchange="this.form.submit()">
+            <option value="">ทุกแผนก</option>
+            {% for d in filters.departments %}<option value="{{ d }}" {{ 'selected' if filter_dept==d else '' }}>{{ d }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="jl" onchange="this.form.submit()">
+            <option value="">ทุก JL</option>
+            {% for j in filters.jls %}<option value="{{ j }}" {{ 'selected' if filter_jl==j else '' }}>{{ j }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="track" onchange="this.form.submit()">
+            <option value="">ทุก Track</option>
+            {% for t in filters.tracks %}<option value="{{ t }}" {{ 'selected' if filter_track==t else '' }}>{{ t }}</option>{% endfor %}
+        </select>
+        <select class="sk-select" name="cat" onchange="this.form.submit()">
+            <option value="">กลุ่มสมรรถนะทั้งหมด</option>
+            <option value="Core" {{ 'selected' if cat=='Core' else '' }}>Core</option>
+            <option value="Leadership" {{ 'selected' if cat=='Leadership' else '' }}>Leadership</option>
+            <option value="Professional/Specialist" {{ 'selected' if cat=='Professional/Specialist' else '' }}>Professional</option>
+            <option value="Functional" {{ 'selected' if cat=='Functional' else '' }}>Functional (ช่องว่างมากสุด)</option>
+        </select>
+        <select class="sk-select sk-mx-limit" name="limit" onchange="this.form.submit()">
+            {% for n in [20, 40, 80, 120] %}
+            <option value="{{ n }}" {{ 'selected' if limit==n else '' }}>{{ n }} คน / หน้า</option>
+            {% endfor %}
+        </select>
+        <button class="sk-btn-lite" type="submit">ค้นหา</button>
+        {% if has_filter %}
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_matrix', **qs) }}">ล้างตัวกรอง</a>
+        {% endif %}
+    </form>
+
+    <div class="sk-kpis sk-kpis-6 sk-mx-kpis">
+        <button type="button" class="sk-kpi" data-sk-mx-filter=""><b>{{ pager.total if pager else s.people }}</b><span>พนักงานในมุมมอง</span></button>
+        <button type="button" class="sk-kpi" data-sk-mx-filter="ok"><b>{{ s.achievement }}%</b><span>Achievement หน้านี้</span></button>
+        <button type="button" class="sk-kpi pass" data-sk-mx-filter="pass"><b>{{ s.ok }}</b><span>ช่องผ่าน / เกินเป้า</span></button>
+        <button type="button" class="sk-kpi develop" data-sk-mx-filter="develop"><b>{{ s.develop }}</b><span>ช่อง Gap 1</span></button>
+        <button type="button" class="sk-kpi critical" data-sk-mx-filter="critical"><b>{{ s.critical }}</b><span>ช่อง Critical</span></button>
+        <button type="button" class="sk-kpi pending" data-sk-mx-filter="pending"><b>{{ s.pending }}</b><span>ช่องรอผล</span></button>
+    </div>
+
+    {% if not heat.employees %}
+    <div class="sk-empty"><i class="fas fa-th"></i><p>ไม่พบพนักงานตามตัวกรองนี้</p></div>
+    {% else %}
+    <div class="sk-mx-card" data-sk-matrix>
+        <div class="sk-mx-toolbar">
+            <label class="sk-mx-live">
+                <i class="fas fa-filter" aria-hidden="true"></i>
+                <input type="search" data-sk-mx-q placeholder="กรองในหน้านี้ทันที" aria-label="กรองรายชื่อในตาราง Matrix" autocomplete="off">
+            </label>
+            {% if heat.groups and not cat %}
+            <div class="sk-mx-cats" role="group" aria-label="แสดงกลุ่มสมรรถนะ">
+                {% for g in heat.groups %}
+                <button type="button" class="sk-mx-cat is-on" data-sk-mx-cat="{{ g.category }}" aria-pressed="true">{{ g.category }} · {{ g.count }}</button>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="sk-mx-tools">
+                <button type="button" class="sk-btn-lite" data-sk-mx-density aria-pressed="false">หนาแน่น</button>
+                <span class="sk-sub" data-sk-mx-count style="margin:0">{{ heat.employees|length }} แถว</span>
+            </div>
+        </div>
+        <div class="sk-matrix-wrap{% if heat.groups %} has-groups{% endif %}">
+            <table class="sk-matrix">
+                <thead>
+                    {% if heat.groups %}
+                    <tr class="sk-mx-groups">
+                        <th class="sk-sticky" scope="col">พนักงาน</th>
+                        {% for g in heat.groups %}
+                        <th class="sk-mx-group cat-{{ g.category|replace('/', '-') }}" colspan="{{ g.count }}" data-cat="{{ g.category }}">{{ g.category }}</th>
+                        {% endfor %}
+                    </tr>
+                    {% endif %}
+                    <tr class="sk-mx-names">
+                        <th class="sk-sticky" scope="col"><span>ชื่อ · รหัส · Achievement</span></th>
+                        {% for c in heat.columns %}
+                        <th class="sk-mx-col cat-{{ c.category|replace('/', '-') }}" data-cat="{{ c.category }}" title="{{ c.name }}">
+                            <span>{{ c.short }}</span>
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                {% for row in heat.employees %}
+                {% set e = row.employee %}
+                <tr data-search="{{ (e.live_name ~ ' ' ~ e.employee_code ~ ' ' ~ (e.live_department or '') ~ ' ' ~ (e.live_jl or '') ~ ' ' ~ (e.jd_code or '') ~ ' ' ~ (e.unit_code or ''))|lower }}" data-worst="{{ row.worst }}" data-tones="{{ row.tones }}">
+                    <th class="sk-sticky" scope="row">
+                        <a class="sk-mx-who" href="{{ url_for('skill_bp.admin_person', emp_id=e.id, **qs) }}">
+                            <span class="sk-mx-av" aria-hidden="true">{{ (e.live_name or '?')[:1] }}</span>
+                            <span class="sk-mx-who-txt">
+                                <b>{{ e.live_name }}</b>
+                                <small>{{ e.employee_code }} · {{ e.live_jl or '—' }} · {{ e.live_department or e.unit_code or '—' }}</small>
+                            </span>
+                            <span class="sk-mx-pct">{{ row.achievement if row.achievement is not none else '—' }}{% if row.achievement is not none %}%{% endif %}</span>
+                        </a>
+                    </th>
+                    {% for cell in row.cells %}
+                    <td data-cat="{{ cell.category }}">
+                        <span class="sk-heat {{ cell.tone }}" title="{{ cell.name }} · ต้องการ {{ cell.required if cell.required is not none else '—' }} · ได้ {{ cell.actual if cell.actual is not none else '—' }} · Gap {{ cell.gap if cell.gap is not none else '—' }}">{{ cell.actual if cell.actual is not none else '·' }}</span>
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'skill/_pager.html' %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

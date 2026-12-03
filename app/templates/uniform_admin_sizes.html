@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}ตารางไซซ์ชุดยูนิฟอร์ม{% endblock %}
+{% block head %}
+{% include "uniform/_head.html" %}
+{% endblock %}
+{% block content %}
+{% set cat_label = {'set':'ชุด','shirt':'เสื้อ','pants':'กางเกง'} %}
+<div class="uf-app uf-admin-page">
+    <header class="uf-admin-head">
+        <div>
+            <p class="uf-kicker">Admin</p>
+            <h1>ตารางไซซ์ของแต่ละชุด</h1>
+            <p class="uf-note" style="margin-top:4px">แก้ชื่อช่องวัดที่หัวคอลัมน์ แล้วกดบันทึก พิมพ์ชื่อใหม่ด้านล่างเพื่อเพิ่มช่องวัด กากบาทลบทั้งคอลัมน์</p>
+        </div>
+        <div class="uf-admin-head-stats">
+            <div><b>{{ set_count }}</b><span>ชุด</span></div>
+            <div><b>{{ chart_count }}</b><span>มีตารางแล้ว</span></div>
+        </div>
+    </header>
+    {% include "uniform/_admin_nav.html" %}
+
+    <div class="uf-toolbar uf-ap-toolbar uf-sz-toolbar">
+        <div class="uf-search">
+            <i class="fas fa-search"></i>
+            <input type="search" id="ufSzSearch" placeholder="ค้นชื่อชุดหรือ SKU" aria-label="ค้นหาชุด" autocomplete="off">
+        </div>
+        <div class="uf-chips" id="ufSzFilters" role="tablist" aria-label="กรองประเภท">
+            <button type="button" class="uf-chip active" data-sz-filter="all">ทั้งหมด</button>
+            <button type="button" class="uf-chip" data-sz-filter="set">ชุด</button>
+            <button type="button" class="uf-chip" data-sz-filter="shirt">เสื้อ</button>
+            <button type="button" class="uf-chip" data-sz-filter="pants">กางเกง</button>
+        </div>
+    </div>
+    <p class="uf-note" id="ufSzEmpty" hidden>ไม่พบรายการตามตัวกรองนี้</p>
+
+    <div class="uf-size-boards">
+        {% for board in boards %}
+        {% set p = board.product %}
+        <article class="uf-size-board{% if not p.is_active %} is-off{% endif %}" id="p-{{ p.id }}"
+                 data-cat="{{ p.category }}"
+                 data-search="{{ (p.name ~ ' ' ~ p.sku)|lower }}"
+                 style="--sz-n: {{ board.cols|length }}">
+            <header class="uf-size-board-h">
+                {% set photo = uniform_image(p) %}
+                <div class="uf-sg-thumb{% if photo %} has-photo{% endif %}"{% if not photo %} style="background: linear-gradient(160deg, {{ p.accent_color or '#1e3a5f' }} 0%, #152238 100%)"{% endif %}>
+                    {% if photo %}
+                    <img src="{{ url_for('static', filename=photo) }}" alt="{{ p.name }}">
+                    {% else %}
+                    <i class="{{ p.icon or 'fas fa-shirt' }}"></i>
+                    {% endif %}
+                </div>
+                <div>
+                    <p class="uf-note" style="margin:0">{{ cat_label.get(p.category, p.category) }} · {{ p.sku }}</p>
+                    <h2>{{ p.name }}</h2>
+                </div>
+                <span class="uf-org-chip {% if board.rows %}is-office{% endif %}">{% if board.rows %}{{ board.rows|length }} ไซซ์{% else %}ยังไม่มีตาราง{% endif %}</span>
+                {% if board.rows %}
+                <a class="uf-btn uf-btn-ghost uf-size-go" href="{{ url_for('uniform_bp.size_guide') }}">ดูหน้าที่พนักงานเห็น</a>
+                {% endif %}
+            </header>
+
+            <form method="post" id="chart-{{ p.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="product_id" value="{{ p.id }}">
+                <button class="uf-sz-savefirst" type="submit" name="action" value="save" hidden>บันทึก</button>
+
+                <div class="uf-sz-table">
+                <div class="uf-sz-head">
+                    <span>ไซซ์</span>
+                    {% for col in board.cols %}
+                    <span class="uf-sz-colh">
+                        <input type="hidden" name="col" value="{{ col.key }}">
+                        <input class="uf-sz-colname" name="col_label" value="{{ col.label }}" maxlength="40" required
+                               aria-label="ชื่อช่องวัด {{ col.label }}">
+                        {% if board.cols|length > 1 and board.rows %}
+                        <button class="uf-sz-coldel" type="button" name="drop_col" value="{{ col.key }}"
+                                data-drop-col="{{ col.label }}" title="ลบช่อง {{ col.label }}"
+                                aria-label="ลบช่อง {{ col.label }}"><i class="fas fa-times"></i></button>
+                        {% endif %}
+                    </span>
+                    {% endfor %}
+                    <span></span>
+                </div>
+                    {% for row in board.rows %}
+                    <div class="uf-sz-row">
+                        <label class="uf-sz-size">
+                            <span class="uf-sz-lab">ไซซ์</span>
+                            <input class="uf-input" name="size" value="{{ row.size }}" maxlength="40" required aria-label="ไซซ์ {{ row.size }}">
+                        </label>
+                        {% for col in board.cols %}
+                        <label>
+                            <span class="uf-sz-lab">{{ col.label }}</span>
+                            <input class="uf-input" name="{{ col.key }}" value="{{ row.get(col.key, '') }}" maxlength="40" aria-label="{{ col.label }} ของ {{ row.size }}">
+                        </label>
+                        {% endfor %}
+                        <button class="uf-btn uf-btn-ghost uf-sz-del" type="submit" name="drop" value="{{ loop.index0 }}" aria-label="ลบไซซ์ {{ row.size }}" title="ลบไซซ์นี้"><i class="fas fa-trash"></i></button>
+                    </div>
+                    {% endfor %}
+
+                    <div class="uf-sz-row is-new">
+                        <label class="uf-sz-size">
+                            <span class="uf-sz-lab">ไซซ์ใหม่</span>
+                            <input class="uf-input" name="size" maxlength="40" placeholder="เช่น M" aria-label="ไซซ์ใหม่ของ {{ p.name }}">
+                        </label>
+                        {% for col in board.cols %}
+                        <label>
+                            <span class="uf-sz-lab">{{ col.label }}</span>
+                            <input class="uf-input" name="{{ col.key }}" maxlength="40" placeholder="—" aria-label="{{ col.label }} ของไซซ์ใหม่">
+                        </label>
+                        {% endfor %}
+                        <span class="uf-sz-newmark" aria-hidden="true"><i class="fas fa-plus"></i></span>
+                    </div>
+                </div>
+
+                <div class="uf-size-actions">
+                    <button class="uf-btn uf-btn-primary uf-size-go" type="submit" name="action" value="save"><i class="fas fa-check"></i> {% if board.rows %}บันทึกการแก้ไข{% else %}เพิ่มตารางไซซ์{% endif %}</button>
+                    {% if board.rows %}
+                    <label class="uf-size-col">
+                        <input class="uf-input" name="new_col_label" list="uf-col-suggest-{{ p.id }}" maxlength="40"
+                               placeholder="ชื่อช่องวัด เช่น รอบแขน (ซม.)" aria-label="ชื่อช่องวัดใหม่ของ {{ p.name }}">
+                        <datalist id="uf-col-suggest-{{ p.id }}">
+                            {% for col in board.extra %}
+                            <option value="{{ col.label }}"></option>
+                            {% endfor %}
+                        </datalist>
+                        <button class="uf-btn uf-btn-ghost uf-size-go" type="submit" name="action" value="add_col">เพิ่มช่องวัด</button>
+                    </label>
+                    {% endif %}
+                </div>
+            </form>
+            {% if board.rows %}
+            <form method="post" data-uf-confirm="ลบตารางไซซ์ของ {{ p.name }} ทั้งตาราง?" class="uf-size-clear">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="product_id" value="{{ p.id }}">
+                <input type="hidden" name="action" value="clear">
+                <button class="uf-btn uf-btn-ghost uf-size-go" type="submit">ลบทั้งตาราง</button>
+            </form>
+            {% else %}
+            <p class="uf-note">ยังไม่มีตาราง กรอกไซซ์ในแถวเส้นประแล้วกดเพิ่มตารางไซซ์</p>
+            {% endif %}
+        </article>
+        {% else %}
+        <div class="uf-empty">
+            <i class="fas fa-ruler-combined"></i>
+            <h3>ยังไม่มีสินค้า</h3>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/uniform.js', v='modal') }}"></script>
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var search = document.getElementById('ufSzSearch');
+    var empty = document.getElementById('ufSzEmpty');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.uf-size-board'));
+    var filter = 'all';
+    function applyFilter() {
+        var q = (search && search.value || '').trim().toLowerCase();
+        var shown = 0;
+        cards.forEach(function (card) {
+            var ok = filter === 'all' || card.getAttribute('data-cat') === filter;
+            var hay = card.getAttribute('data-search') || '';
+            if (q && hay.indexOf(q) === -1) ok = false;
+            card.hidden = !ok;
+            if (ok) shown += 1;
+        });
+        if (empty) empty.hidden = shown > 0;
+    }
+    document.querySelectorAll('.uf-sz-coldel').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            var field = btn.parentNode && btn.parentNode.querySelector('.uf-sz-colname');
+            var label = (field && field.value.trim()) || btn.getAttribute('data-drop-col') || 'นี้';
+            var ask = window.ufConfirm || function (msg) { return Promise.resolve(window.confirm(msg)); };
+            ask('ลบช่อง ' + label + ' ทั้งคอลัมน์? ตัวเลขในช่องนี้จะหายไป', {
+                title: 'ลบช่องวัด', ok: 'ลบช่องนี้', cancel: 'ยกเลิก', danger: true, icon: 'fa-trash-can'
+            }).then(function (yes) {
+                if (!yes || !btn.form) return;
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = btn.name || 'drop_col';
+                input.value = btn.value;
+                btn.form.appendChild(input);
+                btn.form.submit();
+            });
+        });
+    });
+    if (search) search.addEventListener('input', applyFilter);
+    document.querySelectorAll('[data-sz-filter]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            filter = btn.getAttribute('data-sz-filter');
+            document.querySelectorAll('[data-sz-filter]').forEach(function (b) {
+                b.classList.toggle('active', b === btn);
+            });
+            applyFilter();
+        });
+    });
+    applyFilter();
+    if (location.hash) {
+        var target = document.querySelector(location.hash);
+        if (target && target.classList.contains('uf-size-board')) {
+            filter = 'all';
+            document.querySelectorAll('[data-sz-filter]').forEach(function (b) {
+                b.classList.toggle('active', b.getAttribute('data-sz-filter') === 'all');
+            });
+            applyFilter();
+            target.scrollIntoView({ block: 'start' });
+        }
+    }
+})();
+</script>
+{% endblock %}

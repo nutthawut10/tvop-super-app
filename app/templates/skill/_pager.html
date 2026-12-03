@@ -1,0 +1,7 @@
+{% if pager and pager.pages > 1 %}
+<nav class="sk-pager" aria-label="หน้าถัดไป">
+    {% if pager.prev %}<a class="sk-btn-lite" href="{{ pager.prev }}">ก่อนหน้า</a>{% endif %}
+    <span>หน้า {{ pager.page }} / {{ pager.pages }} · {{ pager.total }} รายการ</span>
+    {% if pager.next %}<a class="sk-btn-lite" href="{{ pager.next }}">ถัดไป</a>{% endif %}
+</nav>
+{% endif %}

@@ -1,0 +1,678 @@
+{% extends "base.html" %}
+
+{% block title %}วิเคราะห์ทักษะ — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-crosshairs"></i><span>วิเคราะห์ทักษะ</span></h1>
+                <p class="lms-page-subtitle">Skill Radar, ช่องว่างทักษะ และรายงานรายบุคคล</p>
+            </div>
+            <div class="lms-page-actions">
+                <button type="button" class="lms-btn-icon" id="skRefreshBtn" title="รีเฟรช">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+                <a href="{{ url_for('lms_bp.admin_export_skills') }}" class="lms-btn-outline" id="skExportBtn">
+                    <i class="fas fa-download"></i><span>Export CSV</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="sk-page-toolbar" id="skToolbar">
+            <div class="sk-search-dropdown" id="userDropdown">
+                <input type="search" class="sk-search-input" id="userSearchInput"
+                       placeholder="ค้นหาผู้เรียน..." autocomplete="off">
+                <i class="fas fa-search sk-search-icon"></i>
+                <div class="sk-search-list" id="userDropdownList">
+                    {% for u in users %}
+                    <div class="sk-search-item" data-value="{{ u.id }}"
+                         data-name="{{ u.name }}" data-dept="{{ u.department or '' }}">
+                        <span class="sk-search-avatar">{{ (u.name[:1] or '?')|upper }}</span>
+                        <span class="sk-search-meta">
+                            <span class="sk-search-name">{{ u.name }}</span>
+                            <span class="sk-search-sub">{{ u.department or '—' }}{% if u.job_title %} · {{ u.job_title }}{% endif %}</span>
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <select class="sk-filter-select" id="skFilterDept" aria-label="กรองแผนก">
+                <option value="">ทุกแผนก</option>
+            </select>
+            <select class="sk-filter-select" id="skFilterPc" aria-label="กรอง Personal Class">
+                <option value="">ทุกกลุ่ม PC</option>
+            </select>
+        </div>
+
+        <div class="sk-tabs" id="skTabs">
+            <button type="button" class="sk-tab is-active" data-tab="overview"><i class="fas fa-chart-pie"></i><span>ภาพรวม</span></button>
+            <button type="button" class="sk-tab" data-tab="gaps"><i class="fas fa-exclamation-triangle"></i><span>ช่องว่างทักษะ</span></button>
+            <button type="button" class="sk-tab" data-tab="pc"><i class="fas fa-users-cog"></i><span>ตามกลุ่ม PC</span></button>
+        </div>
+
+        <div id="skillContent">
+            <div class="sk-loading">
+                <i class="fas fa-circle-notch d-block"></i>
+                <p>กำลังโหลดข้อมูล...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const esc = (s) => {
+        const d = document.createElement('div');
+        d.textContent = s ?? '';
+        return d.innerHTML;
+    };
+    const escAttr = (s) => esc(s).replace(/"/g, '&quot;');
+    const escIcon = (s) => String(s || '').replace(/[^a-zA-Z0-9\s\-_]/g, '');
+    const cardTitle = (icon, label, extra = '', extraClass = '') =>
+        `<div class="lms-card-title${extraClass ? ' ' + extraClass : ''}"><i class="${escIcon(icon)}"${extra}></i><span>${label}</span></div>`;
+    const truncLabel = (s, max = 16) => {
+        const t = String(s || '');
+        return t.length > max ? t.slice(0, max - 1) + '…' : t;
+    };
+    const chartHeight = (count, row = 44, min = 260) => Math.max(min, count * row + 48);
+    const healthColor = (pct) => pct >= 70 ? '#10b981' : (pct >= 40 ? '#f59e0b' : '#ef4444');
+    const isDark = () => document.body.classList.contains('dark-mode');
+
+    let radarChart = null;
+    let barChart = null;
+    let pcChart = null;
+    let overviewData = null;
+    let currentTab = 'overview';
+    let filters = { department: '', pc: '' };
+    const skillsOverviewUrl = "{{ url_for('lms_bp.admin_skill_overview_api') }}";
+    const skillsUserUrlTemplate = "{{ url_for('lms_bp.admin_skill_api', user_id=0) }}";
+    function skillsUserUrl(userId) {
+        return skillsUserUrlTemplate.replace('/0', '/' + userId);
+    }
+
+    function destroyCharts() {
+        [radarChart, barChart, pcChart].forEach((c) => { if (c) c.destroy(); });
+        radarChart = barChart = pcChart = null;
+    }
+
+    function buildOverviewUrl() {
+        const params = new URLSearchParams();
+        if (filters.department) params.set('department', filters.department);
+        if (filters.pc) params.set('pc', filters.pc);
+        const qs = params.toString();
+        return skillsOverviewUrl + (qs ? '?' + qs : '');
+    }
+
+    function updateExportLink() {
+        const params = new URLSearchParams();
+        if (filters.department) params.set('department', filters.department);
+        if (filters.pc) params.set('pc', filters.pc);
+        const qs = params.toString();
+        document.getElementById('skExportBtn').href =
+            '{{ url_for("lms_bp.admin_export_skills") }}' + (qs ? '?' + qs : '');
+    }
+
+    function populateFilters(data) {
+        const deptSel = document.getElementById('skFilterDept');
+        const pcSel = document.getElementById('skFilterPc');
+        deptSel.innerHTML = '<option value="">ทุกแผนก</option>' +
+            (data.departments || []).map((d) =>
+                `<option value="${escAttr(d)}"${d === filters.department ? ' selected' : ''}>${esc(d)}</option>`
+            ).join('');
+        pcSel.innerHTML = '<option value="">ทุกกลุ่ม PC</option>' +
+            (data.personal_classes || []).map((p) =>
+                `<option value="${escAttr(p)}"${p === filters.pc ? ' selected' : ''}>${esc(p)}</option>`
+            ).join('');
+    }
+
+    function statCards(d) {
+        return `
+        <div class="sk-stats">
+            <div class="sk-stat lms-animate-in">
+                <div class="sk-stat-icon" style="background:linear-gradient(135deg,#6366f1,#818cf8);"><i class="fas fa-users"></i></div>
+                <div class="sk-stat-val">${d.total_users}</div>
+                <div class="sk-stat-label">ผู้เรียน</div>
+            </div>
+            <div class="sk-stat lms-animate-in">
+                <div class="sk-stat-icon" style="background:linear-gradient(135deg,#3b82f6,#60a5fa);"><i class="fas fa-book-open"></i></div>
+                <div class="sk-stat-val">${d.total_enrollments}</div>
+                <div class="sk-stat-label">การลงทะเบียน</div>
+            </div>
+            <div class="sk-stat lms-animate-in">
+                <div class="sk-stat-icon" style="background:linear-gradient(135deg,#10b981,#34d399);"><i class="fas fa-check-double"></i></div>
+                <div class="sk-stat-val">${d.completion_rate}%</div>
+                <div class="sk-stat-label">อัตราเรียนจบ</div>
+                <div class="sk-stat-sub">${d.total_completed} รายการ</div>
+            </div>
+            <div class="sk-stat lms-animate-in">
+                <div class="sk-stat-icon" style="background:linear-gradient(135deg,#f59e0b,#fbbf24);"><i class="fas fa-chart-line"></i></div>
+                <div class="sk-stat-val">${d.overall_avg}%</div>
+                <div class="sk-stat-label">Skill เฉลี่ย</div>
+            </div>
+            <div class="sk-stat lms-animate-in">
+                <div class="sk-stat-icon" style="background:linear-gradient(135deg,#ef4444,#f87171);"><i class="fas fa-user-clock"></i></div>
+                <div class="sk-stat-val">${d.at_risk_count}</div>
+                <div class="sk-stat-label">เสี่ยงต่ำ (&lt;40%)</div>
+            </div>
+        </div>`;
+    }
+
+    function lbRow(u, i, extraCol) {
+        return `
+            <tr class="js-skill-user-row" data-id="${u.id}" data-name="${escAttr(u.name)}" data-dept="${escAttr(u.department)}">
+                <td><div class="sk-rank ${i < 3 ? 'sk-rank-' + (i + 1) : 'sk-rank-def'}">${i + 1}</div></td>
+                <td>
+                    <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escAttr(u.name)}">${esc(u.name)}</div>
+                    <div style="font-size:.72rem;color:var(--lms-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.department)}</div>
+                </td>
+                ${extraCol}
+                <td>
+                    <div class="sk-bar">
+                        <div class="sk-bar-track"><div class="sk-bar-fill" style="width:${u.avg_skill}%;"></div></div>
+                        <span class="sk-bar-num">${u.avg_skill}%</span>
+                    </div>
+                </td>
+            </tr>`;
+    }
+
+    function renderBarChart(canvasId, categories) {
+        const ctx = document.getElementById(canvasId);
+        if (!ctx) return;
+        if (barChart) barChart.destroy();
+        barChart = new Chart(ctx.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: categories.map((c) => c.name),
+                datasets: [{
+                    label: 'ทักษะเฉลี่ย (%)',
+                    data: categories.map((c) => c.avg_pct),
+                    backgroundColor: categories.map((c) => c.color + '30'),
+                    borderColor: categories.map((c) => c.color),
+                    borderWidth: 2,
+                    borderRadius: 6,
+                    barPercentage: 0.65,
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: { label: (ctx) => ctx.parsed.x + '%' }
+                    }
+                },
+                scales: {
+                    x: { beginAtZero: true, max: 100, ticks: { callback: (v) => v + '%' } },
+                    y: {
+                        ticks: {
+                            autoSkip: false,
+                            callback: function (val) {
+                                return truncLabel(this.getLabelForValue(val), 22);
+                            }
+                        },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderOverviewTab(d) {
+        const rows = d.top_users.map((u, i) =>
+            lbRow(u, i, `<td style="font-size:.72rem;color:var(--lms-primary);max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escAttr(u.personal_class)}">${esc(u.personal_class)}</td>`)
+        ).join('');
+
+        document.getElementById('skillContent').innerHTML = statCards(d) + `
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-chart-bar', 'ทักษะเฉลี่ยตามหมวดหมู่')}
+                        <div class="sk-chart-box" style="height:${chartHeight(d.categories.length)}px;">
+                            <canvas id="catBarChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="lms-card lms-animate-in mt-4">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-heartbeat', 'สุขภาพทักษะแต่ละหมวด')}
+                        <div class="sk-health-grid">
+                            ${d.categories.map((c) => `
+                            <div class="sk-health-card">
+                                <div class="sk-health-head">
+                                    <i class="${escIcon(c.icon)}" style="color:${escAttr(c.color)};"></i>
+                                    <span class="sk-health-name" title="${escAttr(c.name)}">${esc(c.name)}</span>
+                                    <span class="sk-health-pct" style="color:${healthColor(c.avg_pct)};">${c.avg_pct}%</span>
+                                </div>
+                                <div class="sk-health-track"><div class="sk-health-fill" style="width:${c.avg_pct}%;background:${escAttr(c.color)};"></div></div>
+                                <div class="sk-health-meta">${c.course_count} หลักสูตร · ${c.learners} ผู้เรียน</div>
+                            </div>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-trophy', 'Leaderboard', ' style="color:#f59e0b;"')}
+                        <div class="sk-lb-wrap">
+                            <table class="sk-lb-table">
+                                <thead><tr><th>#</th><th>ชื่อ</th><th>PC</th><th>Skill</th></tr></thead>
+                                <tbody>${rows}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+        renderBarChart('catBarChart', d.categories);
+    }
+
+    function renderGapsTab(d) {
+        const gaps = d.skill_gaps || [];
+        const atRisk = d.at_risk_users || [];
+        document.getElementById('skillContent').innerHTML = statCards(d) + `
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-exclamation-triangle', 'หมวดหมู่ที่ต้องพัฒนา (&lt;50%)', ' style="color:#f59e0b;"')}
+                        ${gaps.length ? gaps.map((g) => `
+                        <div class="sk-gap-card">
+                            <div class="sk-gap-icon" style="background:${escAttr(g.color)};"><i class="${escIcon(g.icon)}"></i></div>
+                            <div class="sk-gap-body">
+                                <div class="sk-gap-title">${esc(g.name)}</div>
+                                <div class="sk-gap-desc">เฉลี่ย ${g.avg_pct}% · ${g.course_count} หลักสูตร · ${g.learners} ผู้เรียน</div>
+                            </div>
+                            <span class="sk-gap-badge" style="background:${healthColor(g.avg_pct)}18;color:${healthColor(g.avg_pct)};">${g.avg_pct}%</span>
+                        </div>`).join('') : '<div class="sk-empty"><i class="fas fa-check-circle"></i><p>ไม่มีช่องว่างทักษะที่รุนแรง — ทุกหมวดอยู่ในเกณฑ์ดี</p></div>'}
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-user-clock', 'ผู้เรียนเสี่ยงต่ำ', ' style="color:#ef4444;"')}
+                        <div class="sk-risk-list">
+                            ${atRisk.length ? atRisk.map((u) => `
+                            <div class="sk-risk-item js-skill-user-row" data-id="${u.id}" data-name="${escAttr(u.name)}" data-dept="${escAttr(u.department)}">
+                                <span class="sk-search-avatar">${esc((u.name || '?').charAt(0).toUpperCase())}</span>
+                                <span style="flex:1;min-width:0;">
+                                    <div style="font-weight:600;font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.name)}</div>
+                                    <div style="font-size:.72rem;color:var(--lms-text-muted);">${esc(u.department)} · ${esc(u.personal_class)}</div>
+                                </span>
+                                <span style="font-weight:800;color:#ef4444;font-size:.84rem;">${u.avg_skill}%</span>
+                            </div>`).join('') : '<div class="sk-empty"><i class="fas fa-smile"></i><p>ไม่มีผู้เรียนในกลุ่มเสี่ยง</p></div>'}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    function renderPcTab(d) {
+        const pcs = d.pc_breakdown || [];
+        document.getElementById('skillContent').innerHTML = statCards(d) + `
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-chart-pie', 'Skill เฉลี่ยตามกลุ่ม')}
+                        <div class="sk-chart-box" style="height:280px;"><canvas id="pcChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-users-cog', 'รายละเอียดแต่ละกลุ่ม PC')}
+                        <div class="sk-pc-grid">
+                            ${pcs.length ? pcs.map((p) => `
+                            <div class="sk-pc-card">
+                                <div class="sk-pc-name" title="${escAttr(p.name)}">${esc(p.name)}</div>
+                                <div class="sk-pc-meta">
+                                    <span>${p.users} คน</span>
+                                    <span style="font-weight:800;color:var(--lms-primary);">${p.avg_skill}%</span>
+                                </div>
+                                <div class="sk-pc-bar"><div class="sk-pc-fill" style="width:${p.avg_skill}%;"></div></div>
+                            </div>`).join('') : '<div class="sk-empty"><i class="fas fa-users"></i><p>ไม่มีข้อมูลกลุ่ม PC</p></div>'}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+        const ctx = document.getElementById('pcChart');
+        if (ctx && pcs.length) {
+            if (pcChart) pcChart.destroy();
+            pcChart = new Chart(ctx.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: pcs.map((p) => p.name),
+                    datasets: [{
+                        data: pcs.map((p) => p.avg_skill),
+                        backgroundColor: ['#6366f1', '#8b5cf6', '#ec4899', '#10b981', '#f59e0b', '#0ea5e9', '#64748b'],
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+                        tooltip: { callbacks: { label: (ctx) => ctx.label + ': ' + ctx.raw + '%' } }
+                    }
+                }
+            });
+        }
+    }
+
+    async function loadOverview() {
+        document.getElementById('skTabs').style.display = '';
+        document.getElementById('skToolbar').style.display = '';
+        document.getElementById('userSearchInput').value = '';
+        const el = document.getElementById('skillContent');
+        el.innerHTML = '<div class="sk-loading"><i class="fas fa-circle-notch d-block"></i><p>กำลังโหลดข้อมูล...</p></div>';
+        destroyCharts();
+        try {
+            const res = await fetch(buildOverviewUrl());
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            overviewData = await res.json();
+            populateFilters(overviewData);
+            updateExportLink();
+            renderCurrentTab();
+        } catch (e) {
+            el.innerHTML = '<div class="sk-empty"><i class="fas fa-exclamation-circle"></i><p>โหลดข้อมูลไม่สำเร็จ</p></div>';
+        }
+    }
+
+    function renderCurrentTab() {
+        if (!overviewData) return;
+        destroyCharts();
+        if (currentTab === 'overview') renderOverviewTab(overviewData);
+        else if (currentTab === 'gaps') renderGapsTab(overviewData);
+        else if (currentTab === 'pc') renderPcTab(overviewData);
+    }
+
+    function selectUser(id, name, dept) {
+        document.getElementById('userSearchInput').value = name + (dept && dept !== '-' ? ' (' + dept + ')' : '');
+        loadSkillData(id);
+    }
+
+    async function loadSkillData(userId) {
+        if (!userId) return;
+        document.getElementById('skTabs').style.display = 'none';
+        const el = document.getElementById('skillContent');
+        el.innerHTML = '<div class="sk-loading"><i class="fas fa-circle-notch d-block"></i><p>กำลังโหลดข้อมูล...</p></div>';
+        destroyCharts();
+        try {
+            const res = await fetch(skillsUserUrl(userId));
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            renderSkillPage(await res.json());
+        } catch (e) {
+            el.innerHTML = '<div class="sk-empty"><i class="fas fa-exclamation-circle"></i><p>โหลดข้อมูลไม่สำเร็จ</p></div>';
+        }
+    }
+
+    function renderSkillPage(data) {
+        const { user, skills, recommendations, team, category_details } = data;
+        const avgSkill = skills.length ? Math.round(skills.reduce((s, x) => s + x.pct, 0) / skills.length) : 0;
+        const strengthCat = skills.reduce((a, b) => (a.pct > b.pct ? a : b), { pct: 0, category: '-' });
+        const weakCandidates = skills.filter((s) => s.total > 0);
+        const weakCat = weakCandidates.length
+            ? weakCandidates.reduce((a, b) => (a.pct < b.pct ? a : b))
+            : { pct: 0, category: '-' };
+
+        const statusLabel = { completed: 'จบแล้ว', in_progress: 'กำลังเรียน', not_started: 'ยังไม่เริ่ม' };
+        const statusClass = { completed: 'sk-status-done', in_progress: 'sk-status-progress', not_started: 'sk-status-none' };
+
+        document.getElementById('skillContent').innerHTML = `
+        <button type="button" class="sk-back" id="skBackBtn"><i class="fas fa-arrow-left"></i><span>กลับหน้า Dashboard</span></button>
+
+        <div class="sk-user-hero lms-animate-in">
+            <div class="sk-user-avatar">${esc((user.name || '?').charAt(0).toUpperCase())}</div>
+            <div class="sk-user-info">
+                <div class="sk-user-name">${esc(user.name)}</div>
+                <div class="sk-user-meta">
+                    <span><i class="fas fa-id-badge"></i><span>${esc(user.employee_id)}</span></span>
+                    <span><i class="fas fa-building"></i><span>${esc(user.department)}</span></span>
+                    <span><i class="fas fa-users-cog"></i><span>${esc(user.personal_class)}</span></span>
+                    ${user.rank ? `<span><i class="fas fa-trophy"></i><span>อันดับ ${user.rank}/${user.team_size}</span></span>` : ''}
+                </div>
+            </div>
+            <div class="sk-user-stats">
+                <div class="sk-user-stat"><div class="sk-user-stat-val">${avgSkill}%</div><div class="sk-user-stat-label">Skill เฉลี่ย</div></div>
+                <div class="sk-user-stat"><div class="sk-user-stat-val" style="color:var(--lms-success);">${user.total_completed}</div><div class="sk-user-stat-label">จบแล้ว</div></div>
+                <div class="sk-user-stat"><div class="sk-user-stat-val" style="color:#3b82f6;">${user.in_progress}</div><div class="sk-user-stat-label">กำลังเรียน</div></div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-7">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-body">
+                        <div class="sk-radar-head">
+                            ${cardTitle('fas fa-crosshairs', 'Skill Radar', '', 'mb-0')}
+                            <div class="sk-radar-stats">
+                                <div class="sk-radar-stat">
+                                    <div class="sk-radar-stat-val is-best">${strengthCat.pct}%</div>
+                                    <div class="sk-radar-stat-label" title="${escAttr(strengthCat.category)}">ดีสุด · ${esc(strengthCat.category)}</div>
+                                </div>
+                                <div class="sk-radar-stat">
+                                    <div class="sk-radar-stat-val is-weak">${weakCat.pct}%</div>
+                                    <div class="sk-radar-stat-label" title="${escAttr(weakCat.category)}">น้อยสุด · ${esc(weakCat.category)}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sk-radar-wrap"><canvas id="radarCanvas"></canvas></div>
+                    </div>
+                </div>
+                <div class="lms-card lms-animate-in mt-4">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-puzzle-piece', 'Skill Breakdown')}
+                        <div class="sk-mini-grid">
+                            ${skills.map((s) => `
+                            <div class="sk-mini-card">
+                                <div class="sk-mini-icon" style="background:${escAttr(s.color)};"><i class="${escIcon(s.icon)}"></i></div>
+                                <div class="sk-mini-label" title="${escAttr(s.category)}">${esc(s.category)}</div>
+                                <div class="d-flex align-items-end justify-content-between">
+                                    <div class="sk-mini-pct">${s.pct}%</div>
+                                    <div style="font-size:.72rem;color:var(--lms-text-muted);">${s.completed}/${s.total}</div>
+                                </div>
+                                <div class="sk-mini-bar"><div class="sk-mini-fill" style="width:${s.pct}%;background:${escAttr(s.color)};"></div></div>
+                            </div>`).join('')}
+                        </div>
+                    </div>
+                </div>
+                <div class="lms-card lms-animate-in mt-4">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-list-check', 'ความคืบหน้ารายหลักสูตร')}
+                        ${category_details.map((cat, idx) => `
+                        <div class="sk-cat-acc${idx === 0 ? ' open' : ''}">
+                            <div class="sk-cat-acc-head">
+                                <i class="${escIcon(cat.icon)}" style="color:${escAttr(cat.color)};"></i>
+                                <span style="font-weight:600;font-size:.84rem;flex:1;">${esc(cat.category)}</span>
+                                <span style="font-size:.78rem;font-weight:700;color:${escAttr(cat.color)};">${cat.pct}%</span>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="sk-cat-acc-body">
+                                ${cat.courses.length ? cat.courses.map((c) => `
+                                <div class="sk-course-row">
+                                    <span class="sk-course-status ${statusClass[c.status] || 'sk-status-none'}">${statusLabel[c.status] || c.status}</span>
+                                    <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.title)}</span>
+                                    ${c.status === 'in_progress' ? `<span style="font-size:.72rem;color:var(--lms-text-muted);">${c.progress}%</span>` : ''}
+                                </div>`).join('') : '<div class="sk-empty" style="padding:12px;"><p>ไม่มีหลักสูตรในหมวดนี้</p></div>'}
+                            </div>
+                        </div>`).join('')}
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="lms-card lms-animate-in">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-lightbulb', 'หลักสูตรแนะนำ', ' style="color:#f59e0b;"')}
+                        <div class="sk-rec-list">
+                            ${recommendations.length ? recommendations.map((r) => `
+                            <a href="${escAttr(r.assign_url)}" class="sk-rec-item">
+                                <div class="sk-rec-dot" style="background:${escAttr(r.category_color)};"></div>
+                                <span class="sk-rec-title" title="${escAttr(r.title)}">${esc(r.title)}</span>
+                                <span class="sk-rec-badge" style="background:var(--lms-primary-soft);color:var(--lms-primary);">${esc(r.category)}</span>
+                            </a>`).join('') : '<div class="sk-empty"><i class="fas fa-trophy"></i><p>เรียนครบทุกหลักสูตรแล้ว!</p></div>'}
+                        </div>
+                    </div>
+                </div>
+                <div class="lms-card lms-animate-in mt-4">
+                    <div class="lms-card-body">
+                        ${cardTitle('fas fa-users', 'เปรียบเทียบทีม', ' style="color:#10b981;"')}
+                        <div class="sk-lb-wrap">
+                            <table class="sk-lb-table">
+                                <thead><tr><th>#</th><th>ชื่อ</th><th>Skill</th></tr></thead>
+                                <tbody>
+                                    ${team.map((t, i) => `
+                                    <tr class="js-skill-user-row${t.is_current ? ' is-current' : ''}" data-id="${t.id}" data-name="${escAttr(t.name)}" data-dept="${escAttr(t.department)}">
+                                        <td><div class="sk-rank ${i < 3 ? 'sk-rank-' + (i + 1) : 'sk-rank-def'}">${i + 1}</div></td>
+                                        <td>
+                                            <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.name)}${t.is_current ? ' ★' : ''}</div>
+                                            <div style="font-size:.72rem;color:var(--lms-text-muted);">${esc(t.department)}</div>
+                                        </td>
+                                        <td>
+                                            <div class="sk-bar">
+                                                <div class="sk-bar-track"><div class="sk-bar-fill" style="width:${t.avg_skill}%;"></div></div>
+                                                <span class="sk-bar-num">${t.avg_skill}%</span>
+                                            </div>
+                                        </td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+
+        document.getElementById('skBackBtn').addEventListener('click', loadOverview);
+
+        document.querySelectorAll('.sk-cat-acc-head').forEach((head) => {
+            head.addEventListener('click', () => head.parentElement.classList.toggle('open'));
+        });
+
+        const ctx = document.getElementById('radarCanvas');
+        if (ctx) {
+            radarChart = new Chart(ctx.getContext('2d'), {
+                type: 'radar',
+                data: {
+                    labels: skills.map((s) => s.category),
+                    datasets: [{
+                        label: user.name,
+                        data: skills.map((s) => s.pct),
+                        backgroundColor: 'rgba(99, 102, 241, 0.15)',
+                        borderColor: '#6366f1',
+                        borderWidth: 2.5,
+                        pointBackgroundColor: '#6366f1',
+                        pointRadius: 5,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { stepSize: 20, backdropColor: 'transparent', font: { size: 10 } },
+                            pointLabels: {
+                                font: { size: 10, weight: '600' },
+                                padding: 14,
+                                callback: (label, index) => truncLabel(skills[index]?.category || label, 20)
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    // Search dropdown
+    (function initSearch() {
+        const wrapper = document.getElementById('userDropdown');
+        const input = document.getElementById('userSearchInput');
+        const list = document.getElementById('userDropdownList');
+        const items = list.querySelectorAll('.sk-search-item');
+
+        input.addEventListener('focus', () => wrapper.classList.add('open'));
+        input.addEventListener('input', () => {
+            const q = input.value.toLowerCase();
+            let hasMatch = false;
+            items.forEach((item) => {
+                const name = (item.dataset.name || '').toLowerCase();
+                const dept = (item.dataset.dept || '').toLowerCase();
+                const show = name.includes(q) || dept.includes(q);
+                item.style.display = show ? '' : 'none';
+                if (show) hasMatch = true;
+            });
+            let emptyEl = list.querySelector('.sk-search-empty');
+            if (!hasMatch) {
+                if (!emptyEl) {
+                    emptyEl = document.createElement('div');
+                    emptyEl.className = 'sk-search-empty sk-empty';
+                    emptyEl.style.padding = '16px';
+                    emptyEl.textContent = 'ไม่พบผู้เรียน';
+                    list.appendChild(emptyEl);
+                }
+                emptyEl.style.display = '';
+            } else if (emptyEl) {
+                emptyEl.style.display = 'none';
+            }
+            wrapper.classList.add('open');
+        });
+        items.forEach((item) => {
+            item.addEventListener('click', () => {
+                wrapper.classList.remove('open');
+                selectUser(item.dataset.value, item.dataset.name, item.dataset.dept);
+            });
+        });
+        document.addEventListener('click', (e) => {
+            if (!wrapper.contains(e.target)) wrapper.classList.remove('open');
+        });
+    })();
+
+    document.getElementById('skTabs').addEventListener('click', (e) => {
+        const tab = e.target.closest('.sk-tab');
+        if (!tab) return;
+        currentTab = tab.dataset.tab;
+        document.querySelectorAll('.sk-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
+        renderCurrentTab();
+    });
+
+    document.getElementById('skFilterDept').addEventListener('change', (e) => {
+        filters.department = e.target.value;
+        loadOverview();
+    });
+    document.getElementById('skFilterPc').addEventListener('change', (e) => {
+        filters.pc = e.target.value;
+        loadOverview();
+    });
+    document.getElementById('skRefreshBtn').addEventListener('click', loadOverview);
+
+    document.addEventListener('click', (e) => {
+        const row = e.target.closest('.js-skill-user-row');
+        if (row) selectUser(row.dataset.id, row.dataset.name || '', row.dataset.dept || '');
+    });
+
+    loadOverview();
+})();
+</script>
+{% endblock %}

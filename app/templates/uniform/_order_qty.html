@@ -1,0 +1,9 @@
+{% set sq = o.campaign.shirt_quota if o.campaign else (campaign.shirt_quota if campaign else 0) %}
+{% set pq = o.campaign.pants_quota if o.campaign else (campaign.pants_quota if campaign else 0) %}
+{% set shirt_short = o.status != 'cancelled' and sq and (o.shirt_total or 0) < sq %}
+{% set pants_short = o.status != 'cancelled' and pq and (o.pants_total or 0) < pq %}
+<span class="uf-scan-qty" title="{% if shirt_short or pants_short %}ไม่ครบโควต้า เสื้อ {{ sq }} / กางเกง {{ pq }}{% else %}ครบโควต้า{% endif %}">
+    <span class="{{ 'is-miss' if shirt_short else '' }}">เสื้อ {{ o.shirt_total or 0 }}{% if sq %}/{{ sq }}{% endif %}</span>
+    <span class="{{ 'is-miss' if pants_short else '' }}">กางเกง {{ o.pants_total or 0 }}{% if pq %}/{{ pq }}{% endif %}</span>
+    {% if o.hemming_amount %}<span>ตัดขา</span>{% endif %}
+</span>

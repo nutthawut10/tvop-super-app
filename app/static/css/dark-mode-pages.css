@@ -1,0 +1,298 @@
+/* ============================================================
+   Dark Mode — Page-specific overrides
+   Uses body.dark-mode class from base.html
+   ============================================================ */
+
+/* ── Shared surface tokens (oil dashboard, settings, etc.) ── */
+body.dark-mode .oil-dashboard,
+body.dark-mode .settings-page {
+    --surface: #16213e;
+    --surface-alt: #1a1a35;
+    --text-primary: #e0e0f0;
+    --text-secondary: #8b8fa3;
+    --border: #2a2a4a;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+    --accent-bg: rgba(99, 102, 241, 0.15);
+}
+
+body.dark-mode .link-app-card:hover {
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.25);
+}
+
+/* ── User scan dashboard / receipt ── */
+body.dark-mode .rcpt-top,
+body.dark-mode .rcpt-item-section,
+body.dark-mode .rcpt-rows,
+body.dark-mode .rcpt-share-wrap {
+    background: #16213e !important;
+}
+
+body.dark-mode .rcpt-title {
+    color: #f0f0f0 !important;
+}
+
+body.dark-mode .rcpt-sub,
+body.dark-mode .rcpt-item-label {
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .rcpt-row-label {
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .rcpt-label {
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .rcpt-row-value {
+    color: #e0e0f0 !important;
+}
+
+body.dark-mode .rcpt-value {
+    color: #e0e0f0 !important;
+}
+
+body.dark-mode .rcpt-btn-wrap {
+    background: #16213e !important;
+}
+
+body.dark-mode .rcpt-separator {
+    background: #2a2a4a !important;
+}
+
+body.dark-mode .rcpt-row {
+    border-bottom-color: #2a2a4a !important;
+}
+
+body.dark-mode .rcpt-share-btn {
+    background: #1a1a35 !important;
+    border-color: #3d3d5c !important;
+    color: #d0d4e8 !important;
+}
+
+body.dark-mode .rcpt-share-btn:hover {
+    background: #252545 !important;
+    border-color: #4a4a6a !important;
+}
+
+body.dark-mode .db-stats-row {
+    border-top-color: #2a2a4a !important;
+}
+
+body.dark-mode .db-stat-big {
+    background: #1a1a35 !important;
+    border-color: #2a2a4a !important;
+}
+
+body.dark-mode .db-stat-big-label,
+body.dark-mode .db-stat-big-sub {
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .db-stat-big-value {
+    color: #e0e0f0 !important;
+}
+
+body.dark-mode .db-period-item {
+    background: #16213e !important;
+    border-color: #2a2a4a !important;
+}
+
+body.dark-mode .db-period-title {
+    color: #e0e0f0 !important;
+}
+
+body.dark-mode .db-period-sub {
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .db-claimed {
+    background: rgba(16, 185, 129, 0.12) !important;
+    border-color: rgba(16, 185, 129, 0.3) !important;
+}
+
+body.dark-mode .db-missed {
+    background: rgba(239, 68, 68, 0.12) !important;
+    border-color: rgba(239, 68, 68, 0.3) !important;
+}
+
+body.dark-mode .db-current {
+    background: rgba(59, 130, 246, 0.12) !important;
+    border-color: rgba(59, 130, 246, 0.3) !important;
+}
+
+/* ── Oil sales report ── */
+body.dark-mode .rpt-tabs {
+    background: #1a1a35 !important;
+}
+
+body.dark-mode .rpt-tab {
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .rpt-tab:hover {
+    color: #d0d4e8 !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+}
+
+body.dark-mode .rpt-tab.active {
+    background: #16213e !important;
+    color: #38bdf8 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+}
+
+body.dark-mode .rpt-subtab {
+    background: #16213e !important;
+    border-color: #2a2a4a !important;
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .rpt-subtab:hover {
+    border-color: #6366f1 !important;
+    color: #a5b4fc !important;
+}
+
+body.dark-mode .rpt-subtab.active {
+    background: #4338ca !important;
+    border-color: #4338ca !important;
+    color: #fff !important;
+}
+
+body.dark-mode .rpt-card {
+    background: #16213e !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+body.dark-mode .rpt-card-head h2 {
+    color: #e0e0f0 !important;
+}
+
+body.dark-mode .rpt-subtitle,
+body.dark-mode .rpt-date-label {
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .rpt-date-input,
+body.dark-mode .rpt-select-sm {
+    background: #1a1a35 !important;
+    border-color: #2a2a4a !important;
+    color: #d0d4e8 !important;
+}
+
+body.dark-mode .rpt-divider {
+    color: #3d3d5c !important;
+}
+
+body.dark-mode .rpt-table th {
+    background: #1a1a35 !important;
+    color: #b0b4c8 !important;
+    border-bottom-color: #2a2a4a !important;
+}
+
+body.dark-mode .rpt-table td {
+    border-bottom-color: #2a2a4a !important;
+    color: #d0d4e8 !important;
+}
+
+body.dark-mode .rpt-table tbody tr:hover td {
+    background: rgba(56, 189, 248, 0.08) !important;
+}
+
+body.dark-mode .rpt-table tfoot td {
+    background: rgba(56, 189, 248, 0.1) !important;
+    border-top-color: rgba(56, 189, 248, 0.3) !important;
+}
+
+body.dark-mode .th-group {
+    background: rgba(37, 99, 235, 0.2) !important;
+    color: #93c5fd !important;
+}
+
+body.dark-mode .th-product {
+    background: rgba(37, 99, 235, 0.12) !important;
+    color: #93c5fd !important;
+}
+
+body.dark-mode .th-product-group {
+    background: rgba(14, 165, 233, 0.15) !important;
+    color: #7dd3fc !important;
+}
+
+body.dark-mode .th-sub {
+    background: rgba(56, 189, 248, 0.08) !important;
+    color: #8b8fa3 !important;
+}
+
+body.dark-mode .foot-bottles td {
+    background: rgba(37, 99, 235, 0.1) !important;
+}
+
+body.dark-mode .foot-buyers td {
+    background: rgba(16, 185, 129, 0.1) !important;
+}
+
+body.dark-mode .td-money {
+    color: #38bdf8 !important;
+}
+
+body.dark-mode .td-highlight {
+    color: #818cf8 !important;
+}
+
+body.dark-mode .td-grand {
+    color: #38bdf8 !important;
+}
+
+body.dark-mode .td-empty {
+    color: #6b6f83 !important;
+}
+
+/* ── Admin pages without dedicated dark CSS ── */
+body.dark-mode .notification-item:hover {
+    background-color: rgba(91, 95, 199, 0.12) !important;
+    border-color: rgba(110, 168, 254, 0.15) !important;
+}
+
+body.dark-mode .notification-item.unread {
+    background: linear-gradient(135deg, rgba(13, 110, 253, 0.12) 0%, rgba(13, 110, 253, 0.08) 100%) !important;
+}
+
+body.dark-mode .notification-item.unread:hover {
+    background: linear-gradient(135deg, rgba(13, 110, 253, 0.18) 0%, rgba(13, 110, 253, 0.12) 100%) !important;
+}
+
+body.dark-mode .notification-item.tide-notif.unread {
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(14, 165, 233, 0.08) 100%) !important;
+}
+
+body.dark-mode .notification-section-label {
+    color: #8b8fa3 !important;
+}
+
+/* ── Kaizen sub-header / topbar ── */
+body.dark-mode.app-native-kaizen .kz-topbar {
+    background: rgba(26, 26, 46, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+body.dark-mode .kz-topbar-shell,
+body.dark-mode .kz-topbar-shell--brand {
+    background: #1e293b;
+    border-color: #334155;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+body.dark-mode .kz-brand-lockup--prominent {
+    background: #1e293b;
+    box-shadow:
+        0 4px 18px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+body.dark-mode .kz-topbar-logo-mini {
+    background: rgba(15, 23, 42, 0.85);
+    border-color: rgba(16, 185, 129, 0.25);
+}

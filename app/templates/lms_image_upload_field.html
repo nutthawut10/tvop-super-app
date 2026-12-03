@@ -1,0 +1,31 @@
+{# Reusable LMS admin image upload field
+   Usage: {% from 'lms_image_upload_field.html' import lms_image_upload %}
+          {{ lms_image_upload('courseThumb', name='thumbnail_url', label='รูปปกหลักสูตร', folder='courses') }}
+#}
+{% macro lms_image_upload(widget_id, name='thumbnail_url', label='รูปภาพ', folder='courses', hint='', remove_name='remove_thumbnail', file_field_name='') %}
+<div class="lms-img-upload" id="{{ widget_id }}"
+     data-folder="{{ folder }}"
+     data-upload-url="{{ url_for('lms_bp.admin_upload_image') }}"
+     data-input-name="{{ name }}">
+    <label class="lms-form-label">{{ label }}</label>
+    <input type="hidden" name="{{ name }}" id="{{ widget_id }}Input" value="">
+    <input type="hidden" name="{{ remove_name }}" id="{{ widget_id }}Remove" value="0">
+    <input type="file" class="lms-img-upload-file" id="{{ widget_id }}File"
+           accept="image/png,image/jpeg,image/gif,image/webp" hidden{% if file_field_name %} name="{{ file_field_name }}"{% endif %}>
+    <div class="lms-img-upload-preview d-none" id="{{ widget_id }}Preview">
+        <img id="{{ widget_id }}Img" src="" alt="ตัวอย่างรูป">
+        <button type="button" class="lms-img-upload-clear" data-widget="{{ widget_id }}" title="ลบรูป">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+    <label class="lms-img-upload-zone" for="{{ widget_id }}File" id="{{ widget_id }}Zone">
+        <i class="fas fa-cloud-upload-alt"></i>
+        <span class="lms-img-upload-text">คลิกหรือลากรูปมาวาง</span>
+        <small>JPG, PNG, WebP, GIF</small>
+    </label>
+    <div class="lms-img-upload-status d-none" id="{{ widget_id }}Status"></div>
+    {% if hint %}
+    <div class="lms-form-hint">{{ hint }}</div>
+    {% endif %}
+</div>
+{% endmacro %}

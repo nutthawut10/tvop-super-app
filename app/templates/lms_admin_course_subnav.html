@@ -1,0 +1,22 @@
+{# Course-level sub-navigation (lessons, quizzes, versions) #}
+{% if course %}
+<nav class="lms-course-subnav" aria-label="เมนูหลักสูตร">
+    <a href="{{ url_for('lms_bp.admin_courses') }}" class="lms-course-subnav-link">
+        <i class="fas fa-arrow-left"></i>หลักสูตร
+    </a>
+    <span class="lms-course-subnav-sep" aria-hidden="true"></span>
+    <a href="{{ url_for('lms_bp.admin_lessons', course_id=course.id) }}"
+        class="lms-course-subnav-link {{ 'active' if active_tab == 'lessons' }}">
+        <i class="fas fa-list"></i>บทเรียน
+    </a>
+    <a href="{{ url_for('lms_bp.admin_quizzes', course_id=course.id) }}"
+        class="lms-course-subnav-link {{ 'active' if active_tab == 'quizzes' }}">
+        <i class="fas fa-clipboard-check"></i>Quiz
+    </a>
+    <a href="{{ url_for('lms_bp.admin_course_versions', course_id=course.id) }}"
+        class="lms-course-subnav-link {{ 'active' if active_tab == 'versions' }}">
+        <i class="fas fa-layer-group"></i>เวอร์ชัน
+    </a>
+    <span class="lms-course-subnav-title">{{ course.title }}</span>
+</nav>
+{% endif %}

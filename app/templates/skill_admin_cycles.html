@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% import 'skill/_forms.html' as f with context %}
+{% block title %}รอบ Skill Matrix{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+{% set status_opts = [('draft', 'ร่าง'), ('open', 'เปิดประเมิน'), ('closed', 'ปิดรอบ')] %}
+<div class="sk-app sk-admin">
+    {% include 'skill/_admin_nav.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>Assessment Cycles</p>
+            <h1>รอบประเมิน</h1>
+            <p>สร้างรอบใหม่ แก้ชื่อ/ช่วงเวลา/สถานะ สร้างแถวประเมินจาก JD หรือนำเข้าจาก Excel — เลือกรอบที่ใช้แสดงบนแดชบอร์ดได้</p>
+        </div>
+        <div class="sk-hero-actions">
+            <a class="sk-btn-ghost" href="{{ url_for('skill_bp.admin_import', **qs) }}"><i class="fas fa-file-import" aria-hidden="true"></i> นำเข้า Excel</a>
+            <button type="button" class="sk-btn" data-sk-open="skCycleNew"><i class="fas fa-plus" aria-hidden="true"></i> สร้างรอบใหม่</button>
+        </div>
+    </section>
+    <div class="sk-card">
+        <h2>รอบทั้งหมด</h2>
+        <div class="sk-cycle-list">
+            {% for row in rows %}
+            {% set c = row.cycle %}
+            <article class="sk-cycle {{ 'is-active' if c.is_active else '' }}">
+                <div class="sk-cycle-main">
+                    <b>{{ c.code }} — {{ c.name }}</b>
+                    <small>{{ c.status_label }} · {{ row.people }} คน · {{ row.assessments }} ผล · {{ row.idps }} IDP · {{ row.promotions }} ความพร้อม{% if c.period_label %} · {{ c.period_label }}{% endif %}{% if c.source_file %} · {{ c.source_file }}{% endif %}</small>
+                </div>
+                <div class="sk-cycle-actions">
+                    <a class="sk-btn-lite" href="{{ url_for('skill_bp.admin_import', cycle_id=c.id, **qs) }}">ดูรายคน</a>
+                    {% if not c.is_active %}
+                    {{ f.post_btn(url_for('skill_bp.admin_cycle_activate', cycle_id=c.id), 'แสดงรอบนี้', icon='fa-eye') }}
+                    {% endif %}
+                    <button type="button" class="sk-btn-lite" data-sk-open="skCycleEdit"
+                            data-sk-title="แก้ไขรอบ {{ c.code }}"
+                            data-sk-action="{{ url_for('skill_bp.admin_cycle_update', cycle_id=c.id) }}"
+                            data-sk-fill='{{ {"code": c.code, "name": c.name, "status": c.status_key, "starts_on": c.starts_on.isoformat() if c.starts_on else "", "ends_on": c.ends_on.isoformat() if c.ends_on else "", "note": c.note or "", "source_file": c.source_file or ""}|skfill }}'>
+                        <i class="fas fa-pen" aria-hidden="true"></i> แก้ไข</button>
+                    <button type="button" class="sk-btn-lite" data-sk-open="skCycleGen"
+                            data-sk-title="สร้างแถวประเมินจาก JD — {{ c.code }}"
+                            data-sk-action="{{ url_for('skill_bp.admin_cycle_generate', cycle_id=c.id) }}">
+                        <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> สร้างจาก JD</button>
+                    <button type="button" class="sk-act-btn is-danger" title="ล้างผลในรอบ" aria-label="ล้างผลในรอบ {{ c.code }}" data-sk-open="skCycleClear"
+                            data-sk-title="ล้างผลทั้งหมดในรอบ {{ c.code }}"
+                            data-sk-action="{{ url_for('skill_bp.admin_cycle_clear', cycle_id=c.id) }}"
+                            data-sk-fill='{{ {"code_hint": c.code}|skfill }}'
+                            data-sk-sub="จะลบผลประเมิน {{ row.assessments }} แถว, IDP {{ row.idps }} แถว, ความพร้อม {{ row.promotions }} แถว — ตัวรอบยังอยู่">
+                        <i class="fas fa-eraser" aria-hidden="true"></i></button>
+                    <button type="button" class="sk-act-btn is-danger" title="ลบรอบ" aria-label="ลบรอบ {{ c.code }}" data-sk-open="skCycleDel"
+                            data-sk-title="ลบรอบ {{ c.code }} ถาวร"
+                            data-sk-action="{{ url_for('skill_bp.admin_cycle_delete', cycle_id=c.id) }}"
+                            data-sk-fill='{{ {"code_hint": c.code}|skfill }}'
+                            data-sk-sub="ลบรอบพร้อมผล {{ row.assessments }} แถว, IDP {{ row.idps }} แถว, ความพร้อม {{ row.promotions }} แถว — กู้คืนไม่ได้">
+                        <i class="fas fa-trash" aria-hidden="true"></i></button>
+                </div>
+                {% if c.note %}<p class="sk-sub" style="margin:6px 0 0">{{ c.note }}</p>{% endif %}
+            </article>
+            {% else %}
+            <p class="sk-sub">ยังไม่มีรอบ — กด "สร้างรอบใหม่" แล้วสร้างแถวประเมินจาก JD หรือนำเข้าไฟล์ Excel</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% call f.modal('skCycleNew', 'สร้างรอบประเมินใหม่', url_for('skill_bp.admin_cycles'), submit='สร้างรอบ') %}
+    {{ f.text('name', 'ชื่อรอบ', required=true, placeholder='เช่น ประเมินกลางปี 2569') }}
+    {{ f.text('code', 'รหัสรอบ', placeholder='ว่างได้ — ระบบตั้งให้จากชื่อ', hint='ตัวอักษร/ตัวเลข ไม่เกิน 40 ตัว', maxlength=40) }}
+    {{ f.select('status', 'สถานะ', status_opts, 'open', blank=none) }}
+    {{ f.text('starts_on', 'วันเริ่ม', type='date') }}
+    {{ f.text('ends_on', 'วันสิ้นสุด', type='date') }}
+    {{ f.check('activate', 'ใช้รอบนี้เป็นรอบปัจจุบันทันที', checked=true) }}
+    {{ f.textarea('note', 'หมายเหตุ', rows=2) }}
+    <p class="sk-edit-note">หลังสร้างรอบ กด "สร้างจาก JD" เพื่อสร้างแถวประเมินให้พนักงานทุกคนตาม requirement ของ JD ที่ผูกไว้ หรือนำเข้าไฟล์ Excel ทับรอบนี้</p>
+{% endcall %}
+
+{% call f.modal('skCycleEdit', 'แก้ไขรอบ', '#') %}
+    {{ f.text('name', 'ชื่อรอบ', required=true) }}
+    {{ f.text('code', 'รหัสรอบ', required=true, maxlength=40) }}
+    {{ f.select('status', 'สถานะ', status_opts, 'open', blank=none, hint='ปิดรอบ = หัวหน้างานแก้คะแนนไม่ได้ ผู้ดูแลยังแก้ได้') }}
+    {{ f.text('source_file', 'ไฟล์ต้นทาง', placeholder='ชื่อไฟล์ Excel (ถ้ามี)') }}
+    {{ f.text('starts_on', 'วันเริ่ม', type='date') }}
+    {{ f.text('ends_on', 'วันสิ้นสุด', type='date') }}
+    {{ f.check('activate', 'ใช้รอบนี้เป็นรอบปัจจุบัน') }}
+    {{ f.textarea('note', 'หมายเหตุ', rows=2) }}
+{% endcall %}
+
+{% call f.modal('skCycleGen', 'สร้างแถวประเมินจาก JD', '#', submit='สร้างแถว', sub='ทุกคนที่ Active และผูก JD จะได้แถวประเมินครบตาม requirement — ไม่ทับคะแนน Actual ที่มีอยู่แล้ว') %}
+    {{ f.check('overwrite', 'ปรับ Required ของแถวที่มีอยู่ให้ตรง JD ปัจจุบัน', hint='ใช้เมื่อเพิ่งแก้ระดับที่ต้องการใน JD') }}
+    {{ f.check('ensure_promotion', 'สร้างแถวความพร้อมเลื่อนตำแหน่งให้ทุกคนด้วย', checked=true) }}
+{% endcall %}
+
+{% call f.modal('skCycleClear', 'ล้างผลในรอบ', '#', submit='ล้างผล', danger=true, sub=' ') %}
+    <input type="hidden" name="code_hint">
+    <div class="sk-field sk-field-wide">
+        <label>พิมพ์รหัสรอบเพื่อยืนยัน</label>
+        <input class="sk-input" name="confirm" required autocomplete="off" placeholder="รหัสรอบ">
+    </div>
+{% endcall %}
+
+{% call f.modal('skCycleDel', 'ลบรอบ', '#', submit='ลบรอบถาวร', danger=true, sub=' ') %}
+    <input type="hidden" name="code_hint">
+    <div class="sk-field sk-field-wide">
+        <label>พิมพ์รหัสรอบเพื่อยืนยัน</label>
+        <input class="sk-input" name="confirm" required autocomplete="off" placeholder="รหัสรอบ">
+    </div>
+{% endcall %}
+{% endblock %}

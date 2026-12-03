@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}รายงานสถานะการเบิก{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <!-- Breadcrumb -->
+        <div class="admin-breadcrumb">
+            <a href="{{ url_for('admin.dashboard') }}"><i class="fas fa-home" style="font-size:.7rem"></i> Admin</a>
+            <i class="fas fa-chevron-right ab-sep"></i>
+            <a href="{{ url_for('admin.oil_dashboard') }}">เบิกน้ำมัน</a>
+            <i class="fas fa-chevron-right ab-sep"></i>
+            <span class="ab-current">รายงานสถานะเบิก</span>
+        </div>
+        <h2 class="mb-3">รายงานสถานะการเบิก</h2>
+
+        <!-- Filter Card -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <form method="GET" action="{{ url_for('admin.report_claim_status') }}" class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label for="month" class="form-label">เลือกรอบการเบิก (เดือน)</label>
+                        <select class="form-select" id="month" name="month" onchange="this.form.submit()">
+                            {% for p in periods %}
+                            <option value="{{ p.month_year }}" {% if selected_month==p.month_year %}selected{% endif %}>
+                                {{ p.title }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-8 text-md-end">
+                        <div class="row g-2 justify-content-md-end">
+                            <div class="col-6 col-md-auto">
+                                <a href="{{ url_for('admin.export_claim_report', month=selected_month) }}"
+                                    class="btn btn-success w-100 text-nowrap">
+                                    <i class="fas fa-file-excel me-1"></i>Excel
+                                </a>
+                            </div>
+                            <div class="col-6 col-md-auto">
+                                <a href="{{ url_for('admin.export_claim_report_pdf', month=selected_month) }}"
+                                    class="btn btn-danger w-100 text-nowrap" target="_blank">
+                                    <i class="fas fa-file-pdf me-1"></i>PDF
+                                </a>
+                            </div>
+                            <div class="col-12 col-md-auto">
+                                <a href="{{ url_for('admin.oil_dashboard') }}"
+                                    class="btn btn-secondary w-100 text-nowrap">
+                                    <i class="fas fa-arrow-left me-1"></i>กลับ
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="row g-2 mb-4">
+            <div class="col-4">
+                <div class="card bg-light border-0 shadow-sm h-100">
+                    <div class="card-body text-center p-2">
+                        <small class="text-muted d-block mb-1" style="font-size: 0.7rem;">ทั้งหมด</small>
+                        <h4 class="fw-bold mb-0">{{ total_users }}</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card bg-primary text-white border-0 shadow-sm h-100">
+                    <div class="card-body text-center p-2">
+                        <small class="d-block mb-1 opacity-75" style="font-size: 0.7rem;">เบิกแล้ว</small>
+                        <h4 class="fw-bold mb-0">{{ claimed_count }}</h4>
+                        <div style="font-size: 0.65rem;" class="opacity-75">{{ (claimed_count / total_users * 100)|int
+                            if total_users > 0 else 0 }}%</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="card bg-secondary text-white border-0 shadow-sm h-100">
+                    <div class="card-body text-center p-2">
+                        <small class="d-block mb-1 opacity-75" style="font-size: 0.7rem;">ยังไม่เบิก</small>
+                        <h4 class="fw-bold mb-0">{{ not_claimed_count }}</h4>
+                        <div style="font-size: 0.65rem;" class="opacity-75">{{ (not_claimed_count / total_users *
+                            100)|int if total_users > 0 else 0 }}%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">รายชื่อพนักงาน</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 text-nowrap">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4" style="width: 50px;">#</th>
+                            <th>รหัสพนักงาน</th>
+                            <th>ชื่อ</th>
+                            <th class="text-center">สถานะ</th>
+                            <th>วันที่เบิก</th>
+                            <th>สถานที่</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if user_statuses %}
+                        {% for item in user_statuses %}
+                        <tr class="{% if item.status == 'claimed' %}table-success-soft{% endif %}">
+                            <td class="ps-4">{{ loop.index }}</td>
+                            <td class="font-monospace">{{ item.user.employee_id }}</td>
+                            <td class="fw-medium">{{ item.user.name }}</td>
+                            <td class="text-center">
+                                {% if item.status == 'claimed' %}
+                                <span class="badge bg-success rounded-pill">เบิกแล้ว</span>
+                                {% else %}
+                                <span class="badge bg-secondary rounded-pill">ยังไม่เบิก</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if item.transaction %}
+                                {{ item.transaction.timestamp|thaidate(True) }}
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if item.transaction %}
+                                {{ item.transaction.location_info }}
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">ไม่พบข้อมูล</td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .table-success-soft {
+        background-color: rgba(25, 135, 84, 0.05);
+    }
+</style>
+{% endblock %}

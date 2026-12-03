@@ -1,0 +1,2614 @@
+{% extends "base.html" %}
+
+{% block title %}ตั้งค่าระบบ{% endblock %}
+
+{% block head %}
+<style>
+    .settings-page {
+        --accent: #6366f1;
+        --accent-bg: rgba(99, 102, 241, 0.08);
+        --surface: #ffffff;
+        --surface-alt: #f8fafc;
+        --text-primary: #0f172a;
+        --text-secondary: #64748b;
+        --border: #e2e8f0;
+        --radius: 16px;
+        --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .link-app-card {
+        transition: all 0.3s ease;
+        border: 1px solid var(--border);
+    }
+
+    .link-app-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+        border-color: var(--accent);
+    }
+
+    .link-input-group {
+        background: var(--surface-alt);
+        border-radius: 10px;
+        padding: 2px;
+        border: 1px solid var(--border);
+    }
+
+    .settings-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 2rem;
+    }
+
+    .settings-header h2 {
+        font-weight: 700;
+        color: var(--text-primary);
+        margin: 0;
+        font-size: 1.4rem;
+    }
+
+    .settings-header p {
+        color: var(--text-secondary);
+        margin: 0;
+        font-size: 0.85rem;
+    }
+
+    /* Category Sections */
+    .settings-category {
+        margin-bottom: 2rem;
+    }
+
+    .category-label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid var(--border);
+    }
+
+    .category-label .cat-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        flex-shrink: 0;
+    }
+
+    .category-label h5 {
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: var(--text-primary);
+        margin: 0;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    /* Setting Card */
+    .setting-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.25rem 1.5rem;
+        box-shadow: var(--shadow-sm);
+        margin-bottom: 0.75rem;
+    }
+
+    .setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .setting-info {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        flex: 1;
+    }
+
+    .setting-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+        flex-shrink: 0;
+    }
+
+    .setting-title {
+        font-weight: 600;
+        font-size: 0.95rem;
+        color: var(--text-primary);
+        margin: 0;
+    }
+
+    .setting-desc {
+        font-size: 0.8rem;
+        color: var(--text-secondary);
+        margin: 0;
+    }
+
+    .setting-control .form-check-input {
+        transform: scale(1.4);
+        cursor: pointer;
+    }
+
+    .setting-control .form-check-input:checked {
+        background-color: #10b981;
+        border-color: #10b981;
+    }
+
+    /* Collapsible category */
+    .category-label.collapsible {
+        cursor: pointer;
+        user-select: none;
+    }
+
+    .category-label.collapsible:hover {
+        opacity: 0.8;
+    }
+
+    .collapse-toggle {
+        margin-left: auto;
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        transition: transform 0.3s ease;
+    }
+
+    .collapse-toggle.open {
+        transform: rotate(180deg);
+    }
+
+    .collapsible-body {
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        transition: max-height 0.4s ease, opacity 0.3s ease;
+    }
+
+    .collapsible-body.show {
+        opacity: 1;
+    }
+
+    .status-badge {
+        font-size: 0.72rem;
+        padding: 0.25rem 0.7rem;
+        border-radius: 50px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+
+    .status-badge.on {
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+    }
+
+    .status-badge.off {
+        background: rgba(100, 116, 139, 0.12);
+        color: #475569;
+    }
+
+    /* System Status Radio Cards */
+    .status-options {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.75rem;
+        margin-top: 1rem;
+    }
+
+    .status-option {
+        border: 2px solid var(--border);
+        border-radius: 14px;
+        padding: 1.25rem 1rem;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        background: var(--surface);
+    }
+
+    .status-option:hover {
+        border-color: var(--accent);
+        background: var(--accent-bg);
+    }
+
+    .status-option.active {
+        border-color: var(--accent);
+        background: var(--accent-bg);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+
+    .status-option.active.maintenance-active {
+        border-color: #ef4444;
+        background: rgba(239, 68, 68, 0.06);
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+    }
+
+    .status-option.active.testing-active {
+        border-color: #f59e0b;
+        background: rgba(245, 158, 11, 0.06);
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+    }
+
+    .status-option .opt-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 0.75rem;
+        font-size: 1.25rem;
+    }
+
+    .status-option .opt-title {
+        font-weight: 700;
+        font-size: 0.9rem;
+        color: var(--text-primary);
+    }
+
+    .status-option .opt-desc {
+        font-size: 0.72rem;
+        color: var(--text-secondary);
+        margin-top: 0.25rem;
+    }
+
+    .status-option input[type="radio"] {
+        display: none;
+    }
+
+    .maintenance-msg-area {
+        margin-top: 1rem;
+    }
+
+    .maintenance-msg-area textarea {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0.75rem 1rem;
+        font-size: 0.88rem;
+        width: 100%;
+        resize: vertical;
+        min-height: 60px;
+        transition: border-color 0.2s;
+    }
+
+    .maintenance-msg-area textarea:focus {
+        outline: none;
+        border-color: var(--accent);
+    }
+
+    .save-status-btn {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 0.5rem 1.5rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        margin-top: 0.75rem;
+    }
+
+    .save-status-btn:hover {
+        background: #4f46e5;
+    }
+
+    .save-status-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    /* Domain section */
+    .domain-section {
+        margin-top: 1rem;
+    }
+
+    .domain-input-group {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .domain-input-group input {
+        flex: 1;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.5rem 1rem;
+        font-size: 0.88rem;
+    }
+
+    .domain-input-group input:focus {
+        outline: none;
+        border-color: var(--accent);
+    }
+
+    .domain-input-group button {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        padding: 0.5rem 1.2rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /* Toast */
+    .toast-notification {
+        position: fixed;
+        bottom: 30px;
+        right: 30px;
+        z-index: 9999;
+        min-width: 300px;
+        animation: slideInRight 0.4s ease;
+    }
+
+    @keyframes slideInRight {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .status-options {
+            grid-template-columns: 1fr;
+        }
+
+        .setting-icon {
+            width: 40px;
+            height: 40px;
+            font-size: 1rem;
+        }
+
+        .setting-card {
+            padding: 1rem;
+        }
+    }
+
+    /* Modern settings shell */
+    .settings-hero {
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #a855f7 100%);
+        border-radius: 20px;
+        padding: 1.5rem 1.75rem;
+        color: #fff;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 16px 40px rgba(99, 102, 241, 0.22);
+    }
+
+    .settings-hero h2 {
+        font-weight: 800;
+        font-size: 1.55rem;
+        margin: 0 0 0.35rem;
+        color: #fff;
+    }
+
+    .settings-hero p {
+        margin: 0;
+        opacity: 0.92;
+        font-size: 0.9rem;
+    }
+
+    .settings-shell {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 1.25rem;
+        align-items: start;
+    }
+
+    .settings-sidebar {
+        position: sticky;
+        top: 1rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 0.75rem;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .settings-nav-label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+        padding: 0.35rem 0.75rem 0.65rem;
+    }
+
+    .settings-nav-btn {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        border: none;
+        background: transparent;
+        border-radius: 12px;
+        padding: 0.72rem 0.85rem;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-align: left;
+        transition: all 0.2s ease;
+    }
+
+    .settings-nav-btn i {
+        width: 18px;
+        text-align: center;
+        opacity: 0.85;
+    }
+
+    .settings-nav-btn:hover {
+        background: var(--surface-alt);
+        color: var(--text-primary);
+    }
+
+    .settings-nav-btn.active {
+        background: var(--accent-bg);
+        color: #4338ca;
+        box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.18);
+    }
+
+    .settings-panel {
+        display: none;
+        animation: settingsFadeIn 0.25s ease;
+    }
+
+    .settings-panel.active {
+        display: block;
+    }
+
+    @keyframes settingsFadeIn {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .settings-panel-head {
+        margin-bottom: 1rem;
+    }
+
+    .settings-panel-head h3 {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: var(--text-primary);
+    }
+
+    .settings-panel-head p {
+        margin: 0.25rem 0 0;
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+    }
+
+    .brand-preview-card {
+        background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 1.25rem;
+        margin-bottom: 1rem;
+    }
+
+    .brand-preview-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: 0.85rem 1rem;
+        border-radius: 14px;
+        background: #fff;
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow-sm);
+    }
+
+    .brand-preview-logo {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        object-fit: contain;
+        background: #fff;
+        border: 1px solid var(--border);
+        padding: 2px;
+    }
+
+    .brand-preview-copy strong {
+        display: block;
+        font-size: 0.92rem;
+        color: var(--text-primary);
+    }
+
+    .brand-preview-copy span {
+        display: block;
+        font-size: 0.72rem;
+        color: var(--text-secondary);
+        margin-top: 2px;
+    }
+
+    .spark-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+
+    .spark-chip {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 0.55rem 0.35rem;
+        text-align: center;
+    }
+
+    .spark-chip em {
+        display: block;
+        font-style: normal;
+        font-weight: 800;
+        color: #6366f1;
+        font-size: 0.95rem;
+    }
+
+    .spark-chip span {
+        display: block;
+        font-size: 0.62rem;
+        color: var(--text-secondary);
+        margin-top: 2px;
+        line-height: 1.2;
+    }
+
+    .portal-brand-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .portal-brand-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.45rem 0.75rem;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--text-primary);
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+
+    .portal-brand-tab:hover {
+        border-color: color-mix(in srgb, var(--tab-color, #6366f1) 35%, var(--border));
+    }
+
+    .portal-brand-tab.active {
+        background: color-mix(in srgb, var(--tab-color, #6366f1) 10%, #fff);
+        border-color: color-mix(in srgb, var(--tab-color, #6366f1) 45%, var(--border));
+        box-shadow: 0 4px 12px color-mix(in srgb, var(--tab-color, #6366f1) 18%, transparent);
+    }
+
+    .portal-brand-tab-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: color-mix(in srgb, var(--tab-color, #6366f1) 12%, #fff);
+        color: var(--tab-color, #6366f1);
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .portal-brand-tab-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        padding: 2px;
+    }
+
+    .portal-brand-preview-tile {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.65rem;
+        max-width: 220px;
+        padding: 0.9rem;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        background: #fff;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .portal-brand-preview-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(145deg, var(--preview-color, #6366f1), color-mix(in srgb, var(--preview-color, #6366f1) 68%, #000));
+        color: #fff;
+        font-size: 1.25rem;
+        overflow: hidden;
+        border: 1px solid rgba(15, 23, 42, 0.06);
+        box-shadow: 0 6px 16px color-mix(in srgb, var(--preview-color, #6366f1) 24%, transparent);
+    }
+
+    .portal-brand-preview-icon.is-logo {
+        background: #fff;
+        color: inherit;
+        padding: 3px;
+    }
+
+    .portal-brand-preview-logo {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 12px;
+    }
+
+    .portal-brand-preview-copy strong {
+        display: block;
+        font-size: 0.88rem;
+    }
+
+    .portal-brand-preview-copy span {
+        display: block;
+        font-size: 0.68rem;
+        color: var(--text-secondary);
+        margin-top: 2px;
+        line-height: 1.35;
+    }
+
+    .portal-brand-preview-tag {
+        margin-top: auto;
+    }
+
+    @media (max-width: 640px) {
+        .portal-brand-tabs {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            scrollbar-width: none;
+        }
+        .portal-brand-tabs::-webkit-scrollbar { display: none; }
+        .portal-brand-tab { flex-shrink: 0; }
+        .spark-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    .brand-upload-zone {
+        border: 2px dashed #cbd5e1;
+        border-radius: 16px;
+        padding: 1.25rem;
+        text-align: center;
+        background: var(--surface-alt);
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .brand-upload-zone:hover,
+    .brand-upload-zone.dragover {
+        border-color: #6366f1;
+        background: rgba(99, 102, 241, 0.05);
+    }
+
+    .brand-upload-zone input[type="file"] {
+        display: none;
+    }
+
+    .brand-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        justify-content: flex-end;
+        margin-top: 1rem;
+    }
+
+    @media (max-width: 992px) {
+        .settings-shell {
+            grid-template-columns: 1fr;
+        }
+
+        .settings-sidebar {
+            position: static;
+            display: flex;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            gap: 0.35rem;
+            padding: 0.5rem;
+        }
+
+        .settings-nav-label { display: none; }
+
+        .settings-nav-btn {
+            width: auto;
+            flex-shrink: 0;
+            white-space: nowrap;
+            padding: 0.6rem 0.85rem;
+        }
+
+        .spark-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="settings-page">
+    <div class="row justify-content-center py-4">
+        <div class="col-lg-10">
+
+            <!-- Breadcrumb -->
+            <div class="admin-breadcrumb">
+                <a href="{{ url_for('admin.dashboard') }}"><i class="fas fa-home" style="font-size:.7rem"></i> Admin</a>
+                <i class="fas fa-chevron-right ab-sep"></i>
+                <span class="ab-current">ตั้งค่าระบบ</span>
+            </div>
+
+            <!-- Header -->
+            <div class="settings-hero">
+                <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+                    <div>
+                        <h2><i class="fas fa-sliders-h me-2"></i>ตั้งค่าระบบกลาง</h2>
+                        <p>จัดการสถานะแอป แบรนด์ Kaizen SSO และสิทธิ์เข้าใช้ — ใช้เมนูด้านซ้ายเพื่อสลับหมวด</p>
+                    </div>
+                    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-light btn-sm rounded-pill shadow-sm">
+                        <i class="fas fa-arrow-left me-1"></i> กลับ
+                    </a>
+                </div>
+            </div>
+
+            <div class="settings-shell">
+                <aside class="settings-sidebar" aria-label="เมนูตั้งค่า">
+                    <div class="settings-nav-label">เมนู</div>
+                    <button type="button" class="settings-nav-btn active" data-panel="panel-branding">
+                        <i class="fas fa-palette"></i> แบรนด์ Portal
+                    </button>
+                    <button type="button" class="settings-nav-btn" data-panel="panel-status">
+                        <i class="fas fa-power-off"></i> สถานะระบบ
+                    </button>
+                    <button type="button" class="settings-nav-btn" data-panel="panel-sso">
+                        <i class="fas fa-shield-alt"></i> SSO & Login
+                    </button>
+                    <button type="button" class="settings-nav-btn" data-panel="panel-access">
+                        <i class="fas fa-user-lock"></i> สิทธิ์เข้าใช้
+                    </button>
+                    <button type="button" class="settings-nav-btn" data-panel="panel-links">
+                        <i class="fas fa-link"></i> ลิงก์ด่วน
+                    </button>
+                </aside>
+
+                <div class="settings-main">
+
+            {% include "admin_settings/_portal_branding_panel.html" %}
+
+            <div class="settings-panel" id="panel-status">
+            <!-- ========================================= -->
+            <!-- CATEGORY 1: สถานะระบบ (System Status)     -->
+            <!-- ========================================= -->
+            <div class="settings-category">
+                <div class="category-label collapsible" id="statusCategoryToggle">
+                    <div class="cat-icon" style="background: rgba(239,68,68,0.1); color: #ef4444;">
+                        <i class="fas fa-power-off"></i>
+                    </div>
+                    <h5>สถานะระบบ — แยกตาม App</h5>
+                    <i class="fas fa-chevron-down collapse-toggle" id="statusChevron"></i>
+                </div>
+
+                <div class="collapsible-body" id="statusCategoryBody">
+                    <!-- ===== Oil App Status ===== -->
+                    <div class="setting-card app-status-panel" data-app="oil">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(245,158,11,0.1); color: #f59e0b;">
+                                    <i class="fas fa-wine-bottle"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">เบิกน้ำมันพืช</div>
+                                    <div class="setting-desc">ตั้งสถานะระบบเบิกน้ำมัน — มีผลต่อ User ทันที</div>
+                                </div>
+                            </div>
+                            <div>
+                                <span
+                                    class="status-badge {{ 'on' if oil_status == 'normal' else 'off' }} app-status-badge">
+                                    {% if oil_status == 'normal' %}
+                                    <i class="fas fa-check-circle"></i> ปกติ
+                                    {% elif oil_status == 'maintenance' %}
+                                    <i class="fas fa-tools"></i> ปิดระบบ
+                                    {% else %}
+                                    <i class="fas fa-flask"></i> ทดสอบ
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="status-options">
+                            <label class="status-option {{ 'active' if oil_status == 'normal' else '' }}"
+                                data-status="normal">
+                                <input type="radio" name="oil_status" value="normal" {{ 'checked' if
+                                    oil_status=='normal' else '' }}>
+                                <div class="opt-icon" style="background: rgba(16,185,129,0.12); color: #10b981;"><i
+                                        class="fas fa-check-circle"></i></div>
+                                <div class="opt-title">ปกติ</div>
+                                <div class="opt-desc">เปิดใช้งานตามปกติ</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active maintenance-active' if oil_status == 'maintenance' else '' }}"
+                                data-status="maintenance">
+                                <input type="radio" name="oil_status" value="maintenance" {{ 'checked' if
+                                    oil_status=='maintenance' else '' }}>
+                                <div class="opt-icon" style="background: rgba(239,68,68,0.12); color: #ef4444;"><i
+                                        class="fas fa-tools"></i></div>
+                                <div class="opt-title">ปิดระบบ</div>
+                                <div class="opt-desc">User เข้าไม่ได้</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active testing-active' if oil_status == 'testing' else '' }}"
+                                data-status="testing">
+                                <input type="radio" name="oil_status" value="testing" {{ 'checked' if
+                                    oil_status=='testing' else '' }}>
+                                <div class="opt-icon" style="background: rgba(245,158,11,0.12); color: #f59e0b;"><i
+                                        class="fas fa-flask"></i></div>
+                                <div class="opt-title">ทดสอบ</div>
+                                <div class="opt-desc">แสดงป้าย BETA</div>
+                            </label>
+                        </div>
+                        <div class="maintenance-msg-area"
+                            style="{{ '' if oil_status == 'maintenance' else 'display:none;' }}">
+                            <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">
+                                <i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)
+                            </label>
+                            <textarea class="app-msg"
+                                placeholder="เช่น ระบบจะกลับมาใช้งานได้ในเวลา 14:00 น.">{{ oil_maintenance_message }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="save-status-btn save-app-status-btn">
+                                <i class="fas fa-save me-1"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ===== Car App Status ===== -->
+                    <div class="setting-card app-status-panel" data-app="car">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(14,165,233,0.1); color: #0ea5e9;">
+                                    <i class="fas fa-car-side"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">จองรถบริษัท</div>
+                                    <div class="setting-desc">ตั้งสถานะระบบจองรถ — มีผลต่อ User ทันที</div>
+                                </div>
+                            </div>
+                            <div>
+                                <span
+                                    class="status-badge {{ 'on' if car_status == 'normal' else 'off' }} app-status-badge">
+                                    {% if car_status == 'normal' %}
+                                    <i class="fas fa-check-circle"></i> ปกติ
+                                    {% elif car_status == 'maintenance' %}
+                                    <i class="fas fa-tools"></i> ปิดระบบ
+                                    {% else %}
+                                    <i class="fas fa-flask"></i> ทดสอบ
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="status-options">
+                            <label class="status-option {{ 'active' if car_status == 'normal' else '' }}"
+                                data-status="normal">
+                                <input type="radio" name="car_status" value="normal" {{ 'checked' if
+                                    car_status=='normal' else '' }}>
+                                <div class="opt-icon" style="background: rgba(16,185,129,0.12); color: #10b981;"><i
+                                        class="fas fa-check-circle"></i></div>
+                                <div class="opt-title">ปกติ</div>
+                                <div class="opt-desc">เปิดใช้งานตามปกติ</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active maintenance-active' if car_status == 'maintenance' else '' }}"
+                                data-status="maintenance">
+                                <input type="radio" name="car_status" value="maintenance" {{ 'checked' if
+                                    car_status=='maintenance' else '' }}>
+                                <div class="opt-icon" style="background: rgba(239,68,68,0.12); color: #ef4444;"><i
+                                        class="fas fa-tools"></i></div>
+                                <div class="opt-title">ปิดระบบ</div>
+                                <div class="opt-desc">User เข้าไม่ได้</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active testing-active' if car_status == 'testing' else '' }}"
+                                data-status="testing">
+                                <input type="radio" name="car_status" value="testing" {{ 'checked' if
+                                    car_status=='testing' else '' }}>
+                                <div class="opt-icon" style="background: rgba(245,158,11,0.12); color: #f59e0b;"><i
+                                        class="fas fa-flask"></i></div>
+                                <div class="opt-title">ทดสอบ</div>
+                                <div class="opt-desc">แสดงป้าย BETA</div>
+                            </label>
+                        </div>
+                        <div class="maintenance-msg-area"
+                            style="{{ '' if car_status == 'maintenance' else 'display:none;' }}">
+                            <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">
+                                <i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)
+                            </label>
+                            <textarea class="app-msg"
+                                placeholder="เช่น ระบบจะกลับมาใช้งานได้ในเวลา 14:00 น.">{{ car_maintenance_message }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="save-status-btn save-app-status-btn">
+                                <i class="fas fa-save me-1"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ===== LMS App Status ===== -->
+                    <div class="setting-card app-status-panel" data-app="lms">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                                    <i class="fas fa-graduation-cap"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">ระบบเรียนรู้ LMS</div>
+                                    <div class="setting-desc">ตั้งสถานะระบบ LMS — มีผลต่อ User ทันที</div>
+                                </div>
+                            </div>
+                            <div>
+                                <span
+                                    class="status-badge {{ 'on' if lms_status == 'normal' else 'off' }} app-status-badge">
+                                    {% if lms_status == 'normal' %}
+                                    <i class="fas fa-check-circle"></i> ปกติ
+                                    {% elif lms_status == 'maintenance' %}
+                                    <i class="fas fa-tools"></i> ปิดระบบ
+                                    {% else %}
+                                    <i class="fas fa-flask"></i> ทดสอบ
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="status-options">
+                            <label class="status-option {{ 'active' if lms_status == 'normal' else '' }}"
+                                data-status="normal">
+                                <input type="radio" name="lms_status" value="normal" {{ 'checked' if
+                                    lms_status=='normal' else '' }}>
+                                <div class="opt-icon" style="background: rgba(16,185,129,0.12); color: #10b981;"><i
+                                        class="fas fa-check-circle"></i></div>
+                                <div class="opt-title">ปกติ</div>
+                                <div class="opt-desc">เปิดใช้งานตามปกติ</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active maintenance-active' if lms_status == 'maintenance' else '' }}"
+                                data-status="maintenance">
+                                <input type="radio" name="lms_status" value="maintenance" {{ 'checked' if
+                                    lms_status=='maintenance' else '' }}>
+                                <div class="opt-icon" style="background: rgba(239,68,68,0.12); color: #ef4444;"><i
+                                        class="fas fa-tools"></i></div>
+                                <div class="opt-title">ปิดระบบ</div>
+                                <div class="opt-desc">User เข้าไม่ได้</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active testing-active' if lms_status == 'testing' else '' }}"
+                                data-status="testing">
+                                <input type="radio" name="lms_status" value="testing" {{ 'checked' if
+                                    lms_status=='testing' else '' }}>
+                                <div class="opt-icon" style="background: rgba(245,158,11,0.12); color: #f59e0b;"><i
+                                        class="fas fa-flask"></i></div>
+                                <div class="opt-title">ทดสอบ</div>
+                                <div class="opt-desc">แสดงป้าย BETA</div>
+                            </label>
+                        </div>
+                        <div class="maintenance-msg-area"
+                            style="{{ '' if lms_status == 'maintenance' else 'display:none;' }}">
+                            <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">
+                                <i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)
+                            </label>
+                            <textarea class="app-msg"
+                                placeholder="เช่น ระบบจะกลับมาใช้งานได้ในเวลา 14:00 น.">{{ lms_maintenance_message }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="save-status-btn save-app-status-btn">
+                                <i class="fas fa-save me-1"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ===== Oil Sales App Status ===== -->
+                    <div class="setting-card app-status-panel" data-app="oil_sales">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(139,92,246,0.1); color: #8b5cf6;">
+                                    <i class="fas fa-shopping-basket"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">สั่งซื้อน้ำมันราคาพิเศษ</div>
+                                    <div class="setting-desc">ตั้งสถานะระบบสั่งซื้อน้ำมัน — มีผลต่อ User ทันที</div>
+                                </div>
+                            </div>
+                            <div>
+                                <span
+                                    class="status-badge {{ 'on' if oil_sales_status == 'normal' else 'off' }} app-status-badge">
+                                    {% if oil_sales_status == 'normal' %}
+                                    <i class="fas fa-check-circle"></i> ปกติ
+                                    {% elif oil_sales_status == 'maintenance' %}
+                                    <i class="fas fa-tools"></i> ปิดระบบ
+                                    {% else %}
+                                    <i class="fas fa-flask"></i> ทดสอบ
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="status-options">
+                            <label class="status-option {{ 'active' if oil_sales_status == 'normal' else '' }}"
+                                data-status="normal">
+                                <input type="radio" name="oil_sales_status" value="normal" {{ 'checked' if
+                                    oil_sales_status=='normal' else '' }}>
+                                <div class="opt-icon" style="background: rgba(16,185,129,0.12); color: #10b981;"><i
+                                        class="fas fa-check-circle"></i></div>
+                                <div class="opt-title">ปกติ</div>
+                                <div class="opt-desc">เปิดใช้งานตามปกติ</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active maintenance-active' if oil_sales_status == 'maintenance' else '' }}"
+                                data-status="maintenance">
+                                <input type="radio" name="oil_sales_status" value="maintenance" {{ 'checked' if
+                                    oil_sales_status=='maintenance' else '' }}>
+                                <div class="opt-icon" style="background: rgba(239,68,68,0.12); color: #ef4444;"><i
+                                        class="fas fa-tools"></i></div>
+                                <div class="opt-title">ปิดระบบ</div>
+                                <div class="opt-desc">User เข้าไม่ได้</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active testing-active' if oil_sales_status == 'testing' else '' }}"
+                                data-status="testing">
+                                <input type="radio" name="oil_sales_status" value="testing" {{ 'checked' if
+                                    oil_sales_status=='testing' else '' }}>
+                                <div class="opt-icon" style="background: rgba(245,158,11,0.12); color: #f59e0b;"><i
+                                        class="fas fa-flask"></i></div>
+                                <div class="opt-title">ทดสอบ</div>
+                                <div class="opt-desc">แสดงป้าย BETA</div>
+                            </label>
+                        </div>
+                        <div class="maintenance-msg-area"
+                            style="{{ '' if oil_sales_status == 'maintenance' else 'display:none;' }}">
+                            <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">
+                                <i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)
+                            </label>
+                            <textarea class="app-msg"
+                                placeholder="เช่น ระบบจะกลับมาใช้งานได้ในเวลา 14:00 น.">{{ oil_sales_maintenance_message }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="save-status-btn save-app-status-btn">
+                                <i class="fas fa-save me-1"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ===== Kaizen App Status ===== -->
+                    <div class="setting-card app-status-panel" data-app="kaizen">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(16,185,129,0.1); color: #10b981;">
+                                    <i class="fas fa-lightbulb"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">{{ kaizen_branding.app_name }}</div>
+                                    <div class="setting-desc">ตั้งสถานะระบบ {{ kaizen_branding.app_name }} — มีผลต่อ User ทันที</div>
+                                </div>
+                            </div>
+                            <div>
+                                <span
+                                    class="status-badge {{ 'on' if kaizen_status == 'normal' else 'off' }} app-status-badge">
+                                    {% if kaizen_status == 'normal' %}
+                                    <i class="fas fa-check-circle"></i> ปกติ
+                                    {% elif kaizen_status == 'maintenance' %}
+                                    <i class="fas fa-tools"></i> ปิดระบบ
+                                    {% else %}
+                                    <i class="fas fa-flask"></i> ทดสอบ
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="status-options">
+                            <label class="status-option {{ 'active' if kaizen_status == 'normal' else '' }}"
+                                data-status="normal">
+                                <input type="radio" name="kaizen_status" value="normal" {{ 'checked' if
+                                    kaizen_status=='normal' else '' }}>
+                                <div class="opt-icon" style="background: rgba(16,185,129,0.12); color: #10b981;"><i
+                                        class="fas fa-check-circle"></i></div>
+                                <div class="opt-title">ปกติ</div>
+                                <div class="opt-desc">เปิดใช้งานตามปกติ</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active maintenance-active' if kaizen_status == 'maintenance' else '' }}"
+                                data-status="maintenance">
+                                <input type="radio" name="kaizen_status" value="maintenance" {{ 'checked' if
+                                    kaizen_status=='maintenance' else '' }}>
+                                <div class="opt-icon" style="background: rgba(239,68,68,0.12); color: #ef4444;"><i
+                                        class="fas fa-tools"></i></div>
+                                <div class="opt-title">ปิดระบบ</div>
+                                <div class="opt-desc">User เข้าไม่ได้</div>
+                            </label>
+                            <label
+                                class="status-option {{ 'active testing-active' if kaizen_status == 'testing' else '' }}"
+                                data-status="testing">
+                                <input type="radio" name="kaizen_status" value="testing" {{ 'checked' if
+                                    kaizen_status=='testing' else '' }}>
+                                <div class="opt-icon" style="background: rgba(245,158,11,0.12); color: #f59e0b;"><i
+                                        class="fas fa-flask"></i></div>
+                                <div class="opt-title">ทดสอบ</div>
+                                <div class="opt-desc">แสดงป้าย BETA</div>
+                            </label>
+                        </div>
+                        <div class="maintenance-msg-area"
+                            style="{{ '' if kaizen_status == 'maintenance' else 'display:none;' }}">
+                            <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">
+                                <i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)
+                            </label>
+                            <textarea class="app-msg"
+                                placeholder="เช่น ระบบจะกลับมาใช้งานได้ในเวลา 14:00 น.">{{ kaizen_maintenance_message }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="save-status-btn save-app-status-btn">
+                                <i class="fas fa-save me-1"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ===== Uniform App Status ===== -->
+                    <div class="setting-card app-status-panel" data-app="uniform">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(196,163,90,0.14); color: #b45309;">
+                                    <i class="fas fa-shirt"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">ชุดยูนิฟอร์ม</div>
+                                    <div class="setting-desc">ตั้งสถานะร้านค้าเสื้อ-กางเกงพนักงาน — มีผลต่อ User ทันที</div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="status-badge {{ 'on' if uniform_status == 'normal' else 'off' }} app-status-badge">
+                                    {% if uniform_status == 'normal' %}
+                                    <i class="fas fa-check-circle"></i> ปกติ
+                                    {% elif uniform_status == 'maintenance' %}
+                                    <i class="fas fa-tools"></i> ปิดระบบ
+                                    {% else %}
+                                    <i class="fas fa-flask"></i> ทดสอบ
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="status-options">
+                            <label class="status-option {{ 'active' if uniform_status == 'normal' else '' }}" data-status="normal">
+                                <input type="radio" name="uniform_status" value="normal" {{ 'checked' if uniform_status=='normal' else '' }}>
+                                <div class="opt-icon" style="background: rgba(16,185,129,0.12); color: #10b981;"><i class="fas fa-check-circle"></i></div>
+                                <div class="opt-title">ปกติ</div>
+                                <div class="opt-desc">เปิดใช้งานตามปกติ</div>
+                            </label>
+                            <label class="status-option {{ 'active maintenance-active' if uniform_status == 'maintenance' else '' }}" data-status="maintenance">
+                                <input type="radio" name="uniform_status" value="maintenance" {{ 'checked' if uniform_status=='maintenance' else '' }}>
+                                <div class="opt-icon" style="background: rgba(239,68,68,0.12); color: #ef4444;"><i class="fas fa-tools"></i></div>
+                                <div class="opt-title">ปิดระบบ</div>
+                                <div class="opt-desc">User เข้าไม่ได้</div>
+                            </label>
+                            <label class="status-option {{ 'active testing-active' if uniform_status == 'testing' else '' }}" data-status="testing">
+                                <input type="radio" name="uniform_status" value="testing" {{ 'checked' if uniform_status=='testing' else '' }}>
+                                <div class="opt-icon" style="background: rgba(245,158,11,0.12); color: #f59e0b;"><i class="fas fa-flask"></i></div>
+                                <div class="opt-title">ทดสอบ</div>
+                                <div class="opt-desc">แสดงป้าย BETA</div>
+                            </label>
+                        </div>
+                        <div class="maintenance-msg-area" style="{{ '' if uniform_status == 'maintenance' else 'display:none;' }}">
+                            <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">
+                                <i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)
+                            </label>
+                            <textarea class="app-msg" placeholder="เช่น ระบบจะกลับมาใช้งานได้ในเวลา 14:00 น.">{{ uniform_maintenance_message }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="save-status-btn save-app-status-btn">
+                                <i class="fas fa-save me-1"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ===== Skill Matrix App Status ===== -->
+                    <div class="setting-card app-status-panel" data-app="skill">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(15,118,110,0.12); color: #0f766e;">
+                                    <i class="fas fa-table-cells"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">Skill Matrix</div>
+                                    <div class="setting-desc">ตั้งสถานะระบบสมรรถนะ / JD / IDP — มีผลต่อ User ทันที</div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="status-badge {{ 'on' if skill_status == 'normal' else 'off' }} app-status-badge">
+                                    {% if skill_status == 'normal' %}
+                                    <i class="fas fa-check-circle"></i> ปกติ
+                                    {% elif skill_status == 'maintenance' %}
+                                    <i class="fas fa-tools"></i> ปิดระบบ
+                                    {% else %}
+                                    <i class="fas fa-flask"></i> ทดสอบ
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="status-options">
+                            <label class="status-option {{ 'active' if skill_status == 'normal' else '' }}" data-status="normal">
+                                <input type="radio" name="skill_status" value="normal" {{ 'checked' if skill_status=='normal' else '' }}>
+                                <div class="opt-icon" style="background: rgba(16,185,129,0.12); color: #10b981;"><i class="fas fa-check-circle"></i></div>
+                                <div class="opt-title">ปกติ</div>
+                                <div class="opt-desc">เปิดใช้งานตามปกติ</div>
+                            </label>
+                            <label class="status-option {{ 'active maintenance-active' if skill_status == 'maintenance' else '' }}" data-status="maintenance">
+                                <input type="radio" name="skill_status" value="maintenance" {{ 'checked' if skill_status=='maintenance' else '' }}>
+                                <div class="opt-icon" style="background: rgba(239,68,68,0.12); color: #ef4444;"><i class="fas fa-tools"></i></div>
+                                <div class="opt-title">ปิดระบบ</div>
+                                <div class="opt-desc">User เข้าไม่ได้</div>
+                            </label>
+                            <label class="status-option {{ 'active testing-active' if skill_status == 'testing' else '' }}" data-status="testing">
+                                <input type="radio" name="skill_status" value="testing" {{ 'checked' if skill_status=='testing' else '' }}>
+                                <div class="opt-icon" style="background: rgba(245,158,11,0.12); color: #f59e0b;"><i class="fas fa-flask"></i></div>
+                                <div class="opt-title">ทดสอบ</div>
+                                <div class="opt-desc">แสดงป้าย BETA</div>
+                            </label>
+                        </div>
+                        <div class="maintenance-msg-area" style="{{ '' if skill_status == 'maintenance' else 'display:none;' }}">
+                            <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">
+                                <i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)
+                            </label>
+                            <textarea class="app-msg" placeholder="เช่น ระบบจะกลับมาใช้งานได้ในเวลา 14:00 น.">{{ skill_maintenance_message }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="save-status-btn save-app-status-btn">
+                                <i class="fas fa-save me-1"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ===== Recruitment App Status ===== -->
+                    <div class="setting-card app-status-panel" data-app="recruit">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(15,61,50,0.12); color: #0f3d32;">
+                                    <i class="fas fa-user-plus"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">TVOP Smart Recruit</div>
+                                    <div class="setting-desc">ตั้งสถานะระบบรับสมัคร — ผู้สรรหายังเข้าได้เมื่อปิดระบบ</div>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="status-badge {{ 'on' if recruit_status == 'normal' else 'off' }} app-status-badge">
+                                    {% if recruit_status == 'normal' %}
+                                    <i class="fas fa-check-circle"></i> ปกติ
+                                    {% elif recruit_status == 'maintenance' %}
+                                    <i class="fas fa-tools"></i> ปิดระบบ
+                                    {% else %}
+                                    <i class="fas fa-flask"></i> ทดสอบ
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="status-options">
+                            <label class="status-option {{ 'active' if recruit_status == 'normal' else '' }}" data-status="normal">
+                                <input type="radio" name="recruit_status" value="normal" {{ 'checked' if recruit_status=='normal' else '' }}>
+                                <div class="opt-icon" style="background: rgba(16,185,129,0.12); color: #10b981;"><i class="fas fa-check-circle"></i></div>
+                                <div class="opt-title">ปกติ</div>
+                                <div class="opt-desc">เปิดใช้งานตามปกติ</div>
+                            </label>
+                            <label class="status-option {{ 'active maintenance-active' if recruit_status == 'maintenance' else '' }}" data-status="maintenance">
+                                <input type="radio" name="recruit_status" value="maintenance" {{ 'checked' if recruit_status=='maintenance' else '' }}>
+                                <div class="opt-icon" style="background: rgba(239,68,68,0.12); color: #ef4444;"><i class="fas fa-tools"></i></div>
+                                <div class="opt-title">ปิดระบบ</div>
+                                <div class="opt-desc">User เข้าไม่ได้</div>
+                            </label>
+                            <label class="status-option {{ 'active testing-active' if recruit_status == 'testing' else '' }}" data-status="testing">
+                                <input type="radio" name="recruit_status" value="testing" {{ 'checked' if recruit_status=='testing' else '' }}>
+                                <div class="opt-icon" style="background: rgba(245,158,11,0.12); color: #f59e0b;"><i class="fas fa-flask"></i></div>
+                                <div class="opt-title">ทดสอบ</div>
+                                <div class="opt-desc">แสดงป้าย BETA</div>
+                            </label>
+                        </div>
+                        <div class="maintenance-msg-area" style="{{ '' if recruit_status == 'maintenance' else 'display:none;' }}">
+                            <label style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary);">
+                                <i class="fas fa-comment-alt me-1"></i> ข้อความแจ้งผู้ใช้ (ไม่บังคับ)
+                            </label>
+                            <textarea class="app-msg" placeholder="เช่น ระบบรับสมัครจะกลับมาใช้งานได้ในเวลา 14:00 น.">{{ recruit_maintenance_message }}</textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button class="save-status-btn save-app-status-btn">
+                                <i class="fas fa-save me-1"></i> บันทึก
+                            </button>
+                        </div>
+                    </div>
+                </div> <!-- end collapsible-body -->
+            </div>
+            </div><!-- /panel-status -->
+
+            <div class="settings-panel" id="panel-sso">
+            <!-- ========================================= -->
+            <!-- CATEGORY 2: การตั้งค่า SSO & Login         -->
+            <!-- ========================================= -->
+            <div class="settings-category">
+                <div class="category-label collapsible" id="ssoCategoryToggle">
+                    <div class="cat-icon" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    <h5>การตั้งค่า SSO & LOGIN</h5>
+                    <i class="fas fa-chevron-down collapse-toggle" id="ssoChevron"></i>
+                </div>
+
+                <div class="collapsible-body" id="ssoCategoryBody">
+
+                    <!-- SSO Type -->
+                    <div class="setting-card">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(14,165,233,0.1); color: #0ea5e9;">
+                                    <i class="fas fa-network-wired"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">ระบบ SSO หลัก (Primary SSO)</div>
+                                    <div class="setting-desc">เลือกระบบ SSO ที่ต้องการใช้เป็นหลักสำหรับ Login</div>
+                                </div>
+                            </div>
+                            <div>
+                                <select id="ssoTypeSelect" class="form-select border-0 bg-light fw-bold text-primary"
+                                    style="cursor: pointer; box-shadow: none; border-radius: 10px; font-size: 0.88rem;">
+                                    <option value="oneid" {{ 'selected' if sso_type=='oneid' else '' }}>OnePlatform
+                                        (OneID)
+                                    </option>
+                                    <option value="msad" {{ 'selected' if sso_type=='msad' else '' }}>Microsoft (AD)
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Auto Login OneID -->
+                    <div class="setting-card">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(16,185,129,0.1); color: #10b981;">
+                                    <i class="fas fa-sign-in-alt"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">Auto Login OneID SSO</div>
+                                    <div class="setting-desc">Redirect ไป OneID อัตโนมัติเมื่อเข้าหน้า Login</div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="status-badge {{ 'on' if auto_login_oneid else 'off' }}"
+                                    id="autoLoginStatus">
+                                    <i
+                                        class="fas {{ 'fa-check-circle' if auto_login_oneid else 'fa-times-circle' }}"></i>
+                                    <span id="autoLoginStatusText">{{ 'เปิด' if auto_login_oneid else 'ปิด' }}</span>
+                                </span>
+                                <div class="form-check form-switch setting-control ms-1">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="autoLoginToggle"
+                                        {{ 'checked' if auto_login_oneid else '' }}>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Auto Login MS AD -->
+                    <div class="setting-card">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                                    <i class="fab fa-windows"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">Auto Login Microsoft (AD)</div>
+                                    <div class="setting-desc">Redirect ไป Microsoft อัตโนมัติ (ขึ้นกับ SSO ที่เลือก)
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="status-badge {{ 'on' if auto_login_msad else 'off' }}"
+                                    id="autoLoginMsadStatus">
+                                    <i
+                                        class="fas {{ 'fa-check-circle' if auto_login_msad else 'fa-times-circle' }}"></i>
+                                    <span id="autoLoginMsadStatusText">{{ 'เปิด' if auto_login_msad else 'ปิด' }}</span>
+                                </span>
+                                <div class="form-check form-switch setting-control ms-1">
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                        id="autoLoginMsadToggle" {{ 'checked' if auto_login_msad else '' }}>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Domain Email -->
+                    <div class="setting-card">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(168,85,247,0.1); color: #a855f7;">
+                                    <i class="fas fa-envelope-open-text"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">Domain Email ที่อนุญาต</div>
+                                    <div class="setting-desc">ระบุ Domain ที่สามารถ Login ผ่าน SSO ได้</div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="status-badge {{ 'on' if domain_check_enabled else 'off' }}"
+                                    id="domainCheckStatus">
+                                    <i
+                                        class="fas {{ 'fa-check-circle' if domain_check_enabled else 'fa-times-circle' }}"></i>
+                                    <span id="domainCheckStatusText">{{ 'เปิด' if domain_check_enabled else 'ปิด'
+                                        }}</span>
+                                </span>
+                                <div class="form-check form-switch setting-control ms-1">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="domainCheckToggle"
+                                        {{ 'checked' if domain_check_enabled else '' }}>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Domain check disabled message -->
+                        <div id="domainCheckDisabledMsg"
+                            class="mt-3 {{ '' if not domain_check_enabled else 'd-none' }}">
+                            <div class="alert alert-warning d-flex align-items-center mb-0"
+                                style="border-radius: 0.75rem; font-size: 0.85rem; border: none; background: rgba(245,158,11,0.08);">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                <span>ระบบไม่ตรวจสอบ Domain — ทุก Email สามารถเข้าสู่ระบบผ่าน SSO ได้</span>
+                            </div>
+                        </div>
+
+                        <!-- Domain management area -->
+                        <div id="domainManagementArea"
+                            class="domain-section {{ 'd-none' if not domain_check_enabled else '' }}">
+                            <form method="POST" action="{{ url_for('admin.add_domain') }}" class="mb-3 mt-3">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <div class="domain-input-group">
+                                    <input type="text" name="domain" placeholder="เช่น example.com" required
+                                        pattern="[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}">
+                                    <button type="submit"><i class="fas fa-plus me-1"></i> เพิ่ม Domain</button>
+                                </div>
+                            </form>
+
+                            {% if domains %}
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0" id="domainTable"
+                                    style="font-size: 0.88rem;">
+                                    <thead class="bg-light">
+                                        <tr>
+                                            <th class="border-0 fw-bold text-muted" style="width: 50px;">#</th>
+                                            <th class="border-0 fw-bold text-muted">Domain</th>
+                                            <th class="border-0 fw-bold text-muted text-center" style="width: 120px;">
+                                                สถานะ
+                                            </th>
+                                            <th class="border-0 fw-bold text-muted text-center" style="width: 160px;">
+                                                จัดการ
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for domain in domains %}
+                                        <tr id="domain-row-{{ domain.id }}">
+                                            <td class="text-muted">{{ loop.index }}</td>
+                                            <td>
+                                                <i class="fas fa-at text-primary me-1"></i>
+                                                <span class="fw-semibold">{{ domain.domain }}</span>
+                                            </td>
+                                            <td class="text-center">
+                                                <span id="domain-badge-{{ domain.id }}"
+                                                    class="status-badge {{ 'on' if domain.is_active else 'off' }}">
+                                                    <i
+                                                        class="fas {{ 'fa-check-circle' if domain.is_active else 'fa-times-circle' }}"></i>
+                                                    <span id="domain-text-{{ domain.id }}">{{ 'เปิด' if domain.is_active
+                                                        else 'ปิด' }}</span>
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <div class="btn-group" role="group">
+                                                    <button type="button"
+                                                        class="btn btn-sm btn-outline-primary rounded-start-pill px-3 toggle-domain-btn"
+                                                        data-domain-id="{{ domain.id }}">
+                                                        <i class="fas {{ 'fa-toggle-on' if domain.is_active else 'fa-toggle-off' }}"
+                                                            id="domain-toggle-icon-{{ domain.id }}"></i>
+                                                    </button>
+                                                    <form method="POST"
+                                                        action="{{ url_for('admin.delete_domain', domain_id=domain.id) }}"
+                                                        class="d-inline"
+                                                        onsubmit="return confirm('ต้องการลบ Domain @{{ domain.domain }} ใช่หรือไม่?');">
+                                                        <input type="hidden" name="csrf_token"
+                                                            value="{{ csrf_token() }}">
+                                                        <button type="submit"
+                                                            class="btn btn-sm btn-outline-danger rounded-end-pill px-3">
+                                                            <i class="fas fa-trash-alt"></i>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div class="text-center py-4" style="color: var(--text-secondary);">
+                                <i class="fas fa-inbox d-block mb-2" style="font-size: 2rem; opacity: 0.3;"></i>
+                                <div style="font-size: 0.88rem;">ยังไม่มี Domain ที่กำหนด</div>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div> <!-- end sso collapsible-body -->
+            </div>
+            </div><!-- /panel-sso -->
+
+            <div class="settings-panel" id="panel-access">
+            <!-- ========================================= -->
+            <!-- CATEGORY 3: การควบคุมการเข้าถึง (Access Control) -->
+            <!-- ========================================= -->
+            <div class="settings-category">
+                <div class="category-label collapsible" id="accessCategoryToggle">
+                    <div class="cat-icon" style="background: rgba(245,158,11,0.1); color: #f59e0b;">
+                        <i class="fas fa-user-lock"></i>
+                    </div>
+                    <h5>การควบคุมการเข้าถึง (Access Control)</h5>
+                    <i class="fas fa-chevron-down collapse-toggle" id="accessChevron"></i>
+                </div>
+
+                <div class="collapsible-body" id="accessCategoryBody">
+                    <div class="setting-card">
+                        <div class="setting-row">
+                            <div class="setting-info">
+                                <div class="setting-icon" style="background: rgba(239,68,68,0.1); color: #ef4444;">
+                                    <i class="fas fa-id-card-clip"></i>
+                                </div>
+                                <div>
+                                    <div class="setting-title">กำหนดช่วงรหัสพนักงาน (ID Range)</div>
+                                    <div class="setting-desc">อนุญาตเฉพาะรหัสพนักงานในช่วงที่กำหนด (เช่น 0000 - 9999)
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="status-badge {{ 'on' if access_range_enabled else 'off' }}"
+                                    id="accessRangeStatus">
+                                    <i
+                                        class="fas {{ 'fa-check-circle' if access_range_enabled else 'fa-times-circle' }}"></i>
+                                    <span id="accessRangeStatusText">{{ 'เปิด' if access_range_enabled else 'ปิด'
+                                        }}</span>
+                                </span>
+                                <div class="form-check form-switch setting-control ms-1">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="accessRangeToggle"
+                                        {{ 'checked' if access_range_enabled else '' }}>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-top">
+                            <div class="row g-3 align-items-center mb-3">
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-bold text-muted mb-1">เริ่มต้น (Start)</label>
+                                    <input type="text" id="accessRangeStart" class="form-control form-control-sm"
+                                        value="{{ access_range_start }}" placeholder="เช่น 0000">
+                                </div>
+                                <div class="col-md-2 text-center pt-3 d-none d-md-block">
+                                    <i class="fas fa-arrow-right text-muted"></i>
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-bold text-muted mb-1">สิ้นสุด (End)</label>
+                                    <input type="text" id="accessRangeEnd" class="form-control form-control-sm"
+                                        value="{{ access_range_end }}" placeholder="เช่น 9999">
+                                </div>
+                            </div>
+
+                            {% if current_user.is_superadmin %}
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold text-muted mb-1">
+                                    <i class="fas fa-user-shield me-1"></i> รายชื่อ Bypass (เฉพาะ Superadmin)
+                                </label>
+                                <textarea id="accessBypassIds" class="form-control form-control-sm" rows="2"
+                                    placeholder="ระบุรหัสพนักงาน คั่นด้วยเครื่องหมายจุลภาค (,) เช่น admin,1234,5678">{{ access_bypass_ids }}</textarea>
+                                <div class="form-text mt-1" style="font-size: 0.75rem;">รหัสเหล่านี้จะเข้าสู่ระบบได้เสมอ
+                                    แม้ไม่อยู่ในช่วง Range ที่กำหนด</div>
+                            </div>
+                            {% endif %}
+
+                            <div class="d-flex justify-content-end">
+                                <button class="save-status-btn" id="saveAccessControlBtn">
+                                    <i class="fas fa-save me-1"></i> บันทึกการตั้งค่า
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div> <!-- end access collapsible-body -->
+            </div>
+            </div><!-- /panel-access -->
+
+            <div class="settings-panel" id="panel-links">
+            <!-- ========================================= -->
+            <!-- CATEGORY 4: จัดการลิงก์ทางเข้า (Direct Links) -->
+            <!-- ========================================= -->
+            <div class="settings-category">
+                <div class="category-label collapsible" id="linksCategoryToggle">
+                    <div class="cat-icon" style="background: rgba(16,185,129,0.1); color: #10b981;">
+                        <i class="fas fa-link"></i>
+                    </div>
+                    <h5>จัดการลิงก์ทางเข้า (Direct Links)</h5>
+                    <i class="fas fa-chevron-down collapse-toggle" id="linksChevron"></i>
+                </div>
+
+                <div class="collapsible-body" id="linksCategoryBody">
+                    <div class="row g-3">
+                        <!-- Oil App -->
+                        <div class="col-md-6">
+                            <div class="setting-card h-100 link-app-card">
+                                <div class="setting-info mb-3">
+                                    <div class="setting-icon" style="background: rgba(245,158,11,0.1); color: #f59e0b;">
+                                        <i class="fas fa-wine-bottle"></i>
+                                    </div>
+                                    <div>
+                                        <div class="setting-title">ระบบเบิกน้ำมันพืช</div>
+                                        <div class="setting-desc">ลิงก์สำหรับให้พนักงานสแกนหรือกดเพื่อเบิกน้ำมัน</div>
+                                    </div>
+                                </div>
+                                <div class="input-group input-group-sm mb-3 link-input-group">
+                                    <input type="text" class="form-control bg-transparent border-0" readonly
+                                        value="{{ url_for('main.entry_point', _external=True) }}" id="link-oil">
+                                    <button class="btn btn-link text-secondary" type="button"
+                                        onclick="copyLink('link-oil')">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-primary w-100 rounded-pill"
+                                        onclick="showQR('{{ url_for('main.entry_point', _external=True) }}', 'ระบบเบิกน้ำมันพืช')">
+                                        <i class="fas fa-qrcode me-1"></i> QR Code
+                                    </button>
+                                    <a href="{{ url_for('main.entry_point') }}" target="_blank"
+                                        class="btn btn-sm btn-light w-100 rounded-pill border">
+                                        <i class="fas fa-external-link-alt me-1"></i> เปิดดู
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Car Calendar -->
+                        <div class="col-md-6">
+                            <div class="setting-card h-100 link-app-card">
+                                <div class="setting-info mb-3">
+                                    <div class="setting-icon" style="background: rgba(14,165,233,0.1); color: #0ea5e9;">
+                                        <i class="fas fa-calendar-alt"></i>
+                                    </div>
+                                    <div>
+                                        <div class="setting-title">ปฏิทินจองรถ</div>
+                                        <div class="setting-desc">หน้าหลักสำหรับการจองรถและดูตารางการใช้รถ</div>
+                                    </div>
+                                </div>
+                                <div class="input-group input-group-sm mb-3 link-input-group">
+                                    <input type="text" class="form-control bg-transparent border-0" readonly
+                                        value="{{ url_for('car_bp.calendar', _external=True) }}" id="link-car-cal">
+                                    <button class="btn btn-link text-secondary" type="button"
+                                        onclick="copyLink('link-car-cal')">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-primary w-100 rounded-pill"
+                                        onclick="showQR('{{ url_for('car_bp.calendar', _external=True) }}', 'ปฏิทินจองรถ')">
+                                        <i class="fas fa-qrcode me-1"></i> QR Code
+                                    </button>
+                                    <a href="{{ url_for('car_bp.calendar') }}" target="_blank"
+                                        class="btn btn-sm btn-light w-100 rounded-pill border">
+                                        <i class="fas fa-external-link-alt me-1"></i> เปิดดู
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- My Bookings -->
+                        <div class="col-md-6">
+                            <div class="setting-card h-100 link-app-card">
+                                <div class="setting-info mb-3">
+                                    <div class="setting-icon" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                                        <i class="fas fa-list-ul"></i>
+                                    </div>
+                                    <div>
+                                        <div class="setting-title">รายการจองของฉัน</div>
+                                        <div class="setting-desc">สำหรับพนักงานตรวจสอบสถานะและประวัติการจองรถ</div>
+                                    </div>
+                                </div>
+                                <div class="input-group input-group-sm mb-3 link-input-group">
+                                    <input type="text" class="form-control bg-transparent border-0" readonly
+                                        value="{{ url_for('car_bp.my_bookings', _external=True) }}"
+                                        id="link-my-bookings">
+                                    <button class="btn btn-link text-secondary" type="button"
+                                        onclick="copyLink('link-my-bookings')">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-primary w-100 rounded-pill"
+                                        onclick="showQR('{{ url_for('car_bp.my_bookings', _external=True) }}', 'รายการจองของฉัน')">
+                                        <i class="fas fa-qrcode me-1"></i> QR Code
+                                    </button>
+                                    <a href="{{ url_for('car_bp.my_bookings') }}" target="_blank"
+                                        class="btn btn-sm btn-light w-100 rounded-pill border">
+                                        <i class="fas fa-external-link-alt me-1"></i> เปิดดู
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Security Tracking -->
+                        <div class="col-md-6">
+                            <div class="setting-card h-100 link-app-card">
+                                <div class="setting-info mb-3">
+                                    <div class="setting-icon" style="background: rgba(239,68,68,0.1); color: #ef4444;">
+                                        <i class="fas fa-shield-alt"></i>
+                                    </div>
+                                    <div>
+                                        <div class="setting-title">หน้า รปภ. (Tracking)</div>
+                                        <div class="setting-desc">ลิงก์สำหรับ รปภ. ตรวจสอบและลงบันทึกเวลา เข้า-ออก</div>
+                                    </div>
+                                </div>
+                                <div class="input-group input-group-sm mb-3 link-input-group">
+                                    <input type="text" class="form-control bg-transparent border-0" readonly
+                                        value="{{ url_for('car_bp.security_tracking', _external=True) }}"
+                                        id="link-security">
+                                    <button class="btn btn-link text-secondary" type="button"
+                                        onclick="copyLink('link-security')">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-primary w-100 rounded-pill"
+                                        onclick="showQR('{{ url_for('car_bp.security_tracking', _external=True) }}', 'หน้า รปภ. (Tracking)')">
+                                        <i class="fas fa-qrcode me-1"></i> QR Code
+                                    </button>
+                                    <a href="{{ url_for('car_bp.security_tracking') }}" target="_blank"
+                                        class="btn btn-sm btn-light w-100 rounded-pill border">
+                                        <i class="fas fa-external-link-alt me-1"></i> เปิดดู
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- LMS Catalog -->
+                        <div class="col-md-6">
+                            <div class="setting-card h-100 link-app-card">
+                                <div class="setting-info mb-3">
+                                    <div class="setting-icon" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                                        <i class="fas fa-graduation-cap"></i>
+                                    </div>
+                                    <div>
+                                        <div class="setting-title">ศูนย์การเรียนรู้ (LMS)</div>
+                                        <div class="setting-desc">หน้าแคตตาล็อกหลักสูตรสำหรับพนักงาน</div>
+                                    </div>
+                                </div>
+                                <div class="input-group input-group-sm mb-3 link-input-group">
+                                    <input type="text" class="form-control bg-transparent border-0" readonly
+                                        value="{{ url_for('lms_bp.catalog', _external=True) }}" id="link-lms">
+                                    <button class="btn btn-link text-secondary" type="button"
+                                        onclick="copyLink('link-lms')">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-primary w-100 rounded-pill"
+                                        onclick="showQR('{{ url_for('lms_bp.catalog', _external=True) }}', 'ศูนย์การเรียนรู้ (LMS)')">
+                                        <i class="fas fa-qrcode me-1"></i> QR Code
+                                    </button>
+                                    <a href="{{ url_for('lms_bp.catalog') }}" target="_blank"
+                                        class="btn btn-sm btn-light w-100 rounded-pill border">
+                                        <i class="fas fa-external-link-alt me-1"></i> เปิดดู
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- LMS Admin Dashboard -->
+                        <div class="col-md-6">
+                            <div class="setting-card h-100 link-app-card">
+                                <div class="setting-info mb-3">
+                                    <div class="setting-icon" style="background: rgba(139,92,246,0.1); color: #8b5cf6;">
+                                        <i class="fas fa-chalkboard-teacher"></i>
+                                    </div>
+                                    <div>
+                                        <div class="setting-title">LMS Admin Dashboard</div>
+                                        <div class="setting-desc">แดชบอร์ดจัดการหลักสูตรและดูสถิติการเรียน</div>
+                                    </div>
+                                </div>
+                                <div class="input-group input-group-sm mb-3 link-input-group">
+                                    <input type="text" class="form-control bg-transparent border-0" readonly
+                                        value="{{ url_for('lms_bp.admin_dashboard', _external=True) }}"
+                                        id="link-lms-admin">
+                                    <button class="btn btn-link text-secondary" type="button"
+                                        onclick="copyLink('link-lms-admin')">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-primary w-100 rounded-pill"
+                                        onclick="showQR('{{ url_for('lms_bp.admin_dashboard', _external=True) }}', 'LMS Admin Dashboard')">
+                                        <i class="fas fa-qrcode me-1"></i> QR Code
+                                    </button>
+                                    <a href="{{ url_for('lms_bp.admin_dashboard') }}" target="_blank"
+                                        class="btn btn-sm btn-light w-100 rounded-pill border">
+                                        <i class="fas fa-external-link-alt me-1"></i> เปิดดู
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div> <!-- end links collapsible-body -->
+            </div>
+            </div><!-- /panel-links -->
+
+                </div><!-- /settings-main -->
+            </div><!-- /settings-shell -->
+
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+    {% block scripts %}
+    <script>
+        const csrfToken = '{{ csrf_token() }}';
+        const settingsPath = window.location.pathname.replace(/\/$/, '');
+        const portalBrandApps = {{ portal_brand_apps | tojson }};
+        let portalBrandState = {};
+        portalBrandApps.forEach(function (app) { portalBrandState[app.id] = app; });
+        let activePortalBrandId = portalBrandApps.length ? portalBrandApps[0].id : null;
+
+        const portalAppNames = {};
+        portalBrandApps.forEach(function (app) { portalAppNames[app.id] = app.name; });
+
+        // ===== Settings tab navigation =====
+        const settingsNavBtns = document.querySelectorAll('.settings-nav-btn');
+        const settingsPanels = document.querySelectorAll('.settings-panel');
+
+        function expandPanelCollapsibles(panel) {
+            panel.querySelectorAll('.collapsible-body').forEach(body => {
+                body.classList.add('show');
+                body.style.maxHeight = 'none';
+            });
+            panel.querySelectorAll('.collapse-toggle').forEach(c => c.classList.add('open'));
+        }
+
+        function activateSettingsPanel(panelId) {
+            settingsNavBtns.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.panel === panelId);
+            });
+            settingsPanels.forEach(panel => {
+                const active = panel.id === panelId;
+                panel.classList.toggle('active', active);
+                if (active) expandPanelCollapsibles(panel);
+            });
+            if (history.replaceState) {
+                history.replaceState(null, '', '#' + panelId.replace('panel-', ''));
+            }
+        }
+
+        settingsNavBtns.forEach(btn => {
+            btn.addEventListener('click', () => activateSettingsPanel(btn.dataset.panel));
+        });
+
+        const hashPanelMap = {
+            branding: 'panel-branding',
+            status: 'panel-status',
+            sso: 'panel-sso',
+            access: 'panel-access',
+            links: 'panel-links'
+        };
+        const initialHash = (location.hash || '').replace('#', '');
+        activateSettingsPanel(hashPanelMap[initialHash] || 'panel-branding');
+
+        // ===== Portal branding (all apps) =====
+        const portalBrandTabs = document.getElementById('portalBrandTabs');
+        const portalBrandName = document.getElementById('portalBrandName');
+        const portalBrandDesc = document.getElementById('portalBrandDesc');
+        const portalBrandTagline = document.getElementById('portalBrandTagline');
+        const portalBrandDescWrap = document.getElementById('portalBrandDescWrap');
+        const portalBrandTaglineWrap = document.getElementById('portalBrandTaglineWrap');
+        const portalPreviewTile = document.getElementById('portalBrandPreviewTile');
+        const portalPreviewIconWrap = document.getElementById('portalPreviewIconWrap');
+        const portalPreviewLogo = document.getElementById('portalPreviewLogo');
+        const portalPreviewIcon = document.getElementById('portalPreviewIcon');
+        const portalPreviewName = document.getElementById('portalPreviewName');
+        const portalPreviewDesc = document.getElementById('portalPreviewDesc');
+        const portalSparkWrap = document.getElementById('portalSparkWrap');
+        const portalLogoInput = document.getElementById('portalLogoInput');
+        const portalLogoDropzone = document.getElementById('portalLogoDropzone');
+        const portalLogoPathEl = document.getElementById('portalLogoPath');
+        const uploadPortalLogoBtn = document.getElementById('uploadPortalLogoBtn');
+        let pendingPortalLogoFile = null;
+        let pendingPortalLogoPreviewUrl = null;
+
+        function getActivePortalBrand() {
+            return activePortalBrandId ? portalBrandState[activePortalBrandId] : null;
+        }
+
+        function renderPortalPreviewIcon(app, logoOverride) {
+            if (!portalPreviewIconWrap || !portalPreviewIcon || !portalPreviewLogo) return;
+            const logoUrl = logoOverride || app.logo_url;
+            portalPreviewTile.style.setProperty('--preview-color', app.color);
+            if (logoUrl) {
+                portalPreviewIconWrap.classList.add('is-logo');
+                portalPreviewLogo.src = logoUrl;
+                portalPreviewLogo.classList.remove('d-none');
+                portalPreviewIcon.classList.add('d-none');
+            } else {
+                portalPreviewIconWrap.classList.remove('is-logo');
+                portalPreviewLogo.classList.add('d-none');
+                portalPreviewIcon.className = app.icon + ' portal-brand-preview-fa';
+                portalPreviewIcon.classList.remove('d-none');
+            }
+        }
+
+        function syncPortalBrandForm() {
+            const app = getActivePortalBrand();
+            if (!app) return;
+            if (portalBrandName) portalBrandName.value = app.name || '';
+            if (portalBrandDesc) portalBrandDesc.value = app.desc || '';
+            if (portalBrandTagline) portalBrandTagline.value = app.tagline || '';
+            if (portalBrandDescWrap) portalBrandDescWrap.classList.toggle('d-none', !!app.has_tagline);
+            if (portalBrandTaglineWrap) portalBrandTaglineWrap.classList.toggle('d-none', !app.has_tagline);
+            if (portalSparkWrap) portalSparkWrap.classList.toggle('d-none', !app.has_spark);
+            if (portalLogoPathEl) portalLogoPathEl.textContent = app.logo_path || '(ใช้ไอคอนเริ่มต้น)';
+            if (portalPreviewName) portalPreviewName.textContent = (portalBrandName && portalBrandName.value.trim()) || app.defaults.name;
+            if (portalPreviewDesc) {
+                const previewDesc = app.has_tagline
+                    ? ('ส่งไอเดียปรับปรุง · ' + ((portalBrandTagline && portalBrandTagline.value.trim()) || app.defaults.tagline || ''))
+                    : ((portalBrandDesc && portalBrandDesc.value.trim()) || app.defaults.desc || '');
+                portalPreviewDesc.textContent = previewDesc;
+            }
+            renderPortalPreviewIcon(app, pendingPortalLogoPreviewUrl || null);
+        }
+
+        function applyPortalBrandData(appId, branding) {
+            portalBrandState[appId] = branding;
+            const tab = portalBrandTabs && portalBrandTabs.querySelector('[data-app-id="' + appId + '"]');
+            if (tab) {
+                const iconWrap = tab.querySelector('.portal-brand-tab-icon');
+                if (iconWrap) {
+                    if (branding.logo_url) {
+                        iconWrap.innerHTML = '<img src="' + branding.logo_url + '" alt="">';
+                    } else {
+                        iconWrap.innerHTML = '<i class="' + branding.icon + '" aria-hidden="true"></i>';
+                    }
+                }
+            }
+            if (activePortalBrandId === appId) syncPortalBrandForm();
+        }
+
+        function selectPortalBrand(appId) {
+            activePortalBrandId = appId;
+            if (portalBrandTabs) {
+                portalBrandTabs.querySelectorAll('.portal-brand-tab').forEach(function (tab) {
+                    const active = tab.dataset.appId === appId;
+                    tab.classList.toggle('active', active);
+                    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+            }
+            setPendingPortalLogo(null);
+            if (portalLogoInput) portalLogoInput.value = '';
+            syncPortalBrandForm();
+        }
+
+        function setPendingPortalLogo(file) {
+            pendingPortalLogoFile = file || null;
+            if (pendingPortalLogoPreviewUrl) URL.revokeObjectURL(pendingPortalLogoPreviewUrl);
+            pendingPortalLogoPreviewUrl = null;
+            if (pendingPortalLogoFile) {
+                pendingPortalLogoPreviewUrl = URL.createObjectURL(pendingPortalLogoFile);
+                renderPortalPreviewIcon(getActivePortalBrand(), pendingPortalLogoPreviewUrl);
+            } else {
+                syncPortalBrandForm();
+            }
+            if (uploadPortalLogoBtn) uploadPortalLogoBtn.disabled = !pendingPortalLogoFile;
+        }
+
+        if (portalBrandTabs) {
+            portalBrandTabs.addEventListener('click', function (e) {
+                const tab = e.target.closest('[data-app-id]');
+                if (!tab) return;
+                selectPortalBrand(tab.dataset.appId);
+            });
+        }
+
+        [portalBrandName, portalBrandDesc, portalBrandTagline].forEach(function (el) {
+            if (el) el.addEventListener('input', syncPortalBrandForm);
+        });
+
+        if (portalLogoInput) {
+            portalLogoInput.addEventListener('change', function () {
+                setPendingPortalLogo(this.files && this.files[0] ? this.files[0] : null);
+            });
+        }
+
+        if (portalLogoDropzone) {
+            ['dragenter', 'dragover'].forEach(function (evt) {
+                portalLogoDropzone.addEventListener(evt, function (e) {
+                    e.preventDefault();
+                    portalLogoDropzone.classList.add('dragover');
+                });
+            });
+            ['dragleave', 'drop'].forEach(function (evt) {
+                portalLogoDropzone.addEventListener(evt, function (e) {
+                    e.preventDefault();
+                    portalLogoDropzone.classList.remove('dragover');
+                });
+            });
+            portalLogoDropzone.addEventListener('drop', function (e) {
+                const file = e.dataTransfer.files && e.dataTransfer.files[0];
+                if (file) setPendingPortalLogo(file);
+            });
+        }
+
+        const savePortalBrandBtn = document.getElementById('savePortalBrandBtn');
+        if (savePortalBrandBtn) {
+            savePortalBrandBtn.addEventListener('click', function () {
+                const app = getActivePortalBrand();
+                if (!app) return;
+                const name = portalBrandName.value.trim();
+                if (!name) {
+                    showToast('กรุณาระบุชื่อแอป', 'danger');
+                    return;
+                }
+                const payload = { name: name };
+                if (app.has_tagline) payload.tagline = portalBrandTagline.value.trim();
+                else payload.desc = portalBrandDesc.value.trim();
+
+                savePortalBrandBtn.disabled = true;
+                savePortalBrandBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> กำลังบันทึก...';
+                fetch(settingsPath + '/portal-branding/' + app.id, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    body: JSON.stringify(payload)
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (data.success) {
+                            applyPortalBrandData(app.id, data.branding);
+                            showToast('บันทึกข้อความเรียบร้อย', 'success');
+                        } else {
+                            showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                        }
+                    })
+                    .catch(function (err) { showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger'); })
+                    .finally(function () {
+                        savePortalBrandBtn.disabled = false;
+                        savePortalBrandBtn.innerHTML = '<i class="fas fa-save me-1"></i> บันทึกข้อความ';
+                    });
+            });
+        }
+
+        const resetPortalBrandBtn = document.getElementById('resetPortalBrandBtn');
+        if (resetPortalBrandBtn) {
+            resetPortalBrandBtn.addEventListener('click', function () {
+                const app = getActivePortalBrand();
+                if (!app) return;
+                portalBrandName.value = app.defaults.name || '';
+                if (portalBrandDesc) portalBrandDesc.value = app.defaults.desc || '';
+                if (portalBrandTagline) portalBrandTagline.value = app.defaults.tagline || '';
+                syncPortalBrandForm();
+            });
+        }
+
+        if (uploadPortalLogoBtn) {
+            uploadPortalLogoBtn.addEventListener('click', function () {
+                const app = getActivePortalBrand();
+                if (!app || !pendingPortalLogoFile) return;
+                uploadPortalLogoBtn.disabled = true;
+                uploadPortalLogoBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> กำลังอัปโหลด...';
+                const fd = new FormData();
+                fd.append('logo', pendingPortalLogoFile);
+                fetch(settingsPath + '/portal-logo/' + app.id, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'X-CSRFToken': csrfToken },
+                    body: fd
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (data.success) {
+                            applyPortalBrandData(app.id, data.branding);
+                            setPendingPortalLogo(null);
+                            if (portalLogoInput) portalLogoInput.value = '';
+                            showToast('อัปโหลดโลโก้เรียบร้อย', 'success');
+                        } else {
+                            showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                        }
+                    })
+                    .catch(function (err) { showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger'); })
+                    .finally(function () {
+                        uploadPortalLogoBtn.innerHTML = '<i class="fas fa-upload me-1"></i> อัปโหลดโลโก้';
+                        uploadPortalLogoBtn.disabled = !pendingPortalLogoFile;
+                    });
+            });
+        }
+
+        const resetPortalLogoBtn = document.getElementById('resetPortalLogoBtn');
+        if (resetPortalLogoBtn) {
+            resetPortalLogoBtn.addEventListener('click', function () {
+                const app = getActivePortalBrand();
+                if (!app) return;
+                resetPortalLogoBtn.disabled = true;
+                fetch(settingsPath + '/portal-logo/' + app.id + '/reset', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (data.success) {
+                            applyPortalBrandData(app.id, data.branding);
+                            setPendingPortalLogo(null);
+                            if (portalLogoInput) portalLogoInput.value = '';
+                            showToast('คืนค่าไอคอนเริ่มต้นแล้ว', 'success');
+                        } else {
+                            showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                        }
+                    })
+                    .catch(function (err) { showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger'); })
+                    .finally(function () { resetPortalLogoBtn.disabled = false; });
+            });
+        }
+
+        if (activePortalBrandId) selectPortalBrand(activePortalBrandId);
+
+        // ===== Collapsible Category Toggle =====
+        document.getElementById('statusCategoryToggle').addEventListener('click', function () {
+            const body = document.getElementById('statusCategoryBody');
+            const chevron = document.getElementById('statusChevron');
+            if (body.classList.contains('show')) {
+                // Collapse
+                body.style.maxHeight = body.scrollHeight + 'px';
+                requestAnimationFrame(() => {
+                    body.style.maxHeight = '0';
+                    body.classList.remove('show');
+                });
+                chevron.classList.remove('open');
+            } else {
+                // Expand
+                body.classList.add('show');
+                body.style.maxHeight = body.scrollHeight + 'px';
+                chevron.classList.add('open');
+                // After transition, set auto so inner content can resize
+                body.addEventListener('transitionend', function handler() {
+                    if (body.classList.contains('show')) {
+                        body.style.maxHeight = 'none';
+                    }
+                    body.removeEventListener('transitionend', handler);
+                });
+            }
+        });
+
+        // ===== SSO Category Toggle =====
+        document.getElementById('ssoCategoryToggle').addEventListener('click', function () {
+            const body = document.getElementById('ssoCategoryBody');
+            const chevron = document.getElementById('ssoChevron');
+            if (body.classList.contains('show')) {
+                // Collapse
+                body.style.maxHeight = body.scrollHeight + 'px';
+                requestAnimationFrame(() => {
+                    body.style.maxHeight = '0';
+                    body.classList.remove('show');
+                });
+                chevron.classList.remove('open');
+            } else {
+                // Expand
+                body.classList.add('show');
+                body.style.maxHeight = body.scrollHeight + 'px';
+                chevron.classList.add('open');
+                // After transition, set auto so inner content can resize
+                body.addEventListener('transitionend', function handler() {
+                    if (body.classList.contains('show')) {
+                        body.style.maxHeight = 'none';
+                    }
+                    body.removeEventListener('transitionend', handler);
+                });
+            }
+        });
+
+        // ===== Per-App Status =====
+        document.querySelectorAll('.app-status-panel').forEach(panel => {
+            const appKey = panel.dataset.app;
+            const options = panel.querySelectorAll('.status-option');
+            const msgArea = panel.querySelector('.maintenance-msg-area');
+
+            // Radio option click
+            options.forEach(opt => {
+                opt.addEventListener('click', function () {
+                    options.forEach(o => o.classList.remove('active', 'maintenance-active', 'testing-active'));
+                    this.classList.add('active');
+                    const status = this.dataset.status;
+                    if (status === 'maintenance') this.classList.add('maintenance-active');
+                    if (status === 'testing') this.classList.add('testing-active');
+                    this.querySelector('input').checked = true;
+                    if (msgArea) msgArea.style.display = status === 'maintenance' ? '' : 'none';
+                });
+            });
+
+            // Save button
+            const saveBtn = panel.querySelector('.save-app-status-btn');
+            saveBtn.addEventListener('click', function () {
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> กำลังบันทึก...';
+
+                const selected = panel.querySelector(`input[name="${appKey}_status"]:checked`);
+                const status = selected ? selected.value : 'normal';
+                const msgEl = panel.querySelector('.app-msg');
+                const message = msgEl ? msgEl.value : '';
+
+                fetch(settingsPath + '/update-system-status', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                    body: JSON.stringify({ app: appKey, status, message })
+                })
+                    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(data => {
+                        if (data.success) {
+                            const badge = panel.querySelector('.app-status-badge');
+                            if (status === 'normal') {
+                                badge.className = 'status-badge on app-status-badge';
+                                badge.innerHTML = '<i class="fas fa-check-circle"></i> ปกติ';
+                            } else if (status === 'maintenance') {
+                                badge.className = 'status-badge off app-status-badge';
+                                badge.innerHTML = '<i class="fas fa-tools"></i> ปิดระบบ';
+                            } else {
+                                badge.className = 'status-badge off app-status-badge';
+                                badge.innerHTML = '<i class="fas fa-flask"></i> ทดสอบ';
+                            }
+                            const names = portalAppNames;
+                            showToast(`บันทึกสถานะ ${names[appKey] || appKey} เรียบร้อย`, 'success');
+                        } else {
+                            showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                        }
+                    })
+                    .catch(err => showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger'))
+                    .finally(() => {
+                        saveBtn.disabled = false;
+                        saveBtn.innerHTML = '<i class="fas fa-save me-1"></i> บันทึก';
+                    });
+            });
+        });
+
+        // ===== SSO Type =====
+        document.getElementById('ssoTypeSelect').addEventListener('change', function () {
+            const select = this;
+            select.disabled = true;
+            fetch(settingsPath + '/update-sso-type', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                body: JSON.stringify({ sso_type: select.value })
+            })
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(data => {
+                    if (data.success) showToast('เปลี่ยนระบบ SSO หลักเรียบร้อย', 'success');
+                    else showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                })
+                .catch(err => showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger'))
+                .finally(() => { select.disabled = false; });
+        });
+
+        // ===== Toggle helpers =====
+        function setupToggle(toggleId, endpoint, statusId, statusTextId, onLabel, offLabel) {
+            document.getElementById(toggleId).addEventListener('change', function () {
+                const toggle = this;
+                toggle.disabled = true;
+                fetch(settingsPath + endpoint, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }
+                })
+                    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(data => {
+                        if (data.success) {
+                            const badge = document.getElementById(statusId);
+                            const text = document.getElementById(statusTextId);
+                            if (data.enabled) {
+                                badge.className = 'status-badge on';
+                                badge.querySelector('i').className = 'fas fa-check-circle';
+                                text.textContent = 'เปิด';
+                            } else {
+                                badge.className = 'status-badge off';
+                                badge.querySelector('i').className = 'fas fa-times-circle';
+                                text.textContent = 'ปิด';
+                            }
+                            showToast(data.enabled ? onLabel : offLabel, 'success');
+                        } else {
+                            toggle.checked = !toggle.checked;
+                            showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                        }
+                    })
+                    .catch(err => { toggle.checked = !toggle.checked; showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger'); })
+                    .finally(() => { toggle.disabled = false; });
+            });
+        }
+
+        setupToggle('autoLoginToggle', '/toggle-auto-login', 'autoLoginStatus', 'autoLoginStatusText',
+            'เปิด Auto Login OneID แล้ว', 'ปิด Auto Login OneID แล้ว');
+
+        setupToggle('autoLoginMsadToggle', '/toggle-auto-login-msad', 'autoLoginMsadStatus', 'autoLoginMsadStatusText',
+            'เปิด Auto Login Microsoft แล้ว', 'ปิด Auto Login Microsoft แล้ว');
+
+        // Domain Check Toggle
+        document.getElementById('domainCheckToggle').addEventListener('change', function () {
+            const toggle = this;
+            toggle.disabled = true;
+            fetch(settingsPath + '/toggle-domain-check', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }
+            })
+                .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                .then(data => {
+                    if (data.success) {
+                        const badge = document.getElementById('domainCheckStatus');
+                        const text = document.getElementById('domainCheckStatusText');
+                        const disabledMsg = document.getElementById('domainCheckDisabledMsg');
+                        const mgmtArea = document.getElementById('domainManagementArea');
+                        if (data.enabled) {
+                            badge.className = 'status-badge on';
+                            badge.querySelector('i').className = 'fas fa-check-circle';
+                            text.textContent = 'เปิด';
+                            disabledMsg.classList.add('d-none');
+                            mgmtArea.classList.remove('d-none');
+                        } else {
+                            badge.className = 'status-badge off';
+                            badge.querySelector('i').className = 'fas fa-times-circle';
+                            text.textContent = 'ปิด';
+                            disabledMsg.classList.remove('d-none');
+                            mgmtArea.classList.add('d-none');
+                        }
+                        showToast(data.enabled ? 'เปิดตรวจสอบ Domain แล้ว' : 'ปิดตรวจสอบ Domain แล้ว', 'success');
+                    } else {
+                        toggle.checked = !toggle.checked;
+                        showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                    }
+                })
+                .catch(err => { toggle.checked = !toggle.checked; showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger'); })
+                .finally(() => { toggle.disabled = false; });
+        });
+
+        // Domain Toggle Buttons
+        document.querySelectorAll('.toggle-domain-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const domainId = this.dataset.domainId;
+                this.disabled = true;
+                fetch(settingsPath + `/domains/${domainId}/toggle`, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }
+                })
+                    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+                    .then(data => {
+                        if (data.success) {
+                            const badge = document.getElementById(`domain-badge-${domainId}`);
+                            const text = document.getElementById(`domain-text-${domainId}`);
+                            const icon = document.getElementById(`domain-toggle-icon-${domainId}`);
+                            if (data.is_active) {
+                                badge.className = 'status-badge on';
+                                badge.querySelector('i').className = 'fas fa-check-circle';
+                                text.textContent = 'เปิด';
+                                icon.className = 'fas fa-toggle-on';
+                            } else {
+                                badge.className = 'status-badge off';
+                                badge.querySelector('i').className = 'fas fa-times-circle';
+                                text.textContent = 'ปิด';
+                                icon.className = 'fas fa-toggle-off';
+                            }
+                            showToast(`Domain @${data.domain} ${data.is_active ? 'เปิด' : 'ปิด'}ใช้งานแล้ว`, 'success');
+                        } else {
+                            showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                        }
+                    })
+                    .catch(err => showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger'))
+                    .finally(() => { this.disabled = false; });
+            });
+        });
+
+        // ===== Toast =====
+        function showToast(message, type) {
+            const existing = document.querySelector('.toast-notification');
+            if (existing) existing.remove();
+            const toast = document.createElement('div');
+            toast.className = `toast-notification alert alert-${type} shadow-lg d-flex align-items-center`;
+            toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} me-2 fs-5"></i><span class="fw-semibold">${message}</span>`;
+            toast.style.borderRadius = '0.75rem';
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.transition = 'opacity 0.5s ease';
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        // ===== Access Category Toggle =====
+        document.getElementById('accessCategoryToggle').addEventListener('click', function () {
+            const body = document.getElementById('accessCategoryBody');
+            const chevron = document.getElementById('accessChevron');
+            if (body.classList.contains('show')) {
+                // Collapse
+                body.style.maxHeight = body.scrollHeight + 'px';
+                requestAnimationFrame(() => {
+                    body.style.maxHeight = '0';
+                    body.classList.remove('show');
+                });
+                chevron.classList.remove('open');
+            } else {
+                // Expand
+                body.classList.add('show');
+                body.style.maxHeight = body.scrollHeight + 'px';
+                chevron.classList.add('open');
+                // After transition, set auto so inner content can resize
+                body.addEventListener('transitionend', function handler() {
+                    if (body.classList.contains('show')) {
+                        body.style.maxHeight = 'none';
+                    }
+                    body.removeEventListener('transitionend', handler);
+                });
+            }
+        });
+
+        // ===== Access Control Settings =====
+        const accessRangeToggle = document.getElementById('accessRangeToggle');
+        const saveAccessBtn = document.getElementById('saveAccessControlBtn');
+
+        if (accessRangeToggle) {
+            accessRangeToggle.addEventListener('change', function () {
+                const enabled = this.checked;
+                fetch('/scan/admin/settings/toggle-access-range', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    }
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            const badge = document.getElementById('accessRangeStatus');
+                            const text = document.getElementById('accessRangeStatusText');
+                            badge.className = data.enabled ? 'status-badge on' : 'status-badge off';
+                            badge.querySelector('i').className = data.enabled ? 'fas fa-check-circle' : 'fas fa-times-circle';
+                            text.innerText = data.enabled ? 'เปิด' : 'ปิด';
+                            showToast('อัปเดตสถานะสำเร็จ', 'success');
+                        }
+                    });
+            });
+        }
+
+        if (saveAccessBtn) {
+            saveAccessBtn.addEventListener('click', function () {
+                const startVal = document.getElementById('accessRangeStart').value;
+                const endVal = document.getElementById('accessRangeEnd').value;
+                const bypassVal = document.getElementById('accessBypassIds') ? document.getElementById('accessBypassIds').value : '';
+
+                saveAccessBtn.disabled = true;
+                saveAccessBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> กำลังบันทึก...';
+
+                fetch('/scan/admin/settings/update-access-control', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        range_start: startVal,
+                        range_end: endVal,
+                        bypass_ids: bypassVal
+                    })
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        saveAccessBtn.disabled = false;
+                        saveAccessBtn.innerHTML = '<i class="fas fa-save me-1"></i> บันทึกการตั้งค่า';
+                        if (data.success) {
+                            showToast('บันทึกการตั้งค่าเรียบร้อยแล้ว', 'success');
+                        } else {
+                            showToast(data.message || 'เกิดข้อผิดพลาด', 'danger');
+                        }
+                    });
+            });
+        }
+
+        // ===== Links Category Toggle =====
+        document.getElementById('linksCategoryToggle').addEventListener('click', function () {
+            const body = document.getElementById('linksCategoryBody');
+            const chevron = document.getElementById('linksChevron');
+            if (body.classList.contains('show')) {
+                body.style.maxHeight = body.scrollHeight + 'px';
+                requestAnimationFrame(() => {
+                    body.style.maxHeight = '0';
+                    body.classList.remove('show');
+                });
+                chevron.classList.remove('open');
+            } else {
+                body.classList.add('show');
+                body.style.maxHeight = body.scrollHeight + 'px';
+                chevron.classList.add('open');
+                body.addEventListener('transitionend', function handler() {
+                    if (body.classList.contains('show')) body.style.maxHeight = 'none';
+                    body.removeEventListener('transitionend', handler);
+                });
+            }
+        });
+
+        function copyLink(id) {
+            const input = document.getElementById(id);
+            input.select();
+            input.setSelectionRange(0, 99999); // For mobile devices
+
+            try {
+                navigator.clipboard.writeText(input.value).then(() => {
+                    showToast('คัดลอกลิงก์เรียบร้อยแล้ว', 'success');
+                });
+            } catch (err) {
+                // Fallback for older browsers
+                document.execCommand('copy');
+                showToast('คัดลอกลิงก์เรียบร้อยแล้ว', 'success');
+            }
+        }
+
+        function showQR(url, title) {
+            const modalHtml = `
+                <div class="modal fade" id="qrModal" tabindex="-1">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content border-0 shadow-lg" style="border-radius: 20px; overflow: hidden;">
+                            <div class="modal-header border-0 bg-light py-3">
+                                <h5 class="modal-title fw-bold text-primary mb-0"><i class="fas fa-qrcode me-2"></i>${title}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body text-center py-5">
+                                <div id="qrPlaceholder" class="mb-4 d-flex justify-content-center">
+                                    <div class="spinner-border text-primary" role="status"></div>
+                                </div>
+                                <div class="bg-light p-3 rounded-3 mb-0 text-break" style="font-size: 0.85rem; color: var(--text-secondary);">
+                                    ${url}
+                                </div>
+                            </div>
+                            <div class="modal-footer border-0 bg-light py-3 d-flex justify-content-center gap-2">
+                                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">ปิด</button>
+                                <a id="downloadQr" class="btn btn-primary rounded-pill px-4 shadow-sm" target="_blank">
+                                    <i class="fas fa-download me-1"></i> ดาวน์โหลด
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const oldModal = document.getElementById('qrModal');
+            if (oldModal) oldModal.remove();
+
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+            const modal = new bootstrap.Modal(document.getElementById('qrModal'));
+            modal.show();
+
+            const qrUrl = `https://chart.googleapis.com/chart?cht=qr&chs=300x300&chl=${encodeURIComponent(url)}`;
+            const img = new Image();
+            img.src = qrUrl;
+            img.className = 'img-fluid shadow-sm';
+            img.style.borderRadius = '12px';
+            img.style.maxWidth = '250px';
+            img.onload = function () {
+                document.getElementById('qrPlaceholder').innerHTML = '';
+                document.getElementById('qrPlaceholder').appendChild(img);
+                document.getElementById('downloadQr').href = qrUrl;
+            };
+        }
+    </script>
+    {% endblock %}

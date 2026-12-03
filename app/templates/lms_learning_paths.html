@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('page.lms_paths') }}{% endblock %}
+
+{% block content %}
+<div class="lms-hero">
+    <div class="lms-hero-content">
+        <h1 class="lms-hero-title">เส้นทางการเรียนรู้</h1>
+        <p class="lms-hero-subtitle">ชุดหลักสูตรแนะนำเพื่อพัฒนาทักษะอย่างเป็นระบบ</p>
+        {% include "lms_user_nav.html" %}
+    </div>
+</div>
+
+<div class="lms-page">
+    {% if paths %}
+    <div class="row g-3">
+        {% for path in paths %}
+        {% set progress = path_progress.get(path.id, {}) %}
+        <div class="col-lg-6">
+            <div class="lms-path-card">
+                <div class="d-flex justify-content-between align-items-start mb-3 gap-2">
+                    <div class="lms-path-header">
+                        <h2 class="lms-path-title lms-text-clamp-2">{{ path.title }}</h2>
+                        <p class="lms-path-desc lms-text-clamp-2">{{ path.description or '' }}</p>
+                    </div>
+                    {% if progress.percent == 100 %}
+                    <span class="badge text-bg-success">สำเร็จ</span>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2 small">
+                    <span class="text-muted">{{ progress.completed }}/{{ progress.total }} หลักสูตร</span>
+                    <span class="fw-semibold" style="color: var(--lu-primary);">{{ progress.percent }}%</span>
+                </div>
+                <div class="progress mb-3" style="height: 4px;">
+                    <div class="progress-bar" style="width: {{ progress.percent }}%; background: var(--lu-primary);"></div>
+                </div>
+
+                {% if not path_enrolled.get(path.id) %}
+                <form method="POST" action="{{ url_for('lms_bp.enroll_learning_path', path_id=path.id) }}" class="mb-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="lms-btn-primary lms-btn-sm"><i class="fas fa-user-plus"></i> ลงทะเบียนเส้นทาง</button>
+                </form>
+                {% endif %}
+
+                <div class="path-course-list">
+                    {% for pc in progress.courses %}
+                    {% set course = pc.course %}
+                    {% if course %}
+                    {% set lock = progress.course_locks.get(course.id) if progress.course_locks else none %}
+                    {% if lock %}
+                    <div class="path-course-item path-course-locked opacity-75">
+                        <div class="path-step-num"><i class="fas fa-lock text-warning"></i></div>
+                        <div class="path-course-info flex-grow-1">
+                            <div class="fw-semibold lms-text-clamp-2">{{ course.title }}</div>
+                            <small class="text-warning d-block">{{ lock.message }}</small>
+                        </div>
+                    </div>
+                    {% else %}
+                    <a href="{{ url_for('lms_bp.course_detail', course_id=course.id) }}" class="path-course-item text-decoration-none">
+                        <div class="path-step-num">
+                            {% set enrolled = namespace(completed=false) %}
+                            {% for e in current_user.lms_enrollments if e.course_id == course.id and e.status == 'completed' %}
+                            {% set enrolled.completed = true %}
+                            {% endfor %}
+                            {% if enrolled.completed %}
+                            <i class="fas fa-check text-success"></i>
+                            {% else %}
+                            <span>{{ loop.index }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="path-course-info flex-grow-1">
+                            <div class="fw-semibold lms-text-clamp-2">{{ course.title }}</div>
+                            <small class="text-muted d-block lms-text-clamp-1">{{ course.total_lessons }} บทเรียน{% if course.display_estimated_hours %} · {{ course.display_estimated_hours }}{% endif %}</small>
+                        </div>
+                        <i class="fas fa-chevron-right text-muted small"></i>
+                    </a>
+                    {% endif %}
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="lms-empty">
+        <div class="lms-empty-icon"><i class="fas fa-route"></i></div>
+        <h5 class="text-muted">ยังไม่มีเส้นทางการเรียนรู้</h5>
+        <p class="text-muted small">Admin จะเพิ่มเส้นทางเร็วๆ นี้</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

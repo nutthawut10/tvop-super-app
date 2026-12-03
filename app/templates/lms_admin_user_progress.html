@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+
+{% block title %}ติดตาม Progress - {{ target_user.name }} - LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main">
+        <!-- Page Header -->
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-user-graduate"></i>ติดตาม Progress รายบุคคล</h1>
+                <p class="lms-page-subtitle">ดูความก้าวหน้าการเรียนของผู้เรียนแต่ละคน</p>
+            </div>
+            <div class="lms-page-actions">
+                <a href="{{ url_for('lms_bp.admin_enrollments') }}" class="lms-btn-outline">
+                    <i class="fas fa-list"></i>การลงทะเบียน
+                </a>
+            </div>
+        </div>
+
+        <!-- User Info Card -->
+        <div class="lms-card mb-4 lms-animate-in">
+            <div class="lms-card-body">
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <div class="lms-avatar lms-avatar-lg">
+                        {{ target_user.name[0] if target_user.name else '?' }}
+                    </div>
+                    <div class="flex-grow-1">
+                        <h4 class="fw-bold mb-1" style="color: var(--lms-text);">{{ target_user.name }}</h4>
+                        <div class="d-flex gap-3 flex-wrap" style="color: var(--lms-text-muted); font-size: 0.88rem;">
+                            <span><i class="fas fa-id-badge me-1"></i>{{ target_user.employee_id or '-' }}</span>
+                            <span><i class="fas fa-building me-1"></i>{{ target_user.department or '-' }}</span>
+                            {% if target_user.email %}<span><i class="fas fa-envelope me-1"></i>{{ target_user.email }}</span>{% endif
+                            %}
+                        </div>
+                    </div>
+                    <div class="d-flex gap-4 text-center flex-shrink-0">
+                        <div>
+                            <div class="lms-stat-num" style="color: var(--lms-primary);">{{ course_data|length }}</div>
+                            <div class="lms-stat-label">หลักสูตร</div>
+                        </div>
+                        <div>
+                            <div class="lms-stat-num" style="color: var(--lms-success);">{{ total_completed }}</div>
+                            <div class="lms-stat-label">เรียนจบ</div>
+                        </div>
+                        <div>
+                            <div class="lms-stat-num" style="color: var(--lms-warning);">{{ total_certificates }}</div>
+                            <div class="lms-stat-label">ใบประกาศ</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Course Progress Cards -->
+        {% for cd in course_data %}
+        {% set enrollment = cd.enrollment %}
+        {% set course = cd.course %}
+        <div class="lms-card mb-4 lms-animate-in">
+            <div class="lms-card-body">
+                <!-- Course Header -->
+                <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                    <div>
+                        <h5 class="fw-bold mb-1" style="color: var(--lms-text);">
+                            <i class="fas fa-book me-2" style="color: var(--lms-primary);"></i>{{
+                            course.title }}
+                        </h5>
+                        <div class="d-flex gap-3 flex-wrap" style="font-size: 0.82rem; color: var(--lms-text-muted);">
+                            <span><i class="fas fa-layer-group me-1"></i>{{ course.lessons|length }}
+                                บทเรียน</span>
+                            <span><i class="fas fa-calendar me-1"></i>ลงทะเบียน {{
+                                enrollment.enrolled_at.strftime('%d/%m/%Y') if enrollment.enrolled_at }}</span>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if enrollment.status == 'completed' %}
+                        <span class="lms-badge lms-badge-success"><i class="fas fa-check-circle"></i>เรียนจบ</span>
+                        {% else %}
+                        <span class="lms-badge lms-badge-primary"><i class="fas fa-spinner"></i>กำลังเรียน</span>
+                        {% endif %}
+                        <span class="fw-bold" style="color: var(--lms-primary); font-size: 1.1rem;">{{
+                            enrollment.progress_percent }}%</span>
+                    </div>
+                </div>
+
+                <!-- Overall Progress Bar -->
+                <div class="lms-progress mb-4" style="height: 8px;">
+                    <div class="lms-progress-bar {{ 'completed' if enrollment.progress_percent == 100 }}"
+                        style="width: {{ enrollment.progress_percent }}%;"></div>
+                </div>
+
+                <!-- Lessons Table -->
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;">#</th>
+                                <th>บทเรียน</th>
+                                <th class="text-center">ดูถึง</th>
+                                <th class="text-center">ความยาว</th>
+                                <th class="text-center">ความก้าวหน้า</th>
+                                <th class="text-center">สถานะ</th>
+                                <th class="text-end">อัพเดตล่าสุด</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ld in cd.lessons %}
+                            {% set lesson = ld.lesson %}
+                            {% set lp = ld.progress %}
+                            {% set total_sec = ld.total_sec %}
+                            {% set max_pos = lp.max_position if lp and lp.max_position else 0 %}
+                            {% set pct = ld.percent %}
+                            <tr>
+                                <td><span class="fw-bold" style="color: var(--lms-primary);">{{ lesson.order_index
+                                        }}</span></td>
+                                <td class="fw-semibold">{{ lesson.title }}</td>
+                                <td class="text-center">
+                                    {% if lp and lp.max_position %}
+                                    {{ '%d:%02d' | format(max_pos // 60, max_pos % 60) }}
+                                    {% else %}
+                                    <span style="color: var(--lms-text-muted);">—</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">{{ '%d:%02d' | format(total_sec // 60, total_sec % 60) if
+                                    total_sec > 0 else '—' }}</td>
+                                <td class="text-center">
+                                    <div class="d-flex align-items-center gap-2 justify-content-center">
+                                        <div class="lms-progress" style="width: 80px;">
+                                            <div class="lms-progress-bar {{ 'completed' if pct >= 100 }}"
+                                                style="width: {{ pct }}%;"></div>
+                                        </div>
+                                        <small class="fw-bold" style="min-width: 30px;">{{ pct }}%</small>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    {% if lp and lp.status == 'completed' %}
+                                    <span class="lms-badge lms-badge-success"
+                                        style="padding: 2px 10px; font-size: 0.72rem;">เรียนจบ</span>
+                                    {% elif lp and lp.status == 'in_progress' %}
+                                    <span class="lms-badge lms-badge-primary"
+                                        style="padding: 2px 10px; font-size: 0.72rem;">กำลังเรียน</span>
+                                    {% else %}
+                                    <span style="color: var(--lms-text-muted); font-size: 0.8rem;">ยังไม่เริ่ม</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end" style="color: var(--lms-text-muted); font-size: 0.8rem;">
+                                    {% if lp and lp.last_accessed %}
+                                    {{ lp.last_accessed.strftime('%d/%m/%y %H:%M') }}
+                                    {% else %}—{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        {% if not course_data %}
+        <div class="lms-card">
+            <div class="lms-empty-state">
+                <i class="fas fa-inbox d-block"></i>
+                <h5>ยังไม่มีการลงทะเบียน</h5>
+                <p>ผู้เรียนคนนี้ยังไม่ได้ลงทะเบียนหลักสูตรใดๆ</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+</script>
+{% endblock %}

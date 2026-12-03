@@ -1,0 +1,875 @@
+{% extends "base.html" %}
+{% block title %}Knowledge Base{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai_kb.css') }}">
+{% endblock %}
+{% block content %}
+<div class="ai-admin">
+    {% include 'ai_admin_sidebar.html' %}
+    <div class="ai-admin-main">
+
+        <div class="ai-kb-hero">
+            <div>
+                <h1>ห้องสมุดเอกสาร</h1>
+                <p>จัดหมวด · แบ่งระดับความลับ · ค้นหาเร็ว — ส่งความรู้ให้ผู้ช่วย AI อ้างอิงได้ทันที</p>
+            </div>
+            <div class="ai-kb-hero-actions">
+                <button type="button" class="ai-btn ai-btn-primary" id="aiKbOpenUpload">
+                    <i class="fas fa-cloud-arrow-up"></i> อัปโหลดเอกสาร
+                </button>
+            </div>
+        </div>
+
+        <div class="ai-kb-stats">
+            <div class="ai-kb-stat"><div class="n">{{ stats.total }}</div><div class="l">เอกสารทั้งหมด</div></div>
+            <div class="ai-kb-stat is-ready"><div class="n">{{ stats.ready }}</div><div class="l">พร้อมใช้</div></div>
+            <div class="ai-kb-stat is-fail"><div class="n">{{ stats.failed }}</div><div class="l">สร้างดัชนีไม่สำเร็จ</div></div>
+            <div class="ai-kb-stat is-chunk"><div class="n">{{ stats.chunks }}</div><div class="l">ชิ้นความรู้</div></div>
+            <div class="ai-kb-stat is-cat"><div class="n">{{ stats.categories }}</div><div class="l">หมวดที่ใช้งาน</div></div>
+        </div>
+
+        <div class="ai-kb-upload" id="aiKbUpload">
+            <button type="button" class="ai-kb-upload-toggle" id="aiKbUploadToggle">
+                <span>
+                    <strong><i class="fas fa-wand-magic-sparkles" style="color:#7c3aed"></i> เพิ่มเอกสารเข้า Knowledge Base</strong>
+                    <small>ลากไฟล์มาวาง · เลือกหมวดและระดับความลับก่อนอัปโหลด</small>
+                </span>
+                <i class="fas fa-chevron-down ai-kb-upload-chevron"></i>
+            </button>
+            <div class="ai-kb-upload-body">
+                <form action="{{ url_for('ai_bp.admin_knowledge_upload') }}" method="POST" enctype="multipart/form-data" id="aiKbForm" data-max-mb="{{ max_mb }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="ai-kb-drop" id="aiDrop">
+                        <div class="ai-kb-drop-ico"><i class="fas fa-cloud-arrow-up"></i></div>
+                        <p class="mb-1"><strong>ลากไฟล์มาวางที่นี่</strong> หรือคลิกเพื่อเลือก</p>
+                        <p style="color:var(--muted);font-size:.8rem;margin:0">รองรับ {{ allowed_ext }} · สูงสุด {{ max_mb }} MB / ไฟล์</p>
+                        <div class="ai-kb-file-preview" id="aiFilePreview"></div>
+                        <input type="file" name="files" id="aiFiles" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.ppt,.pptx,.json">
+                    </div>
+
+                    <div class="ai-kb-meta">
+                        <div class="ai-kb-form-row">
+                            <div class="ai-field">
+                                <label>ชื่อเอกสาร <span class="ai-opt">ไม่บังคับ</span></label>
+                                <input name="title" placeholder="เช่น คู่มือสวัสดิการ 2569">
+                            </div>
+                            <div class="ai-field">
+                                <label>หมวดหมู่</label>
+                                <input name="category" id="aiCatInput" placeholder="เลือกด้านล่าง หรือพิมพ์เอง" list="aiCatHints" autocomplete="off">
+                                <datalist id="aiCatHints">
+                                    {% for c in category_catalog %}
+                                    <option value="{{ c.key }}">{{ c.label }}</option>
+                                    {% endfor %}
+                                </datalist>
+                                <div class="ai-kb-cat-picks" id="aiCatPicks">
+                                    {% for c in category_catalog %}
+                                    <button type="button" class="ai-kb-cat-pick" data-cat="{{ c.key }}">
+                                        <i class="fas {{ c.icon }}"></i> {{ c.key }}
+                                    </button>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ai-field">
+                            <label>ระดับความลับ</label>
+                            <div class="ai-seg ai-seg--class" role="radiogroup">
+                                <label class="ai-seg-item is-public"><input type="radio" name="classification" value="public"><span class="ai-seg-face"><i class="fas fa-globe"></i><strong>Public</strong><small>ทุกคนเห็นได้</small></span></label>
+                                <label class="ai-seg-item is-internal"><input type="radio" name="classification" value="internal" checked><span class="ai-seg-face"><i class="fas fa-building"></i><strong>Internal</strong><small>พนักงานองค์กร</small></span></label>
+                                <label class="ai-seg-item is-confidential"><input type="radio" name="classification" value="confidential"><span class="ai-seg-face"><i class="fas fa-user-shield"></i><strong>Confidential</strong><small>แอดมินขึ้นไป</small></span></label>
+                                <label class="ai-seg-item is-restricted"><input type="radio" name="classification" value="restricted"><span class="ai-seg-face"><i class="fas fa-lock"></i><strong>Restricted</strong><small>Superadmin</small></span></label>
+                            </div>
+                        </div>
+
+                        <div class="ai-field">
+                            <label>สิทธิ์เข้าถึง</label>
+                            <div class="ai-seg ai-seg--scope" role="radiogroup" id="aiScopeSeg">
+                                <label class="ai-seg-item is-all"><input type="radio" name="access_scope" value="all" checked><span class="ai-seg-face"><i class="fas fa-users"></i><strong>ทุกคนในระบบ</strong><small>พนักงานที่ login</small></span></label>
+                                <label class="ai-seg-item is-admin"><input type="radio" name="access_scope" value="admin"><span class="ai-seg-face"><i class="fas fa-user-tie"></i><strong>เฉพาะแอดมิน</strong><small>ผู้ดูแลระบบ</small></span></label>
+                                <label class="ai-seg-item is-dept"><input type="radio" name="access_scope" value="department"><span class="ai-seg-face"><i class="fas fa-sitemap"></i><strong>เฉพาะแผนก</strong><small>จำกัดชื่อแผนก</small></span></label>
+                            </div>
+                        </div>
+
+                        <div class="ai-field ai-dept-field" id="aiDeptField" hidden>
+                            <label>แผนกที่อนุญาต</label>
+                            <div class="ai-dept-wrap">
+                                <i class="fas fa-sitemap"></i>
+                                <input name="department" id="aiDeptInput" placeholder="เช่น HR, IT, Production" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="ai-btn ai-btn-primary mt-3" type="submit"><i class="fas fa-upload"></i> อัปโหลดและสร้างดัชนี</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="ai-kb-lib">
+            <aside class="ai-kb-rail" aria-label="หมวดเอกสาร">
+                <div class="ai-kb-rail-head">
+                    <div class="ai-kb-rail-title">หมวดหมู่</div>
+                    <p class="ai-kb-rail-hint">เลือกเพื่อกรองเอกสาร</p>
+                </div>
+                <div class="ai-kb-rail-list">
+                    <a class="ai-kb-cat {{ 'is-active' if not category_f }}" href="{{ kb_link(category='') }}">
+                        <span class="ai-kb-cat-ico" style="background:linear-gradient(135deg,#7c3aed,#06b6d4)"><i class="fas fa-layer-group"></i></span>
+                        <span class="ai-kb-cat-text">
+                            <strong>ทั้งหมด</strong>
+                            <small>เอกสารทุกหมวด</small>
+                        </span>
+                        <em class="cnt">{{ stats.total }}</em>
+                    </a>
+                    <a class="ai-kb-cat {{ 'is-active' if category_f == '__none__' }}" href="{{ kb_link(category='__none__') }}">
+                        <span class="ai-kb-cat-ico" style="background:#94a3b8"><i class="fas fa-inbox"></i></span>
+                        <span class="ai-kb-cat-text">
+                            <strong>ยังไม่จัดหมวด</strong>
+                            <small>รอใส่หมวดหมู่</small>
+                        </span>
+                        <em class="cnt">{{ uncategorized }}</em>
+                    </a>
+                    {% for c in categories %}
+                    <a class="ai-kb-cat {{ 'is-active' if category_f == c.key }}" href="{{ kb_link(category=c.key) }}" title="{{ c.label }}">
+                        <span class="ai-kb-cat-ico" style="background:{{ c.color }}"><i class="fas {{ c.icon }}"></i></span>
+                        <span class="ai-kb-cat-text">
+                            <strong>{{ c.key }}</strong>
+                            {% if c.label and c.label != c.key %}
+                            <small>{{ c.label }}</small>
+                            {% endif %}
+                        </span>
+                        <em class="cnt">{{ c.count }}</em>
+                    </a>
+                    {% endfor %}
+                </div>
+            </aside>
+
+            <div class="ai-kb-main">
+                <form class="ai-kb-toolbar" method="GET" action="{{ url_for('ai_bp.admin_knowledge') }}">
+                    {% if category_f %}<input type="hidden" name="category" value="{{ category_f }}">{% endif %}
+                    <input type="hidden" name="view" value="{{ view }}">
+                    <div class="ai-kb-toolbar-top">
+                        <div class="ai-kb-search">
+                            <i class="fas fa-search"></i>
+                            <input name="q" id="aiKbSearch" value="{{ q }}" placeholder="ค้นหาชื่อเอกสาร ไฟล์ หรือหมวด…" autocomplete="off">
+                        </div>
+                        <div class="ai-kb-view" title="มุมมอง">
+                            <a href="{{ kb_link(view='grid') }}" class="{{ 'is-on' if view == 'grid' }}" aria-label="กริด"><i class="fas fa-border-all"></i></a>
+                            <a href="{{ kb_link(view='list') }}" class="{{ 'is-on' if view == 'list' }}" aria-label="รายการ"><i class="fas fa-list"></i></a>
+                        </div>
+                    </div>
+
+                    <div class="ai-kb-chips">
+                        <span class="ai-kb-result-meta">ระดับ</span>
+                        <a class="ai-kb-chip {{ 'is-on' if not class_f }}" href="{{ kb_link(classification='') }}">ทั้งหมด</a>
+                        <a class="ai-kb-chip is-public {{ 'is-on' if class_f == 'public' }}" href="{{ kb_link(classification='public') }}">Public</a>
+                        <a class="ai-kb-chip is-internal {{ 'is-on' if class_f == 'internal' }}" href="{{ kb_link(classification='internal') }}">Internal</a>
+                        <a class="ai-kb-chip is-confidential {{ 'is-on' if class_f == 'confidential' }}" href="{{ kb_link(classification='confidential') }}">Confidential</a>
+                        <a class="ai-kb-chip is-restricted {{ 'is-on' if class_f == 'restricted' }}" href="{{ kb_link(classification='restricted') }}">Restricted</a>
+                    </div>
+
+                    <div class="ai-kb-chips">
+                        <span class="ai-kb-result-meta">สถานะ</span>
+                        <a class="ai-kb-chip {{ 'is-on' if not status_f }}" href="{{ kb_link(status='') }}">ทั้งหมด</a>
+                        <a class="ai-kb-chip is-ready {{ 'is-on' if status_f == 'ready' }}" href="{{ kb_link(status='ready') }}">Ready</a>
+                        <a class="ai-kb-chip {{ 'is-on' if status_f == 'processing' }}" href="{{ kb_link(status='processing') }}">Processing</a>
+                        <a class="ai-kb-chip is-failed {{ 'is-on' if status_f == 'failed' }}" href="{{ kb_link(status='failed') }}">Failed</a>
+                        <a class="ai-kb-chip {{ 'is-on' if status_f == 'archived' }}" href="{{ kb_link(status='archived') }}">Archived</a>
+                    </div>
+
+                    {% if ext_counts %}
+                    <div class="ai-kb-chips">
+                        <span class="ai-kb-result-meta">ชนิดไฟล์</span>
+                        <a class="ai-kb-chip {{ 'is-on' if not ext_f }}" href="{{ kb_link(ext='') }}">ทั้งหมด</a>
+                        {% for e, n in ext_counts %}
+                        <a class="ai-kb-chip {{ 'is-on' if ext_f == e }}" href="{{ kb_link(ext=e) }}">.{{ e }} ({{ n }})</a>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    <div class="ai-kb-result-meta">
+                        แสดง <strong>{{ docs|length }}</strong> เอกสาร
+                        {% if stats.truncated %}<span style="color:#b45309">· แสดงเฉพาะ {{ stats.shown }} รายการล่าสุด — ใช้ตัวกรอง/ค้นหาเพื่อดูที่เหลือ</span>{% endif %}
+                        {% if category_f %}· หมวด {{ 'ยังไม่จัดหมวด' if category_f == '__none__' else category_f }}{% endif %}
+                        {% if q %}· ค้นหา “{{ q }}”{% endif %}
+                    </div>
+                </form>
+
+                {% if docs %}
+                <div class="{{ 'ai-kb-grid' if view == 'grid' else 'ai-kb-list' }}" id="aiKbDocs"
+                     data-open-id="{{ open_id or '' }}" data-open-tab="{{ open_tab or '' }}">
+                    {% for d in docs %}
+                    <article class="ai-kb-card is-clickable"
+                             data-title="{{ d.title|lower }}"
+                             data-file="{{ d.filename|lower }}"
+                             data-cat="{{ d.category|lower }}"
+                             data-preview-url="{{ d.preview_url }}"
+                             data-id="{{ d.id }}">
+                        <div class="ai-kb-card-top">
+                            <div class="ai-kb-ftype {{ d.ext }}">{{ d.ext[:4] }}</div>
+                            <div style="min-width:0;flex:1">
+                                <h3 class="ai-kb-card-title">{{ d.title }}</h3>
+                                <p class="ai-kb-card-sub">{{ d.filename }} · {{ d.size_kb }} KB</p>
+                            </div>
+                        </div>
+
+                        <div class="ai-kb-tags">
+                            <span class="ai-kb-tag cat" style="background:{{ d.category_color }}"><i class="fas {{ d.category_icon }}"></i> {{ d.category_label }}</span>
+                            <span class="ai-badge {{ d.classification }}">{{ d.classification }}</span>
+                            <span class="ai-badge {{ d.status }}">{{ d.status }}</span>
+                            {% if d.access_scope == 'admin' %}<span class="ai-kb-tag"><i class="fas fa-user-tie"></i> แอดมิน</span>{% endif %}
+                            {% if d.access_scope == 'department' %}<span class="ai-kb-tag"><i class="fas fa-sitemap"></i> {{ d.department or 'แผนก' }}</span>{% endif %}
+                        </div>
+
+                        <div class="ai-kb-card-meta">
+                            <span><i class="fas fa-cubes"></i>{{ d.chunk_count }} ชิ้น</span>
+                            <span><i class="fas fa-user"></i>{{ d.uploader_name }}</span>
+                            <span><i class="fas fa-clock"></i>{{ d.created }}</span>
+                        </div>
+
+                        {% if d.file_exists == false %}
+                        <div class="ai-kb-card-warn">ไม่พบไฟล์บนเซิร์ฟเวอร์ — กดแก้ไข เลือกไฟล์ แล้วกดบันทึก</div>
+                        {% elif d.error_message %}
+                        <div class="ai-kb-card-warn">{{ d.error_message }}</div>
+                        {% endif %}
+
+                        <div class="ai-kb-card-actions" data-card-actions>
+                            <button type="button" class="ai-btn ai-btn-primary ai-kb-card-open" data-preview-open aria-label="ดูเอกสาร {{ d.title }}">
+                                <i class="fas fa-eye"></i> ดูเอกสาร
+                            </button>
+                            <button type="button" class="ai-btn ai-btn-ghost" data-index-open aria-label="ดูดัชนี {{ d.title }}">
+                                <i class="fas fa-layer-group"></i> ดัชนี
+                            </button>
+                            <button type="button" class="ai-btn ai-btn-ghost" data-edit-open
+                                data-id="{{ d.id }}"
+                                data-title="{{ d.title }}"
+                                data-category="{{ d.category }}"
+                                data-classification="{{ d.classification }}"
+                                data-scope="{{ d.access_scope }}"
+                                data-department="{{ d.department }}"
+                                data-archived="{{ d.archived }}"
+                                data-filename="{{ d.filename }}"
+                                data-ext="{{ d.ext }}"
+                                data-file-exists="{{ 1 if d.file_exists else 0 }}"
+                                data-replace="{{ d.replace_url }}"
+                                data-action="{{ d.update_url }}">
+                                <i class="fas fa-pen"></i> แก้ไข
+                            </button>
+                            <form action="{{ d.reindex_url }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="ai-btn ai-btn-ghost" type="submit" title="สร้างดัชนีใหม่" aria-label="สร้างดัชนีใหม่"><i class="fas fa-rotate"></i></button>
+                            </form>
+                            <form action="{{ d.delete_url }}" method="POST" data-confirm="ลบเอกสารนี้ถาวร?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="ai-btn ai-btn-danger" type="submit" title="ลบ" aria-label="ลบเอกสาร"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="ai-kb-empty">
+                    <div class="ai-kb-empty-ico"><i class="fas fa-folder-open"></i></div>
+                    <h3>ยังไม่มีเอกสารในมุมมองนี้</h3>
+                    <p>{% if q or category_f or status_f or class_f or ext_f %}ลองล้างฟิลเตอร์ หรืออัปโหลดเอกสารใหม่{% else %}เริ่มต้นด้วยการอัปโหลดคู่มือ นโยบาย หรือไฟล์ความรู้ขององค์กร{% endif %}</p>
+                    <div class="mt-3">
+                        <button type="button" class="ai-btn ai-btn-primary" id="aiKbEmptyUpload"><i class="fas fa-cloud-arrow-up"></i> อัปโหลดเอกสาร</button>
+                        {% if q or category_f or status_f or class_f or ext_f %}
+                        <a class="ai-btn ai-btn-ghost" href="{{ url_for('ai_bp.admin_knowledge') }}">ล้างฟิลเตอร์</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="ai-kb-modal" id="aiKbModal" aria-hidden="true">
+    <div class="ai-kb-modal-panel" role="dialog" aria-modal="true" aria-labelledby="aiKbModalTitle">
+        <div class="ai-kb-modal-head">
+            <div>
+                <h3 id="aiKbModalTitle">แก้ไขเอกสาร</h3>
+                <p id="aiKbModalFile">ตั้งค่าหมวด ระดับความลับ และสิทธิ์เข้าถึง</p>
+            </div>
+            <button type="button" class="ai-kb-modal-close" id="aiKbModalClose" aria-label="ปิด"><i class="fas fa-xmark"></i></button>
+        </div>
+        <form method="POST" id="aiKbEditForm" class="ai-kb-edit" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="ai-kb-edit-body">
+            <div class="ai-kb-form-row">
+                <div class="ai-field"><label>ชื่อเอกสาร</label><input name="title" id="editTitle" maxlength="255" required></div>
+                <div class="ai-field">
+                    <label>หมวด</label>
+                    <input name="category" id="editCategory" list="aiCatHints" placeholder="เช่น HR">
+                </div>
+            </div>
+            <div class="ai-field mt-2">
+                <label>ไฟล์ต้นฉบับ <span class="ai-opt" id="editFileOpt">อัปโหลดใหม่เพื่อแทนของเดิม</span></label>
+                <p class="ai-kb-file-now" id="editFileHint">ยังไม่เลือกไฟล์ใหม่ — ข้อมูลเดิมจะถูกเก็บไว้</p>
+                <label class="ai-kb-file-pick" id="editFilePick">
+                    <input type="file" name="file" id="editFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.ppt,.pptx,.json">
+                    <span id="editFileLabel"><i class="fas fa-file-arrow-up"></i> เลือกไฟล์</span>
+                </label>
+            </div>
+            <div class="ai-field mt-2">
+                <label>ระดับความลับ</label>
+                <div class="ai-seg ai-seg--class ai-seg--compact" id="editClass">
+                    {% for c, icon, lab in [('public','fa-globe','Public'),('internal','fa-building','Internal'),('confidential','fa-user-shield','Confidential'),('restricted','fa-lock','Restricted')] %}
+                    <label class="ai-seg-item is-{{ c }}">
+                        <input type="radio" name="classification" value="{{ c }}">
+                        <span class="ai-seg-face"><i class="fas {{ icon }}"></i><strong>{{ lab }}</strong></span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="ai-field mt-2">
+                <label>สิทธิ์เข้าถึง</label>
+                <div class="ai-seg ai-seg--scope ai-seg--compact" id="editScope">
+                    {% for c, icon, lab in [('all','fa-users','ทุกคน'),('admin','fa-user-tie','แอดมิน'),('department','fa-sitemap','แผนก')] %}
+                    <label class="ai-seg-item is-{{ 'dept' if c=='department' else c }}">
+                        <input type="radio" name="access_scope" value="{{ c }}">
+                        <span class="ai-seg-face"><i class="fas {{ icon }}"></i><strong>{{ lab }}</strong></span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="ai-field ai-dept-field mt-2" id="editDeptField" hidden>
+                <label>แผนกที่อนุญาต</label>
+                <div class="ai-dept-wrap">
+                    <i class="fas fa-sitemap"></i>
+                    <input name="department" id="editDepartment" placeholder="เช่น HR">
+                </div>
+            </div>
+            </div>
+            <div class="ai-kb-edit-foot">
+                <label class="ai-check"><input type="checkbox" name="archive" value="1" id="editArchive"> เก็บเข้าคลัง</label>
+                <div class="ai-kb-edit-btns">
+                    <button class="ai-btn ai-btn-ghost" type="button" id="aiKbModalCancel">ยกเลิก</button>
+                    <button class="ai-btn ai-btn-primary" type="submit"><i class="fas fa-check"></i> บันทึก</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="ai-kb-preview" id="aiKbPreview" aria-hidden="true">
+    <div class="ai-kb-preview-backdrop" data-preview-close></div>
+    <div class="ai-kb-preview-panel" role="dialog" aria-modal="true" aria-labelledby="aiKbPreviewTitle">
+        <header class="ai-kb-preview-head">
+            <div class="ai-kb-ftype bin" id="aiKbPreviewExt">doc</div>
+            <div class="ai-kb-preview-heading">
+                <h3 id="aiKbPreviewTitle">กำลังเปิดเอกสาร…</h3>
+                <p id="aiKbPreviewSub"></p>
+            </div>
+            <div class="ai-kb-preview-tools">
+                <div class="ai-kb-preview-tabs" role="tablist">
+                    <button type="button" class="is-on" data-preview-tab="file" role="tab">ต้นฉบับ</button>
+                    <button type="button" data-preview-tab="index" role="tab">ดัชนี <b id="aiKbIndexCount">0</b></button>
+                </div>
+                <a class="ai-btn ai-btn-ghost" id="aiKbPreviewDownload" href="#" download><i class="fas fa-download"></i> ดาวน์โหลด</a>
+                <button type="button" class="ai-btn ai-btn-ghost" id="aiKbPreviewEdit"><i class="fas fa-pen"></i> แก้ไข</button>
+                <button type="button" class="ai-kb-modal-close" data-preview-close aria-label="ปิด"><i class="fas fa-xmark"></i></button>
+            </div>
+        </header>
+        <div class="ai-kb-preview-body" id="aiKbPreviewBody">
+            <div class="ai-kb-preview-view" id="aiKbPreviewView"></div>
+            <aside class="ai-kb-preview-side">
+                <div class="ai-kb-preview-facts" id="aiKbPreviewFacts"></div>
+                <form class="ai-kb-replace" id="aiKbPreviewReplace" method="POST" enctype="multipart/form-data" hidden>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <strong>อัปโหลดไฟล์ใหม่</strong>
+                    <p>แทนไฟล์เดิม แล้วสร้างดัชนีให้ AI อ่านใหม่</p>
+                    <input type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.ppt,.pptx,.json" required>
+                    <button class="ai-btn ai-btn-primary" type="submit"><i class="fas fa-file-arrow-up"></i> อัปโหลดและสร้างดัชนี</button>
+                </form>
+                <div class="ai-kb-preview-chunks" id="aiKbPreviewChunks" hidden></div>
+            </aside>
+            <div class="ai-kb-index-pane" id="aiKbIndexPane" hidden>
+                <div class="ai-kb-index-summary" id="aiKbIndexSummary"></div>
+                <input type="search" class="ai-kb-index-search" id="aiKbIndexSearch" placeholder="ค้นในดัชนี เช่น หน้า 1 หรือคำที่ต้องการ…">
+                <div class="ai-kb-index-list" id="aiKbIndexList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script nonce="{{ csp_nonce() if csp_nonce else '' }}">
+(function () {
+    var bootPayload = {{ index_boot|tojson if index_boot else 'null' }};
+    var upload = document.getElementById('aiKbUpload');
+    var toggle = document.getElementById('aiKbUploadToggle');
+    function openUpload() {
+        if (!upload) return;
+        upload.classList.add('is-open');
+        upload.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (toggle) toggle.addEventListener('click', function () { upload.classList.toggle('is-open'); });
+    var openBtn = document.getElementById('aiKbOpenUpload');
+    var emptyBtn = document.getElementById('aiKbEmptyUpload');
+    if (openBtn) openBtn.addEventListener('click', openUpload);
+    if (emptyBtn) emptyBtn.addEventListener('click', openUpload);
+
+    var drop = document.getElementById('aiDrop');
+    var input = document.getElementById('aiFiles');
+    var preview = document.getElementById('aiFilePreview');
+    function showFiles() {
+        if (!preview || !input) return;
+        preview.innerHTML = '';
+        if (!input.files || !input.files.length) { preview.classList.remove('is-on'); return; }
+        preview.classList.add('is-on');
+        Array.prototype.forEach.call(input.files, function (f) {
+            var pill = document.createElement('span');
+            pill.className = 'ai-kb-file-pill';
+            pill.textContent = f.name;
+            preview.appendChild(pill);
+        });
+    }
+    if (drop && input) {
+        ['dragenter', 'dragover'].forEach(function (ev) {
+            drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('is-over'); });
+        });
+        ['dragleave', 'drop'].forEach(function (ev) {
+            drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); });
+        });
+        drop.addEventListener('drop', function (e) {
+            if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; showFiles(); }
+        });
+        input.addEventListener('change', showFiles);
+        var kbForm = document.getElementById('aiKbForm');
+        if (kbForm) {
+            kbForm.addEventListener('submit', function (e) {
+                var maxMb = parseInt(kbForm.getAttribute('data-max-mb') || '20', 10);
+                var limit = maxMb * 1024 * 1024;
+                if (!input.files) return;
+                for (var i = 0; i < input.files.length; i++) {
+                    if (input.files[i].size > limit) {
+                        e.preventDefault();
+                        alert(input.files[i].name + ': ไฟล์ใหญ่เกิน ' + maxMb + ' MB');
+                        return;
+                    }
+                }
+            });
+        }
+    }
+
+    var catInput = document.getElementById('aiCatInput');
+    document.querySelectorAll('#aiCatPicks [data-cat]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!catInput) return;
+            catInput.value = btn.getAttribute('data-cat');
+            document.querySelectorAll('#aiCatPicks .ai-kb-cat-pick').forEach(function (b) { b.classList.remove('is-on'); });
+            btn.classList.add('is-on');
+        });
+    });
+
+    function bindScope(scopeRoot, deptField, deptInput) {
+        if (!scopeRoot || !deptField) return null;
+        function sync() {
+            var checked = scopeRoot.querySelector('input[name="access_scope"]:checked');
+            var isDept = checked && checked.value === 'department';
+            deptField.hidden = !isDept;
+            if (deptInput) deptInput.required = !!isDept;
+        }
+        scopeRoot.querySelectorAll('input[name="access_scope"]').forEach(function (r) {
+            r.addEventListener('change', sync);
+        });
+        sync();
+        return sync;
+    }
+    bindScope(document.getElementById('aiScopeSeg'), document.getElementById('aiDeptField'), document.getElementById('aiDeptInput'));
+    // bind ครั้งเดียว — ตอนเปิด modal เรียกแค่ sync() ไม่งั้น listener ซ้อนทุกครั้งที่กดแก้ไข
+    var syncEditScope = bindScope(document.getElementById('editScope'), document.getElementById('editDeptField'), document.getElementById('editDepartment'));
+
+    var search = document.getElementById('aiKbSearch');
+    var docs = document.getElementById('aiKbDocs');
+    if (search && docs) {
+        var timer = null;
+        search.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                var q = (search.value || '').trim().toLowerCase();
+                docs.querySelectorAll('.ai-kb-card').forEach(function (card) {
+                    if (!q) { card.style.display = ''; return; }
+                    var hay = (card.getAttribute('data-title') || '') + ' ' +
+                        (card.getAttribute('data-file') || '') + ' ' +
+                        (card.getAttribute('data-cat') || '');
+                    card.style.display = hay.indexOf(q) >= 0 ? '' : 'none';
+                });
+            }, 120);
+        });
+    }
+
+    var modal = document.getElementById('aiKbModal');
+    var form = document.getElementById('aiKbEditForm');
+    function setOverlay(el, open) {
+        if (!el) return;
+        el.classList.toggle('is-open', open);
+        el.setAttribute('aria-hidden', open ? 'false' : 'true');
+        document.body.classList.toggle('ai-kb-overlay-open',
+            document.querySelector('.ai-kb-modal.is-open, .ai-kb-preview.is-open'));
+    }
+    function closeModal() { setOverlay(modal, false); }
+    function fillEdit(data) {
+        if (!modal || !form) return;
+        form.action = data.action || '';
+        document.getElementById('editTitle').value = data.title || '';
+        document.getElementById('editCategory').value = data.category || '';
+        document.getElementById('editDepartment').value = data.department || '';
+        document.getElementById('editArchive').checked = data.archived === '1' || data.archived === 1;
+        var fileInput = document.getElementById('editFile');
+        if (fileInput) fileInput.value = '';
+        var needsFile = data.fileExists === false || data.fileExists === '0' || data.fileExists === 0;
+        form.setAttribute('data-needs-file', needsFile ? '1' : '0');
+        if (fileInput) fileInput.required = !!needsFile;
+        var hint = document.getElementById('editFileHint');
+        var pick = document.getElementById('editFilePick');
+        var lab = document.getElementById('editFileLabel');
+        var opt = document.getElementById('editFileOpt');
+        if (pick) pick.classList.toggle('is-warn', needsFile);
+        if (pick) pick.classList.remove('is-picked');
+        if (lab) lab.innerHTML = '<i class="fas fa-file-arrow-up"></i> เลือกไฟล์';
+        if (opt) opt.textContent = needsFile ? 'ต้องเลือกไฟล์ก่อนบันทึก' : 'อัปโหลดใหม่เพื่อแทนของเดิม';
+        if (hint) {
+            hint.classList.toggle('is-warn', needsFile);
+            hint.textContent = needsFile
+                ? 'ยังไม่มีไฟล์บนเซิร์ฟเวอร์ — เลือก PDF แล้วกดบันทึก'
+                : (data.filename
+                    ? ('ไฟล์ปัจจุบัน: ' + data.filename + ' — เลือกไฟล์ใหม่ถ้าต้องการแทน')
+                    : 'ยังไม่เลือกไฟล์ใหม่ — ข้อมูลเดิมจะถูกเก็บไว้');
+        }
+        var fileLine = document.getElementById('aiKbModalFile');
+        if (fileLine) {
+            fileLine.textContent = [data.filename, data.ext ? '.' + data.ext : ''].filter(Boolean).join(' ') ||
+                'ตั้งค่าหมวด ระดับความลับ และสิทธิ์เข้าถึง';
+        }
+        var cls = data.classification || 'internal';
+        var scope = data.scope || data.access_scope || 'all';
+        form.querySelectorAll('input[name="classification"]').forEach(function (r) { r.checked = r.value === cls; });
+        form.querySelectorAll('input[name="access_scope"]').forEach(function (r) { r.checked = r.value === scope; });
+        if (syncEditScope) syncEditScope();
+        setOverlay(modal, true);
+        var titleInput = document.getElementById('editTitle');
+        if (titleInput) setTimeout(function () { titleInput.focus(); titleInput.select(); }, 80);
+    }
+    var editFile = document.getElementById('editFile');
+    if (editFile) {
+        editFile.addEventListener('change', function () {
+            var hint = document.getElementById('editFileHint');
+            var pick = document.getElementById('editFilePick');
+            var lab = document.getElementById('editFileLabel');
+            var picked = editFile.files && editFile.files[0];
+            if (pick) pick.classList.toggle('is-picked', !!picked);
+            if (lab) lab.innerHTML = picked
+                ? ('<i class="fas fa-check"></i> ' + picked.name)
+                : '<i class="fas fa-file-arrow-up"></i> เลือกไฟล์';
+            if (!hint) return;
+            hint.classList.toggle('is-warn', !picked && form.getAttribute('data-needs-file') === '1');
+            hint.textContent = picked
+                ? ('จะอัปโหลด: ' + picked.name)
+                : (form.getAttribute('data-needs-file') === '1'
+                    ? 'ยังไม่มีไฟล์บนเซิร์ฟเวอร์ — เลือก PDF แล้วกดบันทึก'
+                    : 'ยังไม่เลือกไฟล์ใหม่ — ข้อมูลเดิมจะถูกเก็บไว้');
+        });
+    }
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            var needs = form.getAttribute('data-needs-file') === '1';
+            var picked = editFile && editFile.files && editFile.files[0];
+            if (needs && !picked) {
+                e.preventDefault();
+                alert('ยังไม่พบไฟล์บนเซิร์ฟเวอร์ กรุณาเลือกไฟล์ PDF แล้วกดบันทึก');
+            }
+        });
+    }
+    function openModal(btn) {
+        fillEdit({
+            action: btn.getAttribute('data-action'),
+            title: btn.getAttribute('data-title'),
+            category: btn.getAttribute('data-category'),
+            department: btn.getAttribute('data-department'),
+            archived: btn.getAttribute('data-archived'),
+            classification: btn.getAttribute('data-classification'),
+            scope: btn.getAttribute('data-scope'),
+            filename: btn.getAttribute('data-filename'),
+            ext: btn.getAttribute('data-ext'),
+            fileExists: btn.getAttribute('data-file-exists'),
+            replace_url: btn.getAttribute('data-replace')
+        });
+    }
+    document.querySelectorAll('[data-edit-open]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) { e.stopPropagation(); openModal(btn); });
+    });
+    var close = document.getElementById('aiKbModalClose');
+    var cancel = document.getElementById('aiKbModalCancel');
+    if (close) close.addEventListener('click', closeModal);
+    if (cancel) cancel.addEventListener('click', closeModal);
+    if (modal) modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    var preview = document.getElementById('aiKbPreview');
+    var previewView = document.getElementById('aiKbPreviewView');
+    var previewFacts = document.getElementById('aiKbPreviewFacts');
+    var previewChunks = document.getElementById('aiKbPreviewChunks');
+    var previewBody = document.getElementById('aiKbPreviewBody');
+    var indexPane = document.getElementById('aiKbIndexPane');
+    var lastPreview = null;
+    var pendingTab = 'file';
+
+    function closePreview() {
+        setOverlay(preview, false);
+        if (previewView) previewView.innerHTML = '';
+    }
+    function setPreviewTab(tab) {
+        pendingTab = tab === 'index' ? 'index' : 'file';
+        var isIndex = pendingTab === 'index';
+        document.querySelectorAll('[data-preview-tab]').forEach(function (btn) {
+            btn.classList.toggle('is-on', btn.getAttribute('data-preview-tab') === pendingTab);
+        });
+        if (previewBody) previewBody.classList.toggle('is-index', isIndex);
+        if (previewView) previewView.hidden = isIndex;
+        var side = preview && preview.querySelector('.ai-kb-preview-side');
+        if (side) side.hidden = isIndex;
+        if (indexPane) indexPane.hidden = !isIndex;
+    }
+    function badge(text, extra) {
+        return '<span class="ai-kb-tag' + (extra || '') + '">' + escapeHtml(text) + '</span>';
+    }
+    function csrfToken() {
+        var m = document.querySelector('meta[name="csrf-token"]');
+        return m ? m.getAttribute('content') : '';
+    }
+    function replaceFormHtml(data, msg) {
+        if (!data.replace_url) return '';
+        return '<form class="ai-kb-replace" method="POST" action="' + escapeHtml(data.replace_url) +
+            '" enctype="multipart/form-data">' +
+            '<input type="hidden" name="csrf_token" value="' + escapeHtml(csrfToken()) + '">' +
+            '<p>' + escapeHtml(msg) + '</p>' +
+            '<input type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.ppt,.pptx,.json" required>' +
+            '<button class="ai-btn ai-btn-primary" type="submit"><i class="fas fa-file-arrow-up"></i> อัปโหลดไฟล์เข้าคลัง</button>' +
+            '</form>';
+    }
+    function renderPreview(data) {
+        lastPreview = data;
+        var extEl = document.getElementById('aiKbPreviewExt');
+        if (extEl) {
+            extEl.className = 'ai-kb-ftype ' + (data.ext || 'bin');
+            extEl.textContent = (data.ext || 'doc').slice(0, 4);
+        }
+        var t = document.getElementById('aiKbPreviewTitle');
+        if (t) t.textContent = data.title || 'เอกสาร';
+        var s = document.getElementById('aiKbPreviewSub');
+        if (s) s.textContent = [data.filename, data.size_kb ? data.size_kb + ' KB' : '', data.created]
+            .filter(Boolean).join(' · ');
+        var dl = document.getElementById('aiKbPreviewDownload');
+        if (dl) {
+            dl.href = data.download_url || '#';
+            dl.toggleAttribute('hidden', !data.download_url || !data.file_exists);
+        }
+        if (previewFacts) {
+            previewFacts.innerHTML =
+                badge(data.category_label || 'ไม่ระบุหมวด', ' cat') +
+                badge(data.classification || '') +
+                badge(data.status || '') +
+                badge((data.chunk_count || 0) + ' ชิ้นความรู้') +
+                (data.uploader ? badge('โดย ' + data.uploader) : '');
+            if (previewFacts.querySelector('.cat') && data.category_color) {
+                previewFacts.querySelector('.cat').style.background = data.category_color;
+                previewFacts.querySelector('.cat').style.color = '#fff';
+                previewFacts.querySelector('.cat').style.border = '0';
+            }
+        }
+        var replaceForm = document.getElementById('aiKbPreviewReplace');
+        if (replaceForm) {
+            if (data.replace_url) {
+                replaceForm.action = data.replace_url;
+                replaceForm.hidden = false;
+            } else {
+                replaceForm.hidden = true;
+            }
+            var fileIn = replaceForm.querySelector('input[type=file]');
+            if (fileIn) fileIn.value = '';
+        }
+        if (previewView) {
+            if (data.file_exists && data.file_url && (data.can_embed || data.ext === 'pdf')) {
+                previewView.innerHTML = '<iframe class="ai-kb-preview-frame" title="ดูเอกสาร" src="' +
+                    escapeHtml(data.file_url) + '"></iframe>';
+            } else if (data.text_readable && (data.chunks || []).length) {
+                previewView.innerHTML = '<pre class="ai-kb-preview-text">' +
+                    escapeHtml(data.chunks.map(function (c) { return c.content; }).join('\n\n')) +
+                    '</pre>';
+            } else {
+                previewView.innerHTML = '<div class="ai-kb-preview-empty"><div><i class="fas fa-file-pdf"></i>' +
+                    '<p>ไม่พบไฟล์ต้นฉบับบนเซิร์ฟเวอร์</p>' +
+                    '<p>อัปโหลด PDF ใหม่ที่แผงด้านขวา หรือกดแก้ไขแล้วเลือกไฟล์</p></div></div>';
+            }
+        }
+        renderIndex(data);
+        setPreviewTab(pendingTab);
+        setOverlay(preview, true);
+    }
+    function renderIndex(data) {
+        var list = data.chunks || [];
+        var stats = data.index_stats || {};
+        var countEl = document.getElementById('aiKbIndexCount');
+        if (countEl) countEl.textContent = String(data.chunk_count || list.length);
+        var sum = document.getElementById('aiKbIndexSummary');
+        if (sum) {
+            var garbled = stats.garbled || 0;
+            sum.innerHTML =
+                '<div><strong>' + (data.chunk_count || list.length) + '</strong><small>ชิ้นในดัชนี</small></div>' +
+                '<div><strong>' + (stats.pages || 0) + '</strong><small>หน้าที่ตัดได้</small></div>' +
+                '<div><strong>' + (stats.avg_chars || 0) + '</strong><small>ตัวอักษร/ชิ้น</small></div>' +
+                '<div><strong>' + (stats.readable || 0) + '</strong><small>อ่านชัด</small></div>' +
+                (garbled
+                    ? '<p class="ai-kb-index-note">ข้อความเพี้ยน ' + garbled +
+                      ' ชิ้น เพราะฟอนต์ไทยใน PDF ไม่มี Unicode — นี่คือสิ่งที่ AI ใช้ค้น อ่านต้นฉบับได้ที่แท็บต้นฉบับ</p>'
+                    : '');
+        }
+        var host = document.getElementById('aiKbIndexList');
+        function paint(filter) {
+            if (!host) return;
+            var q = (filter || '').trim().toLowerCase();
+            var shown = list.filter(function (c) {
+                if (!q) return true;
+                return String(c.content || '').toLowerCase().indexOf(q) >= 0 ||
+                    String(c.page_hint || '').toLowerCase().indexOf(q) >= 0 ||
+                    String((c.index || 0) + 1).indexOf(q) >= 0;
+            });
+            if (!shown.length) {
+                host.innerHTML = '<div class="ai-kb-index-empty">' +
+                    ((data.chunk_count && !list.length)
+                        ? ('มี ' + data.chunk_count + ' ชิ้นในคลัง แต่รายการไม่ถูกส่งมา — รีเฟรชหน้าแล้วกดดัชนีอีกครั้ง')
+                        : (list.length ? 'ไม่พบชิ้นที่ตรงกับคำค้น' : 'ยังไม่มีดัชนี — กดสร้างดัชนีใหม่ที่การ์ดเอกสาร')) +
+                    '</div>';
+                return;
+            }
+            host.innerHTML = shown.map(function (c, i) {
+                var n = (c.index != null ? c.index : i) + 1;
+                return '<article class="ai-kb-index-card' + (c.readable ? '' : ' is-garbled') + '">' +
+                    '<header>' +
+                    '<span class="ai-kb-index-num">#' + String(n).padStart(2, '0') + '</span>' +
+                    '<span>' + escapeHtml(c.page_hint || 'ไม่ระบุหน้า') + '</span>' +
+                    '<span>' + (c.tokens || 0) + ' ตัวอักษร</span>' +
+                    (c.readable ? '' : '<span class="ai-kb-index-flag">เพี้ยน</span>') +
+                    '</header><p>' + escapeHtml(c.content || '') + '</p></article>';
+            }).join('');
+        }
+        paint('');
+        var search = document.getElementById('aiKbIndexSearch');
+        if (search) {
+            search.value = '';
+            search.oninput = function () { paint(search.value); };
+        }
+    }
+    function openPreview(url, tab) {
+        if (!url || !previewView) return;
+        pendingTab = tab === 'index' ? 'index' : 'file';
+        if (bootPayload && bootPayload.id && (bootPayload.chunks || []).length &&
+            String(url).indexOf('/' + bootPayload.id + '/') !== -1) {
+            renderPreview(bootPayload);
+            return;
+        }
+        previewView.innerHTML = '<div class="ai-kb-preview-empty"><div><i class="fas fa-spinner fa-spin"></i><p>กำลังโหลดเอกสาร…</p></div></div>';
+        if (previewChunks) previewChunks.innerHTML = '';
+        if (previewFacts) previewFacts.innerHTML = '';
+        setPreviewTab(pendingTab);
+        setOverlay(preview, true);
+        var fetchUrl = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_=' + Date.now();
+        fetch(fetchUrl, { credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+            .then(function (r) {
+                if (!r.ok) throw new Error('โหลดดัชนีไม่สำเร็จ (' + r.status + ')');
+                return r.json();
+            })
+            .then(function (data) {
+                if (!data || !data.success) throw new Error((data && data.message) || 'โหลดไม่สำเร็จ');
+                renderPreview(data);
+            })
+            .catch(function (err) {
+                var msg = escapeHtml(err.message || 'เปิดเอกสารไม่สำเร็จ');
+                previewView.innerHTML = '<div class="ai-kb-preview-empty"><div><i class="fas fa-triangle-exclamation"></i><p>' +
+                    msg + '</p></div></div>';
+                var host = document.getElementById('aiKbIndexList');
+                if (host) host.innerHTML = '<div class="ai-kb-index-empty">' + msg + '</div>';
+            });
+    }
+    document.querySelectorAll('.ai-kb-card').forEach(function (card) {
+        card.addEventListener('click', function (e) {
+            if (e.target.closest('[data-card-actions]')) return;
+            var url = card.getAttribute('data-preview-url');
+            if (url) openPreview(url, 'file');
+        });
+    });
+    document.querySelectorAll('[data-preview-open]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var card = btn.closest('.ai-kb-card');
+            if (card) openPreview(card.getAttribute('data-preview-url'), 'file');
+        });
+    });
+    document.querySelectorAll('[data-index-open]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var card = btn.closest('.ai-kb-card');
+            if (card) openPreview(card.getAttribute('data-preview-url'), 'index');
+        });
+    });
+    document.querySelectorAll('[data-preview-tab]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            setPreviewTab(btn.getAttribute('data-preview-tab'));
+        });
+    });
+    if (docs) {
+        var bootId = docs.getAttribute('data-open-id');
+        var bootTab = docs.getAttribute('data-open-tab') || 'index';
+        if (bootId) {
+            var bootCard = docs.querySelector('.ai-kb-card[data-id="' + bootId + '"]');
+            if (bootCard) openPreview(bootCard.getAttribute('data-preview-url'), bootTab || 'index');
+        }
+    }
+    if (preview) {
+        preview.addEventListener('click', function (e) {
+            if (e.target.closest('[data-preview-close]')) { e.preventDefault(); closePreview(); }
+        });
+    }
+    var previewEdit = document.getElementById('aiKbPreviewEdit');
+    if (previewEdit) {
+        previewEdit.addEventListener('click', function () {
+            if (!lastPreview) return;
+            fillEdit({
+                action: lastPreview.update_url,
+                title: lastPreview.title,
+                category: lastPreview.category,
+                department: lastPreview.department,
+                archived: lastPreview.status === 'archived' ? '1' : '0',
+                classification: lastPreview.classification,
+                scope: lastPreview.access_scope,
+                filename: lastPreview.filename,
+                ext: lastPreview.ext,
+                fileExists: lastPreview.file_exists ? '1' : '0'
+            });
+        });
+    }
+
+    document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+        f.addEventListener('submit', function (e) {
+            if (f.getAttribute('data-busy') === '1') { e.preventDefault(); return; }
+            if (!window.confirm(f.getAttribute('data-confirm'))) { e.preventDefault(); return; }
+            f.setAttribute('data-busy', '1');
+        });
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (modal && modal.classList.contains('is-open')) closeModal();
+        else if (preview && preview.classList.contains('is-open')) closePreview();
+    });
+
+    {% if stats.total == 0 %}
+    openUpload();
+    {% endif %}
+})();
+</script>
+{% endblock %}

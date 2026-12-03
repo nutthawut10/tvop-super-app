@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ _('page.skill_jd') }}{% endblock %}
+{% block head %}{% include 'skill/_head.html' %}{% endblock %}
+{% block content %}
+<div class="sk-app jd-page">
+    {% include 'skill/_empty_import.html' %}
+    <section class="sk-hero">
+        <div>
+            <p>Job Description</p>
+            <h1>{{ 'คลังใบกำหนดหน้าที่งาน' if is_skill_admin else 'ใบกำหนดหน้าที่งานของฉัน' }}</h1>
+            <p>{{ 'ค้นหาตำแหน่งและดูผู้ดำรงตำแหน่ง — เปิดเฉพาะผู้ดูแล' if is_skill_admin else 'ดู JD ของตำแหน่งที่ผูกกับบัญชีคุณเท่านั้น' }}</p>
+        </div>
+    </section>
+    {% if is_skill_admin %}
+    <form class="sk-search-bar-wrap" method="get" action="{{ url_for('skill_bp.my_jd') }}" id="skJdSearchForm">
+        {% include 'skill/_qs_hidden.html' %}
+        <div class="sk-search-box">
+            <span class="sk-search-icon"><i class="fas fa-magnifying-glass"></i></span>
+            <input class="sk-search-input" id="skSearchInput" name="q" value="{{ q }}" 
+                   placeholder="ค้นหาตำแหน่ง, รหัส JD, ชื่อผู้ดำรงตำแหน่ง หรือหน่วยงาน..." 
+                   autocomplete="off">
+            {% if q %}
+            <a href="{{ url_for('skill_bp.my_jd', all=1) }}" class="sk-search-clear" title="ล้างการค้นหา">
+                <i class="fas fa-circle-xmark"></i>
+            </a>
+            {% endif %}
+            <button class="sk-search-submit-btn" type="submit">
+                <i class="fas fa-magnifying-glass" style="font-size:0.8rem"></i> ค้นหา
+            </button>
+        </div>
+        <div class="sk-search-bar-footer">
+            <div class="sk-search-quick">
+                <span class="sk-quick-label">ค้นหาด่วน:</span>
+                <button type="button" class="sk-quick-chip" onclick="skQuickSearch('DSBI')">DSBI</button>
+                <button type="button" class="sk-quick-chip" onclick="skQuickSearch('Digital')">Digital Solution</button>
+                <button type="button" class="sk-quick-chip" onclick="skQuickSearch('วิศวกร')">วิศวกร</button>
+                <button type="button" class="sk-quick-chip" onclick="skQuickSearch('ผู้จัดการ')">ผู้จัดการ</button>
+                <button type="button" class="sk-quick-chip" onclick="skQuickSearch('IT')">IT / Information</button>
+                <button type="button" class="sk-quick-chip" onclick="skQuickSearch('JL4')">JL4</button>
+                <button type="button" class="sk-quick-chip" onclick="skQuickSearch('JL7')">JL7</button>
+                <button type="button" class="sk-quick-chip" onclick="skQuickSearch('JL9')">JL9</button>
+            </div>
+            <div class="sk-search-actions">
+                {% if my_jd %}
+                <a class="sk-filter-chip {{ 'is-active' if not q and not show_all and my_doc }}" href="{{ url_for('skill_bp.jd_view', jd_id=my_jd.id) }}">
+                    <i class="fas fa-user-tie"></i> JD ของฉัน
+                </a>
+                {% endif %}
+                <a class="sk-filter-chip {{ 'is-active' if show_all and not q }}" href="{{ url_for('skill_bp.my_jd', all=1) }}">
+                    <i class="fas fa-list-ul"></i> ดูทั้งหมด
+                </a>
+            </div>
+        </div>
+    </form>
+    <script>
+    function skQuickSearch(term) {
+        var inp = document.getElementById('skSearchInput');
+        if (inp) {
+            inp.value = term;
+            inp.form.submit();
+        }
+    }
+    </script>
+    {% endif %}
+    {% if results is not none %}
+    <div class="sk-card">
+        <h2>ผลการค้นหา {{ pager.total if pager else results|length }} รายการ</h2>
+        <div class="sk-table-wrap">
+        <table class="sk-table sk-table-jd">
+            <thead>
+                <tr>
+                    <th class="col-code">รหัส</th>
+                    <th class="col-pos">ตำแหน่ง</th>
+                    <th class="col-line">สายงาน</th>
+                    <th class="col-dept">หน่วยงาน</th>
+                    <th class="col-jl">JL</th>
+                    <th class="col-holder">ผู้ดำรงตำแหน่ง</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for row in results %}
+            <tr>
+                <td class="col-code"><a href="{{ url_for('skill_bp.jd_view', jd_id=row.jd.id) }}">{{ row.jd.jd_code }}</a></td>
+                <td class="col-pos">{{ row.jd.position }}</td>
+                <td class="col-line">{{ row.jd.line_name or row.jd.line_code or '—' }}</td>
+                <td class="col-dept">{{ row.jd.department or '—' }}</td>
+                <td class="col-jl"><span class="sk-pill-jl">{{ row.jd.jl_uc or '—' }}</span></td>
+                <td class="col-holder">
+                    {% if row.holders %}
+                        {% for h in row.holders %}
+                            <span class="sk-holder-tag">{{ h }}</span>{% if not loop.last %}, {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        <span style="color:var(--sk-muted)">—</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--sk-muted)">ไม่พบ JD ที่ตรงกับคำค้น</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% include 'skill/_pager.html' %}
+    </div>
+    {% elif my_doc %}
+    <div class="jd-toolbar">
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_pdf', jd_id=my_jd.id) }}"><i class="fas fa-file-pdf"></i> PDF</a>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_excel', jd_id=my_jd.id) }}"><i class="fas fa-file-excel"></i> Excel</a>
+        <a class="sk-btn-lite" href="{{ url_for('skill_bp.jd_print', jd_id=my_jd.id) }}"><i class="fas fa-print"></i> พิมพ์</a>
+    </div>
+    {% include 'skill/_jd_doc.html' %}
+    {% else %}
+    <div class="sk-empty"><i class="fas fa-briefcase"></i><p>{% if is_skill_admin %}ยังไม่ผูก JD กับตำแหน่งของคุณ — ค้นหาจากคลังด้านบน{% else %}ยังไม่ผูกใบกำหนดหน้าที่งานกับบัญชีคุณ — ติดต่อผู้ดูแล Skill Matrix{% endif %}</p></div>
+    {% endif %}
+</div>
+{% endblock %}

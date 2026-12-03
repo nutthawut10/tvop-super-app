@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}ตรวจสอบใบประกาศ - LMS{% endblock %}
+
+{% block content %}
+<div class="lms-hero lms-hero-compact">
+    <div class="lms-hero-content">
+        <h1 class="lms-hero-title"><i class="fas fa-certificate me-2"></i>ตรวจสอบใบประกาศ</h1>
+        <p class="lms-hero-subtitle">กรอกรหัสยืนยันที่ระบุบนใบประกาศ (หลักสูตรหรือ Learning Path)</p>
+        {% include "lms_user_nav.html" %}
+    </div>
+</div>
+
+<div class="lms-page pb-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            {% for cat, msg in messages %}
+            <div class="cd-alert mb-3" role="alert">{{ msg }}</div>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            <div class="cd-card">
+                <div class="cd-card-body">
+                    <form method="POST" action="{{ url_for('lms_bp.verify_certificate') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label for="cert_code" class="form-label fw-semibold">รหัสใบประกาศ</label>
+                        <div class="input-group input-group-lg mb-3">
+                            <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                            <input type="text" id="cert_code" name="cert_code" class="form-control text-uppercase"
+                                placeholder="เช่น ABC123XYZ" maxlength="50" autocomplete="off"
+                                value="{{ request.form.cert_code if request.method == 'POST' }}" required autofocus>
+                        </div>
+                        <button type="submit" class="lms-btn-primary w-100">
+                            <i class="fas fa-search me-2"></i>ตรวจสอบ
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            {% if result %}
+            <div class="cd-card mt-4">
+                <div class="cd-card-header" style="background:{% if result.type == 'course' %}var(--lu-success){% else %}var(--lu-primary){% endif %};color:#fff;border:none;">
+                    {% if result.type == 'course' %}<i class="fas fa-check-circle me-2"></i>พบใบประกาศหลักสูตร
+                    {% else %}<i class="fas fa-route me-2"></i>พบใบประกาศ Learning Path{% endif %}
+                </div>
+                <div class="cd-card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 text-muted">รหัส</dt>
+                        <dd class="col-sm-8 fw-medium font-monospace">{{ result.cert.cert_code }}</dd>
+                        <dt class="col-sm-4 text-muted">ผู้รับ</dt>
+                        <dd class="col-sm-8">{{ result.user.name if result.user else '—' }}</dd>
+                        <dt class="col-sm-4 text-muted">วันออกใบ</dt>
+                        <dd class="col-sm-8">{{ result.cert.issue_date.strftime('%d/%m/%Y %H:%M') if result.cert.issue_date else '—' }}</dd>
+                        {% if result.type == 'course' %}
+                        <dt class="col-sm-4 text-muted">หลักสูตร</dt>
+                        <dd class="col-sm-8">{{ result.course.title if result.course else '—' }}</dd>
+                        <dt class="col-sm-4 text-muted">ลิงก์ใบประกาศ</dt>
+                        <dd class="col-sm-8">
+                            <a href="{{ url_for('lms_bp.certificate_view', cert_code=result.cert.cert_code) }}">เปิดดูใบประกาศ</a>
+                        </dd>
+                        {% else %}
+                        <dt class="col-sm-4 text-muted">เส้นทาง</dt>
+                        <dd class="col-sm-8">{{ result.path.title if result.path else '—' }}</dd>
+                        {% endif %}
+                    </dl>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

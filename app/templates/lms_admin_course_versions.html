@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}เวอร์ชันหลักสูตร — {{ course.title }} — LMS Admin{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/lms_admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="lms-admin-wrapper">
+    {% include 'lms_admin_sidebar.html' %}
+
+    <div class="lms-admin-main lms-fade-in">
+        <div class="lms-page-header">
+            <div>
+                <h1 class="lms-page-title"><i class="fas fa-layer-group me-2"></i>เวอร์ชันของหลักสูตร</h1>
+                <p class="lms-page-subtitle lms-text-clamp-2">{{ course.title }}</p>
+            </div>
+            <div class="lms-page-actions">
+                <form method="POST" action="{{ url_for('lms_bp.admin_save_course_version', course_id=course.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="lms-btn-primary"><i class="fas fa-camera me-2"></i>บันทึกเวอร์ชัน</button>
+                </form>
+            </div>
+        </div>
+
+        {% set active_tab = 'versions' %}
+        {% include 'lms_admin_course_subnav.html' %}
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        {% endfor %}{% endif %}
+        {% endwith %}
+
+        <div class="alert alert-info d-flex gap-2 align-items-start">
+            <i class="fas fa-info-circle mt-1"></i>
+            <span>ภาพรวมเนื้อหาและโครงสร้างบทเรียนจะถูกเก็บเป็นสแนปช็อตภายในระบบ ใช้สำหรับตรวจสอบย้อนหลังและกู้ข้อมูลทางธุรกิจในอนาคต</span>
+        </div>
+
+        <div class="lms-card lms-animate-in">
+            <div class="lms-card-header">
+                <h2 class="lms-card-title">รายการเวอร์ชัน</h2>
+                <span class="badge rounded-pill bg-secondary">{{ versions|length }} เวอร์ชัน</span>
+            </div>
+            <div class="lms-card-body p-0">
+                <div class="table-responsive">
+                    <table class="lms-table">
+                        <thead>
+                            <tr>
+                                <th>หมายเลข</th>
+                                <th>วันที่บันทึก</th>
+                                <th class="text-end">ผู้สร้าง (user id)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for v in versions %}
+                            <tr>
+                                <td><span class="badge bg-primary">v{{ v.version_num }}</span></td>
+                                <td class="text-nowrap">{{ v.created_at.strftime('%d/%m/%Y %H:%M') if v.created_at else '—' }}</td>
+                                <td class="text-end">{{ v.created_by if v.created_by is not none else '—' }}</td>
+                            </tr>
+                            {% endfor %}
+                            {% if not versions %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted py-5">ยังไม่มีประวัติการบันทึกเวอร์ชัน — ใช้ปุ่มด้านบนเพื่อบันทึกครั้งแรก</td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="lms-card-body border-top bg-light-subtle">
+                    <p class="small text-muted mb-0">
+                        การคัดลอกหลักสูตร (Clone) จะสำเนาบทเรียนและ Quiz ด้วย ส่วน snapshot เก็บทั้งบทเรียนและ Quiz สำหรับตรวจสอบย้อนหลัง (ยังไม่มีปุ่มกู้คืนอัตโนมัติ)
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

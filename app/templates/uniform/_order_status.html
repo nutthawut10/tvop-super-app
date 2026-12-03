@@ -1,0 +1,19 @@
+<div class="uf-ord-manage">
+    <span class="uf-status {{ o.status }}">{{ status_labels.get(o.status, o.status) }}</span>
+    {% set nxt = status_next.get(o.status) %}
+    {% if nxt %}
+    <button type="button" class="uf-btn uf-btn-primary uf-ord-next" data-uf-advance data-uf-to="{{ nxt[0] }}">{{ nxt[1] }}</button>
+    {% endif %}
+    <select class="uf-input uf-ord-pick" data-uf-status="{{ o.id }}" aria-label="เปลี่ยนสถานะ">
+        {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if o.status == s }}>{{ status_labels.get(s, s) }}</option>
+        {% endfor %}
+    </select>
+    <button type="button" class="uf-ord-peek" data-uf-peek aria-expanded="false">ดูของ</button>
+    <button type="button" class="uf-ord-del" data-uf-order-del
+            data-order-no="{{ o.order_no }}"
+            data-order-who="{{ o.user.name if o.user else '' }}"
+            aria-label="ลบ {{ o.order_no }}">
+        <i class="fas fa-trash" aria-hidden="true"></i> ลบ
+    </button>
+</div>
